@@ -1,0 +1,19 @@
+# Dependencies & build output
+node_modules/
+dist/
+.wrangler/
+
+# Environment & secrets — NEVER commit tokens or keys
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
