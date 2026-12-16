@@ -254,7 +254,6 @@ export function createThread({ store, lightbox, onEditUser, onRequestDemo, onOpe
     // Honest Stage-1 UI placeholder (no fake AI pretense)
     const meta = msg.meta || {};
     const pills = [];
-    if (meta.agent && meta.agent !== 'Общий') pills.push(`Режим: ${meta.agent}`);
     if (meta.tools?.length) pills.push(meta.tools.join(' + '));
     if (meta.estTokens) pills.push(`~${meta.estTokens} ток.`);
     if (meta.savedBytes >= 1024) pills.push(`сжато −${formatBytes(meta.savedBytes)}`);

@@ -1,10 +1,8 @@
-// Yamix AI — Next-Gen Voice Input, Live Dictation Timeline, Voice Stage & TTS Engine
-// Better than standard dictation:
-//   - Adaptive noise-floor VAD (time-domain RMS) + 60fps scrolling waveform timeline
+// Yamix AI — Plain Voice Dictation + TTS Engine
+//   - Standard dictation: tap mic → speak → text appears in the composer → done
 //   - Split finalized vs interim live transcript (zero flicker, crisp dimming)
 //   - Android Chrome duplicate-phrase guard + smart punctuation voice commands (RU/EN)
-//   - Seamless inline <-> full-screen Voice Stage handoff without restarting the mic
-//   - Pause/Resume, direct Send vs Insert, Wake Lock, MediaRecorder Whisper fallback
+//   - Pause/Resume, Wake Lock, MediaRecorder clip fallback when SpeechRecognition is missing
 
 const LANGS = [
   { code: 'ru-RU', label: 'RU' },
@@ -153,14 +151,11 @@ export function getSpeakingId() {
 }
 
 // ---------------------------------------------------------------------------
-// Voice Controller (Inline Timeline Dictation + Full-Screen Live Voice Stage)
+// Voice Controller — plain dictation (SpeechRecognition + MediaRecorder fallback)
 // ---------------------------------------------------------------------------
-const HISTORY_LEN = 72;
-
 export function createVoiceController(callbacks) {
   let langIdx = Math.max(0, Math.min(LANGS.length - 1, callbacks.initialLangIdx || 0));
   let active = false;
-  let mode = null; // 'inline' | 'stage'
   let paused = false;
   let useRecorderFallback = false;
 
@@ -170,41 +165,24 @@ export function createVoiceController(callbacks) {
 
   let recognition = null;
   let restartTimer = null;
-  let stream = null;
-  let audioCtx = null;
-  let analyser = null;
-  let timeData = null;
-  let freqData = null;
-  let rafId = null;
   let timerId = null;
   let startedAt = 0;
   let pausedAt = 0;
   let totalPausedMs = 0;
   let wakeLock = null;
+  let lastResultAt = 0;
+  let stopping = false;
 
-  // Adaptive VAD & scrolling amplitude history
-  let smoothLevel = 0;
-  let noiseFloor = 0.015;
-  let vadFrames = 0;
-  let isSpeaking = false;
-  let lastSpeakPushAt = 0;
-  let waveHistory = new Float32Array(HISTORY_LEN);
-  let historyCursor = 0;
-
+  let stream = null;
   let recorder = null;
   let recChunks = [];
-  let inlineCanvas = null;
-  let stageCanvas = null;
-  let orbEl = null;
-
-  function setVisualTargets({ inline, stage, orb }) {
-    inlineCanvas = inline || null;
-    stageCanvas = stage || null;
-    orbEl = orb || null;
-  }
 
   function currentLang() {
     return LANGS[langIdx];
+  }
+
+  function isSpeakingNow() {
+    return active && !paused && !useRecorderFallback && performance.now() - lastResultAt < 1200;
   }
 
   function formattedParts() {
@@ -227,7 +205,7 @@ export function createVoiceController(callbacks) {
     callbacks.onTranscript?.({
       ...parts,
       isInterim: Boolean(parts.interimPart),
-      isSpeaking,
+      isSpeaking: isSpeakingNow(),
     });
   }
 
@@ -237,19 +215,14 @@ export function createVoiceController(callbacks) {
       : 0;
     callbacks.onStateChange?.({
       active,
-      mode,
+      mode: active ? 'inline' : null,
       paused,
-      isSpeaking,
+      isSpeaking: isSpeakingNow(),
       isFallback: useRecorderFallback,
       elapsedSec,
-      level: smoothLevel,
       langLabel: currentLang().label,
       ...extra,
     });
-  }
-
-  function isLightTheme() {
-    return document.documentElement.dataset.theme === 'light';
   }
 
   async function requestWakeLock() {
@@ -274,194 +247,6 @@ export function createVoiceController(callbacks) {
     wakeLock = null;
   }
 
-  function sampleAudioLevel(now) {
-    let raw = 0;
-
-    if (analyser && timeData && !paused) {
-      analyser.getByteTimeDomainData(timeData);
-      let sumSq = 0;
-      for (let i = 0; i < timeData.length; i++) {
-        const centered = (timeData[i] - 128) / 128;
-        sumSq += centered * centered;
-      }
-      const rms = Math.sqrt(sumSq / timeData.length);
-
-      // Calibrate adaptive noise floor
-      vadFrames++;
-      if (vadFrames <= 14) {
-        noiseFloor = noiseFloor * 0.78 + Math.min(rms, 0.08) * 0.22;
-      } else if (rms < noiseFloor) {
-        noiseFloor = noiseFloor * 0.9 + rms * 0.1;
-      } else {
-        noiseFloor = noiseFloor * 0.996 + Math.min(rms, 0.06) * 0.004;
-      }
-
-      const gated = Math.max(0, rms - noiseFloor * 1.35);
-      raw = Math.min(1, Math.pow(gated * 7.2, 0.74));
-
-      // Hysteresis speaking detector
-      const nextSpeaking = isSpeaking ? raw > 0.09 : raw > 0.16;
-      if (nextSpeaking !== isSpeaking) {
-        isSpeaking = nextSpeaking;
-        emitState();
-      }
-    } else if (!paused) {
-      // Calm gentle idle ripple if audio analyser unavailable
-      const t = now / 420;
-      raw = 0.08 + Math.abs(Math.sin(t)) * 0.1;
-      isSpeaking = false;
-    } else {
-      isSpeaking = false;
-    }
-
-    // Fast attack, silky smooth release
-    const coeff = raw > smoothLevel ? 0.36 : 0.14;
-    smoothLevel += (raw - smoothLevel) * coeff;
-
-    // Push into scrolling timeline at ~22 samples/sec (classic voice-memo cadence)
-    if (!paused && now - lastSpeakPushAt >= 44) {
-      lastSpeakPushAt = now;
-      waveHistory[historyCursor] = Math.max(0.04, smoothLevel);
-      historyCursor = (historyCursor + 1) % HISTORY_LEN;
-    }
-  }
-
-  function prepCanvas(canvas) {
-    if (!canvas) return null;
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cw = Math.round(rect.width * dpr);
-    const ch = Math.round(rect.height * dpr);
-    if (canvas.width !== cw || canvas.height !== ch) {
-      canvas.width = cw;
-      canvas.height = ch;
-    }
-    return { ctx: canvas.getContext('2d'), cw, ch, dpr };
-  }
-
-  function drawBar(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
-    else ctx.rect(x, y, w, h);
-    ctx.fill();
-  }
-
-  function drawInlineTimeline() {
-    const info = prepCanvas(inlineCanvas);
-    if (!info) return;
-    const { ctx, cw, ch, dpr } = info;
-    ctx.clearRect(0, 0, cw, ch);
-
-    const light = isLightTheme();
-    const barW = 2.4 * dpr;
-    const gap = 3 * dpr;
-    const step = barW + gap;
-    const maxBars = Math.max(12, Math.floor((cw - barW) / step));
-    const count = Math.min(HISTORY_LEN, maxBars);
-    const startX = cw - count * step + gap;
-    const midY = ch / 2;
-
-    // Draw oldest -> newest from left to right
-    for (let i = 0; i < count; i++) {
-      const idx = (historyCursor - count + i + HISTORY_LEN * 2) % HISTORY_LEN;
-      const energy = waveHistory[idx];
-      const recency = (i + 1) / count; // fade older left tail subtly
-      const barH = Math.max(3 * dpr, energy * (ch * 0.86));
-      const x = startX + i * step;
-      const y = midY - barH / 2;
-
-      if (paused) {
-        ctx.fillStyle = light
-          ? `rgba(82, 82, 91, ${(0.22 + recency * 0.2).toFixed(2)})`
-          : `rgba(161, 161, 167, ${(0.18 + recency * 0.2).toFixed(2)})`;
-      } else if (energy > 0.58 && i >= count - 10) {
-        ctx.fillStyle = light
-          ? `rgba(22, 163, 74, ${(0.65 + recency * 0.3).toFixed(2)})`
-          : `rgba(74, 222, 128, ${(0.62 + recency * 0.35).toFixed(2)})`;
-      } else if (energy > 0.1) {
-        const alpha = 0.28 + recency * 0.68;
-        ctx.fillStyle = light
-          ? `rgba(26, 26, 28, ${alpha.toFixed(2)})`
-          : `rgba(239, 239, 239, ${alpha.toFixed(2)})`;
-      } else {
-        ctx.fillStyle = light
-          ? `rgba(26, 26, 28, ${(0.14 + recency * 0.12).toFixed(2)})`
-          : `rgba(255, 255, 255, ${(0.12 + recency * 0.14).toFixed(2)})`;
-      }
-
-      drawBar(ctx, x, y, barW, barH, barW / 2);
-    }
-  }
-
-  function drawStageSpectrum() {
-    const info = prepCanvas(stageCanvas);
-    if (!info) return;
-    const { ctx, cw, ch, dpr } = info;
-    ctx.clearRect(0, 0, cw, ch);
-
-    const bars = 32;
-    const heights = new Array(bars).fill(0.08);
-    if (analyser && freqData && !paused) {
-      analyser.getByteFrequencyData(freqData);
-      const half = Math.ceil(bars / 2);
-      for (let i = 0; i < half; i++) {
-        const bin = Math.min(freqData.length - 1, Math.floor((i / half) * 44) + 1);
-        const val = freqData[bin] / 255;
-        const h = Math.max(0.08, Math.min(1, Math.pow(val, 1.05) * 1.25));
-        heights[half - 1 - i] = h;
-        if (half + i < bars) heights[half + i] = h;
-      }
-    } else if (!paused) {
-      const t = performance.now() / 360;
-      for (let i = 0; i < bars; i++) {
-        heights[i] = 0.08 + Math.abs(Math.sin(t + i * 0.3)) * 0.18;
-      }
-    }
-
-    const light = isLightTheme();
-    const gap = 3.5 * dpr;
-    const barW = Math.max(2.2 * dpr, (cw - gap * (bars - 1)) / bars);
-    const totalW = bars * barW + (bars - 1) * gap;
-    let x = (cw - totalW) / 2;
-    const midY = ch / 2;
-
-    for (let i = 0; i < bars; i++) {
-      const e = heights[i];
-      const barH = Math.max(3 * dpr, e * (ch * 0.84));
-      const y = midY - barH / 2;
-      if (paused) {
-        ctx.fillStyle = light ? 'rgba(82, 82, 91, 0.32)' : 'rgba(161, 161, 167, 0.32)';
-      } else if (e > 0.56) {
-        ctx.fillStyle = light ? 'rgba(22, 163, 74, 0.92)' : 'rgba(74, 222, 128, 0.92)';
-      } else {
-        const alpha = 0.3 + e * 0.66;
-        ctx.fillStyle = light
-          ? `rgba(26, 26, 28, ${alpha.toFixed(2)})`
-          : `rgba(239, 239, 239, ${alpha.toFixed(2)})`;
-      }
-      drawBar(ctx, x, y, barW, barH, barW / 2);
-      x += barW + gap;
-    }
-  }
-
-  function renderFrame(now) {
-    sampleAudioLevel(now);
-
-    if (orbEl && mode === 'stage') {
-      const scale = paused ? 1 : 1 + smoothLevel * 0.14;
-      orbEl.style.setProperty('--orb-scale', scale.toFixed(3));
-      orbEl.classList.toggle('is-speaking', !paused && isSpeaking);
-    }
-
-    if (mode === 'inline') drawInlineTimeline();
-    else if (mode === 'stage') drawStageSpectrum();
-
-    if (active) {
-      rafId = requestAnimationFrame(renderFrame);
-    }
-  }
-
   async function openMicStream() {
     if (!navigator.mediaDevices?.getUserMedia) return null;
     try {
@@ -473,20 +258,6 @@ export function createVoiceController(callbacks) {
         },
       });
       stream = s;
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) {
-        audioCtx = new AC();
-        if (audioCtx.state === 'suspended') {
-          await audioCtx.resume().catch(() => {});
-        }
-        const src = audioCtx.createMediaStreamSource(s);
-        analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 256;
-        analyser.smoothingTimeConstant = 0.68;
-        timeData = new Uint8Array(analyser.fftSize);
-        freqData = new Uint8Array(analyser.frequencyBinCount);
-        src.connect(analyser);
-      }
       return s;
     } catch (err) {
       if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
@@ -496,9 +267,23 @@ export function createVoiceController(callbacks) {
     }
   }
 
+  function detachRecognition() {
+    if (!recognition) return;
+    recognition.onresult = null;
+    recognition.onerror = null;
+    recognition.onend = null;
+    const rec = recognition;
+    recognition = null;
+    try {
+      rec.stop();
+    } catch {
+      // already stopped
+    }
+  }
+
   function startSpeechRecognition() {
     const SR = getSpeechRecognition();
-    if (!SR || !active || paused || useRecorderFallback) return;
+    if (!SR || !active || paused || useRecorderFallback || stopping) return;
 
     try {
       recognition = new SR();
@@ -514,6 +299,7 @@ export function createVoiceController(callbacks) {
     recognition.maxAlternatives = 1;
 
     recognition.onresult = (event) => {
+      lastResultAt = performance.now();
       let chunkFinal = '';
       let chunkInterim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -527,9 +313,11 @@ export function createVoiceController(callbacks) {
       }
       interimText = chunkInterim.trim();
       emitTranscript();
+      emitState();
     };
 
     recognition.onerror = (event) => {
+      if (event.error === 'aborted' || event.error === 'no-speech') return;
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         callbacks.onHint?.('Нет доступа к микрофону — разрешите доступ в браузере.');
         stop({ action: 'cancel' });
@@ -538,22 +326,26 @@ export function createVoiceController(callbacks) {
       if (event.error === 'language-not-supported') {
         callbacks.onToast?.(`Язык ${currentLang().label} не поддерживается браузером`);
       }
-      if (event.error === 'network' && stream && !useRecorderFallback) {
-        callbacks.onHint?.('Нет сети для распознавания — записываю аудиоклип.');
+      if (event.error === 'network' && !useRecorderFallback) {
+        callbacks.onHint?.('Распознавание недоступно без сети — переключаюсь на запись аудио.');
         useRecorderFallback = true;
-        emitState({ message: 'Аудиоклип (офлайн)…' });
-        startFallbackRecorder();
+        emitState({ message: 'Запись голоса…' });
+        detachRecognition();
+        openMicStream().then((s) => {
+          if (s && active) startFallbackRecorder();
+        });
       }
     };
 
     recognition.onend = () => {
-      if (!active || paused || useRecorderFallback) return;
+      recognition = null;
+      if (!active || paused || useRecorderFallback || stopping) return;
       clearTimeout(restartTimer);
       restartTimer = setTimeout(() => {
-        if (active && !paused && !useRecorderFallback) {
+        if (active && !paused && !useRecorderFallback && !stopping) {
           startSpeechRecognition();
         }
-      }, 110);
+      }, 150);
     };
 
     try {
@@ -587,67 +379,32 @@ export function createVoiceController(callbacks) {
   function teardownMedia() {
     clearTimeout(restartTimer);
     clearInterval(timerId);
-    cancelAnimationFrame(rafId);
-    rafId = null;
     releaseWakeLock();
 
-    if (recognition) {
-      recognition.onend = null;
-      recognition.onerror = null;
-      recognition.onresult = null;
-      try {
-        recognition.stop();
-      } catch {
-        // ignore
-      }
-      recognition = null;
-    }
+    detachRecognition();
 
     if (stream) {
       stream.getTracks().forEach((t) => t.stop());
       stream = null;
     }
-
-    if (audioCtx) {
-      audioCtx.close().catch(() => {});
-      audioCtx = null;
-    }
-    analyser = null;
-    timeData = null;
-    freqData = null;
-    smoothLevel = 0;
-    isSpeaking = false;
-
-    if (orbEl) {
-      orbEl.style.setProperty('--orb-scale', '1');
-      orbEl.classList.remove('is-speaking');
-    }
   }
 
-  async function start(targetMode = 'inline') {
-    if (active) {
-      if (mode !== targetMode) setMode(targetMode);
-      return;
-    }
+  async function start() {
+    if (active) return;
 
     stopSpeaking();
     haptic(12);
     active = true;
-    mode = targetMode;
+    stopping = false;
     paused = false;
     finalText = '';
     interimText = '';
+    lastResultAt = 0;
     baseDraft = callbacks.getInitialDraft?.() || '';
     useRecorderFallback = !getSpeechRecognition();
     startedAt = performance.now();
     totalPausedMs = 0;
     pausedAt = 0;
-    noiseFloor = 0.015;
-    vadFrames = 0;
-    isSpeaking = false;
-    lastSpeakPushAt = 0;
-    waveHistory.fill(0.04);
-    historyCursor = 0;
     callbacks.onHint?.('');
 
     emitState({ message: useRecorderFallback ? 'Запись голоса…' : 'Слушаю…' });
@@ -655,33 +412,23 @@ export function createVoiceController(callbacks) {
 
     requestWakeLock();
     timerId = setInterval(() => emitState(), 250);
-    rafId = requestAnimationFrame(renderFrame);
-
-    const micStream = await openMicStream();
-    if (!active) {
-      teardownMedia();
-      return;
-    }
-
-    if (!micStream && useRecorderFallback) {
-      stop({ action: 'cancel' });
-      return;
-    }
 
     if (useRecorderFallback) {
+      const micStream = await openMicStream();
+      if (!active) {
+        teardownMedia();
+        return;
+      }
+      if (!micStream) {
+        callbacks.onHint?.('Микрофон недоступен — проверьте разрешение в браузере.');
+        stop({ action: 'cancel' });
+        return;
+      }
       startFallbackRecorder();
     } else {
       startSpeechRecognition();
     }
-  }
-
-  /** Seamlessly switch between inline bar & full-screen Voice Stage with zero mic restart */
-  function setMode(nextMode) {
-    if (!active || mode === nextMode) return;
-    haptic(7);
-    mode = nextMode;
-    emitState({ message: paused ? 'Пауза' : useRecorderFallback ? 'Запись голоса…' : 'Слушаю…' });
-    emitTranscript();
+    emitState();
   }
 
   function togglePause() {
@@ -690,16 +437,7 @@ export function createVoiceController(callbacks) {
     paused = !paused;
     if (paused) {
       pausedAt = performance.now();
-      isSpeaking = false;
-      if (recognition) {
-        recognition.onend = null;
-        try {
-          recognition.stop();
-        } catch {
-          // ignore
-        }
-        recognition = null;
-      }
+      detachRecognition();
       if (recorder && recorder.state === 'recording') {
         try {
           recorder.pause();
@@ -733,17 +471,9 @@ export function createVoiceController(callbacks) {
     emitState();
     callbacks.onToast?.(`Язык голоса: ${currentLang().label}`);
     if (active && !paused && !useRecorderFallback) {
-      if (recognition) {
-        recognition.onend = null;
-        try {
-          recognition.stop();
-        } catch {
-          // ignore
-        }
-        recognition = null;
-      }
+      detachRecognition();
       setTimeout(() => {
-        if (active && !paused && !useRecorderFallback) {
+        if (active && !paused && !useRecorderFallback && !stopping) {
           startSpeechRecognition();
         }
       }, 140);
@@ -752,7 +482,7 @@ export function createVoiceController(callbacks) {
 
   /**
    * Stops voice input.
-   * action: 'insert' (keep text in composer) | 'send' (commit & send immediately) | 'cancel' (discard)
+   * action: 'insert' (keep text in composer) | 'cancel' (discard) | 'send' (commit & send)
    */
   function stop({ action = 'insert', commit } = {}) {
     if (!active) return;
@@ -768,6 +498,7 @@ export function createVoiceController(callbacks) {
     const parts = formattedParts();
     const savedBase = baseDraft;
 
+    stopping = true;
     active = false;
     recorder = null;
 
@@ -790,6 +521,7 @@ export function createVoiceController(callbacks) {
       } catch {
         // ignore
       }
+      callbacks.onHint?.('');
     } else if (!wasFallback) {
       if (resolvedAction === 'cancel') {
         callbacks.onDone?.({ action: 'cancel', fullText: savedBase });
@@ -799,24 +531,20 @@ export function createVoiceController(callbacks) {
     }
 
     teardownMedia();
-    mode = null;
     paused = false;
     pausedAt = 0;
     totalPausedMs = 0;
     finalText = '';
     interimText = '';
-    emitState({ elapsedSec: 0, level: 0, message: '' });
+    emitState({ elapsedSec: 0, message: '' });
   }
 
   return {
     start,
     stop,
-    setMode,
     togglePause,
     cycleLang,
-    setVisualTargets,
     isActive: () => active,
-    getMode: () => mode,
     formatDuration,
   };
 }

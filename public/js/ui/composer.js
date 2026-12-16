@@ -10,10 +10,8 @@ export function createComposer({
   onSend,
   onStop,
   onStartVoice,
-  onStartVoiceStage,
   onOpenTerminal,
   onOpenDemo,
-  onOpenAgents,
 }) {
   const composer = $('#composer');
   const input = $('#promptInput');
@@ -53,28 +51,7 @@ export function createComposer({
       return;
     }
     const prefs = store.getPrefs();
-    const agent = store.getAgent();
     const chips = [];
-
-    if (agent.id !== 'default') {
-      chips.push(
-        el(
-          'button',
-          {
-            type: 'button',
-            class: 'meta-pill meta-pill-agent',
-            title: 'Сбросить режим агента',
-            onclick: () => {
-              haptic(5);
-              store.updatePrefs({ agent: 'default' });
-              showToast('Режим: Общий');
-            },
-          },
-          el('span', { text: agent.badge || agent.label }),
-          el('span', { class: 'meta-pill-x', 'aria-hidden': 'true', text: '×' })
-        )
-      );
-    }
 
     if (prefs.tools.search) {
       chips.push(
@@ -137,11 +114,11 @@ export function createComposer({
     const hasText = input.value.trim().length > 0;
     const hasAttachments = attachments.length > 0;
     const isFocused = document.activeElement === input;
-    const isMultiline = input.value.includes('\n') || input.scrollHeight > 44;
+    const isMultiline = input.value.includes('\n') || input.scrollHeight > 46;
     const prefs = store.getPrefs();
-    const hasActiveChips = prefs.tools.search || prefs.tools.think || prefs.agent !== 'default';
+    const hasActiveChips = prefs.tools.search || prefs.tools.think;
 
-    const shouldExpand = hasText || hasAttachments || isFocused || isMultiline || hasActiveChips;
+    const shouldExpand = recording || hasText || hasAttachments || isFocused || isMultiline || hasActiveChips;
     composer.dataset.expanded = String(shouldExpand);
 
     if (streaming) {
@@ -152,7 +129,7 @@ export function createComposer({
       primaryBtn.setAttribute('aria-label', 'Отправить сообщение');
     } else {
       primaryBtn.dataset.mode = 'voice';
-      primaryBtn.setAttribute('aria-label', 'Голосовой ввод (удерживайте для полного экрана)');
+      primaryBtn.setAttribute('aria-label', 'Голосовой ввод');
     }
 
     renderStatusStrip();
@@ -161,7 +138,8 @@ export function createComposer({
   function resizeTextarea() {
     input.style.height = 'auto';
     const next = Math.min(input.scrollHeight, 156);
-    input.style.height = `${Math.max(26, next)}px`;
+    input.style.height = `${Math.max(44, next)}px`;
+    input.scrollTop = input.scrollHeight;
     syncState();
   }
 
@@ -441,9 +419,6 @@ export function createComposer({
     if (act === 'demo-reply') {
       closePopovers();
       onOpenDemo?.();
-    } else if (act === 'open-agents') {
-      closePopovers();
-      onOpenAgents?.();
     } else if (act === 'open-terminal') {
       closePopovers();
       onOpenTerminal?.();
@@ -463,7 +438,11 @@ export function createComposer({
     closePopovers();
     syncState();
   });
-  input.addEventListener('blur', () => setTimeout(syncState, 100));
+  input.addEventListener('blur', () => {
+    setTimeout(() => {
+      resizeTextarea();
+    }, 80);
+  });
   input.addEventListener('input', resizeTextarea);
   input.addEventListener('keydown', (e) => {
     if (store.getPrefs().enterToSend && e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -473,40 +452,10 @@ export function createComposer({
   });
 
   // Unified primary orb:
-  //   Tap (empty)        -> inline ChatGPT+ live voice dictation bar
-  //   Long-press (empty) -> full-screen Live Voice Stage directly
-  //   Tap (filled)       -> send message
-  //   Tap (streaming)    -> stop stream
-  let pressTimer = null;
-  let longPressFired = false;
-
-  primaryBtn.addEventListener('pointerdown', () => {
-    longPressFired = false;
-    if (primaryBtn.dataset.mode !== 'voice') return;
-    clearTimeout(pressTimer);
-    pressTimer = setTimeout(() => {
-      longPressFired = true;
-      closePopovers();
-      onStartVoiceStage?.();
-    }, 420);
-  });
-
-  const clearLongPress = () => {
-    clearTimeout(pressTimer);
-    pressTimer = null;
-  };
-  primaryBtn.addEventListener('pointerup', clearLongPress);
-  primaryBtn.addEventListener('pointerleave', clearLongPress);
-  primaryBtn.addEventListener('pointercancel', clearLongPress);
-  primaryBtn.addEventListener('contextmenu', (e) => {
-    if (primaryBtn.dataset.mode === 'voice') e.preventDefault();
-  });
-
+  //   Tap (empty)     -> plain voice dictation inside composer
+  //   Tap (filled)    -> send message
+  //   Tap (streaming) -> stop stream
   primaryBtn.addEventListener('click', () => {
-    if (longPressFired) {
-      longPressFired = false;
-      return;
-    }
     closePopovers();
     if (primaryBtn.dataset.mode === 'stop') {
       onStop?.();
@@ -568,8 +517,14 @@ export function createComposer({
     setRecording: (on) => {
       recording = Boolean(on);
       composer.dataset.recording = String(recording);
-      syncState();
+      if (recording) {
+        composer.dataset.expanded = 'true';
+        resizeTextarea();
+      } else {
+        syncState();
+      }
     },
+    isRecording: () => recording,
     addAudioClip,
     addFiles,
     clearAttachments,

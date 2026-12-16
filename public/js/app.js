@@ -1,4 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.3, In-Chat Search, Settings Tab, Unified Voice, Zero-Dep PWA)
+// Yamix AI — Thin Orchestrator (UI v1.4, plain dictation, clean composer, self-healing SW)
+// UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
+window.__YAMIX_UI__ = 'yamix-ui-v1.4.0';
 
 import { $, uid, estimateTokens, clampText, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -27,7 +29,6 @@ const els = {
   terminalView: $('#terminalView'),
   hero: $('#hero'),
   heroLogo: $('#heroLogo'),
-  heroAgentHint: $('#heroAgentHint'),
   greetingText: $('#greetingText'),
   themeMeta: document.querySelector('meta[name="theme-color"]'),
   schemeMeta: document.querySelector('meta[name="color-scheme"]'),
@@ -39,33 +40,11 @@ const els = {
   voiceStatusText: $('#voiceStatusText'),
   voiceTimer: $('#voiceTimer'),
   voiceLangBtn: $('#voiceLangBtn'),
-  voiceExpandBtn: $('#voiceExpandBtn'),
-  voiceTranscript: $('#voiceTranscript'),
-  voiceFinalText: $('#voiceFinalText'),
-  voiceInterimText: $('#voiceInterimText'),
-  voiceWave: $('#voiceWave'),
   voiceCancelBtn: $('#voiceCancelBtn'),
   voicePauseBtn: $('#voicePauseBtn'),
   voiceDoneBtn: $('#voiceDoneBtn'),
-  voiceSendBtn: $('#voiceSendBtn'),
 
-  // Full-Screen Live Voice Stage
-  voiceStage: $('#voiceStage'),
-  voiceOrb: $('#voiceOrb'),
-  voiceStageLogo: $('#voiceStageLogo'),
-  voiceStageWave: $('#voiceStageWave'),
-  voiceStageDot: $('#voiceStageDot'),
-  voiceStageState: $('#voiceStageState'),
-  voiceStageTimer: $('#voiceStageTimer'),
-  voiceStageLangBtn: $('#voiceStageLangBtn'),
-  voiceStageMinimizeBtn: $('#voiceStageMinimizeBtn'),
-  voiceStageTranscript: $('#voiceStageTranscript'),
-  voiceStageFinal: $('#voiceStageFinal'),
-  voiceStageInterim: $('#voiceStageInterim'),
-  voiceStagePauseBtn: $('#voiceStagePauseBtn'),
-  voiceStageInsertBtn: $('#voiceStageInsertBtn'),
-  voiceStageSendBtn: $('#voiceStageSendBtn'),
-  voiceStageCloseBtn: $('#voiceStageCloseBtn'),
+  chatSearchBtn: $('#chatSearchBtn'),
 };
 
 const store = createStore();
@@ -88,7 +67,6 @@ function applyTheme(theme = store.getPrefs().theme) {
   if (els.schemeMeta) els.schemeMeta.setAttribute('content', clean === 'light' ? 'light' : 'dark');
   const logoSrc = clean === 'light' ? '/assets/yamix-logo-dark.webp' : '/assets/yamix-logo.webp';
   if (els.heroLogo) els.heroLogo.src = logoSrc;
-  if (els.voiceStageLogo) els.voiceStageLogo.src = logoSrc;
   sidebar?.updateLogo();
   thread?.updateLogos();
 }
@@ -172,15 +150,8 @@ function syncHeaderAndHero() {
   if (els.newChatTopBtn) {
     els.newChatTopBtn.hidden = activeView !== 'chat' || !hasThread;
   }
-
-  const agent = store.getAgent();
-  if (els.heroAgentHint) {
-    if (agent.id !== 'default') {
-      els.heroAgentHint.hidden = false;
-      els.heroAgentHint.textContent = `Режим: ${agent.badge} ×`;
-    } else {
-      els.heroAgentHint.hidden = true;
-    }
+  if (els.chatSearchBtn) {
+    els.chatSearchBtn.hidden = activeView !== 'chat' || !hasThread;
   }
 }
 
@@ -325,7 +296,6 @@ async function handleSend({ text, attachments }) {
   haptic(10);
   const chat = await store.ensureActiveChat(text || attachments[0]?.name || 'Новый чат');
   const prefs = store.getPrefs();
-  const agent = store.getAgent();
 
   let savedBytes = 0;
   let mediaTokens = 0;
@@ -374,7 +344,6 @@ async function handleSend({ text, attachments }) {
     tokens: 0,
     ts: Date.now(),
     meta: {
-      agent: agent.label,
       tools: activeTools,
       estTokens: userMsg.tokens,
       savedBytes,
@@ -471,13 +440,8 @@ const composer = createComposer({
     if (activeView !== 'chat') switchTab('chat');
     voice.start('inline');
   },
-  onStartVoiceStage: () => {
-    if (activeView !== 'chat') switchTab('chat');
-    voice.start('stage');
-  },
   onOpenTerminal: () => switchTab('terminal'),
   onOpenDemo: () => runDemoReply(),
-  onOpenAgents: () => sidebar.setOpen(true),
 });
 
 const terminal = createTerminal({
@@ -488,31 +452,13 @@ const terminal = createTerminal({
 });
 
 // ---------------------------------------------------------------------------
-// Next-Gen Voice Controller Wiring (Inline Timeline + Full-Screen Stage)
+// Voice Dictation Wiring (plain dictation into the composer)
 // ---------------------------------------------------------------------------
-function updateTranscriptViews({ finalPart, interimPart }) {
-  const hasAny = Boolean(finalPart || interimPart);
-
-  // Inline live ribbon inside composer
-  if (els.voiceTranscript) {
-    els.voiceTranscript.hidden = !hasAny;
-    els.voiceFinalText.textContent = finalPart;
-    els.voiceInterimText.textContent = finalPart && interimPart ? ` ${interimPart}` : interimPart;
-    els.voiceTranscript.scrollTop = els.voiceTranscript.scrollHeight;
-  }
-
-  // Full-screen Voice Stage transcript
-  if (els.voiceStageFinal && els.voiceStageInterim) {
-    if (hasAny) {
-      els.voiceStageFinal.textContent = finalPart;
-      els.voiceStageInterim.textContent = finalPart && interimPart ? ` ${interimPart}` : interimPart;
-      els.voiceStageTranscript.classList.remove('is-placeholder');
-    } else {
-      els.voiceStageFinal.textContent = '';
-      els.voiceStageInterim.textContent = 'Говорите — слова появятся мгновенно';
-      els.voiceStageTranscript.classList.add('is-placeholder');
-    }
-    els.voiceStageTranscript.scrollTop = els.voiceStageTranscript.scrollHeight;
+function updateTranscriptViews({ fullText }) {
+  // Classic dictation: recognized speech lands directly in the input field,
+  // so the user can watch, edit and send the text as usual.
+  if (composer.isRecording()) {
+    composer.setValue(fullText || '', false);
   }
 }
 
@@ -541,9 +487,7 @@ const voice = createVoiceController({
   onStateChange({ active, mode, paused, isSpeaking, isFallback, elapsedSec, langLabel, message }) {
     const formattedTime = voice.formatDuration(elapsedSec);
     els.voiceLangBtn.textContent = langLabel;
-    els.voiceStageLangBtn.textContent = langLabel;
     els.voiceTimer.textContent = formattedTime;
-    if (els.voiceStageTimer) els.voiceStageTimer.textContent = formattedTime;
 
     const inlineOn = active && mode === 'inline';
     composer.setRecording(inlineOn);
@@ -564,40 +508,14 @@ const voice = createVoiceController({
     }
     els.voicePauseBtn.classList.toggle('is-paused', paused);
     els.voicePauseBtn.setAttribute('aria-label', paused ? 'Продолжить' : 'Пауза');
-
-    const stageOn = active && mode === 'stage';
-    els.voiceStage.hidden = !stageOn;
-    if (stageOn) {
-      els.voiceStageState.textContent = stateLabel;
-      els.voiceStageDot?.classList.toggle('is-speaking', !paused && isSpeaking);
-      els.voiceStageDot?.classList.toggle('is-paused', paused);
-      els.voiceStagePauseBtn.setAttribute('aria-label', paused ? 'Продолжить' : 'Пауза');
-      els.voiceStagePauseBtn.classList.toggle('is-paused', paused);
-    }
   },
 });
 
-voice.setVisualTargets({
-  inline: els.voiceWave,
-  stage: els.voiceStageWave,
-  orb: els.voiceOrb,
-});
-
-// Inline dictation bar actions
+// Dictation bar actions
 els.voiceCancelBtn.addEventListener('click', () => voice.stop({ action: 'cancel' }));
 els.voicePauseBtn.addEventListener('click', () => voice.togglePause());
 els.voiceLangBtn.addEventListener('click', () => voice.cycleLang());
-els.voiceExpandBtn.addEventListener('click', () => voice.setMode('stage'));
 els.voiceDoneBtn.addEventListener('click', () => voice.stop({ action: 'insert' }));
-els.voiceSendBtn.addEventListener('click', () => voice.stop({ action: 'send' }));
-
-// Full-screen Voice Stage actions
-els.voiceStageMinimizeBtn.addEventListener('click', () => voice.setMode('inline'));
-els.voiceStagePauseBtn.addEventListener('click', () => voice.togglePause());
-els.voiceStageLangBtn.addEventListener('click', () => voice.cycleLang());
-els.voiceStageInsertBtn.addEventListener('click', () => voice.stop({ action: 'insert' }));
-els.voiceStageSendBtn.addEventListener('click', () => voice.stop({ action: 'send' }));
-els.voiceStageCloseBtn.addEventListener('click', () => voice.stop({ action: 'cancel' }));
 
 // ---------------------------------------------------------------------------
 // Global UI Events & Mobile Viewport Sync
@@ -608,13 +526,7 @@ els.newChatTopBtn?.addEventListener('click', () => {
   startNewChat();
 });
 
-els.hero.addEventListener('click', (e) => {
-  if (e.target.closest('#heroAgentHint')) {
-    haptic(5);
-    store.updatePrefs({ agent: 'default' });
-    showToast('Режим: Общий');
-    return;
-  }
+els.hero.addEventListener('click', () => {
   haptic(5);
   setGreeting(pickGreeting(true), true);
 });
@@ -685,11 +597,68 @@ store.subscribe((reason) => {
 });
 
 // ---------------------------------------------------------------------------
-// Offline-first Service Worker registration
+// Offline-first Service Worker registration + self-healing version guard
 // ---------------------------------------------------------------------------
+// The v1.3 bug: a stale /styles.css from the HTTP cache could pair with a new
+// index.html, producing a half-broken UI. The guard below makes that state
+// impossible to keep: whenever a new sw.js takes control (a deploy landed),
+// the page reloads exactly once and the new SW's cache:'reload' precache
+// replaces every shell file coherently.
+const SW_RELOAD_KEY = 'yamix_sw_reload_v1';
+
+async function fetchSwSignature() {
+  const res = await fetch('/sw.js', { cache: 'no-store' });
+  if (!res.ok) return null;
+  const text = await res.text();
+  const m = text.match(/CACHE_NAME\s*=\s*'([^']+)'/);
+  return m ? m[1] : null;
+}
+
 if ('serviceWorker' in navigator && window.isSecureContext) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    // If we just reloaded because of a new SW version, wipe the marker.
+    sessionStorage.removeItem(SW_RELOAD_KEY);
+
+    navigator.serviceWorker
+      .register('/sw.js', { updateViaCache: 'none' })
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
+  });
+
+  // A new SW took control while an old one was serving this page:
+  // reload once so HTML/CSS/JS come from the same version.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || sessionStorage.getItem(SW_RELOAD_KEY)) return;
+    sessionStorage.setItem(SW_RELOAD_KEY, '1');
+    window.location.reload();
+  });
+
+  // The SW tells us when a fresh version activated.
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    const data = event.data || {};
+    if (data.type !== 'yamix:sw-activated') return;
+    if (!data.cache || data.cache === window.__YAMIX_UI__) return;
+    if (sessionStorage.getItem(SW_RELOAD_KEY)) return;
+    sessionStorage.setItem(SW_RELOAD_KEY, '1');
+    window.location.reload();
+  });
+
+  // Returning to the app (mobile bfcache / tab switch): compare the running
+  // build marker with the live sw.js. If a new deploy landed, reload once.
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+    if (sessionStorage.getItem(SW_RELOAD_KEY)) return;
+    try {
+      const live = await fetchSwSignature();
+      if (live && window.__YAMIX_UI__ && live !== window.__YAMIX_UI__) {
+        sessionStorage.setItem(SW_RELOAD_KEY, '1');
+        window.location.reload();
+      }
+    } catch {
+      // network hiccup — ignore
+    }
   });
 }
 

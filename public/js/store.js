@@ -9,17 +9,8 @@ const STORE_CHATS = 'chats';
 const STORE_BLOBS = 'blobs';
 const PREFS_KEY = 'yamix_prefs_v1';
 
-export const AGENTS = [
-  { id: 'default', label: 'Общий', badge: '', hint: 'Сбалансированный мультимодальный ассистент' },
-  { id: 'architect', label: 'Код', badge: 'Архитектор', hint: 'Чистый код, системная архитектура, минимум воды' },
-  { id: 'analyst', label: 'Разбор', badge: 'Аналитик', hint: 'Структурные выводы, плюсы/минусы, факты' },
-  { id: 'concise', label: 'Кратко', badge: 'Лаконично', hint: 'Максимум смысла в 2–4 строках, экономия токенов' },
-  { id: 'translate', label: 'Перевод', badge: 'Переводчик', hint: 'Точный естественный перевод RU ↔ EN' },
-];
-
 const DEFAULT_PREFS = {
   theme: 'graphite', // 'graphite' | 'oled' | 'light'
-  agent: 'default',
   tools: { search: false, think: false },
   haptics: true,
   enterToSend: true,
@@ -37,11 +28,14 @@ function loadPrefs() {
       return structuredClone(DEFAULT_PREFS);
     }
     const parsed = JSON.parse(raw);
-    return {
+    const merged = {
       ...DEFAULT_PREFS,
       ...parsed,
       tools: { ...DEFAULT_PREFS.tools, ...(parsed.tools || {}) },
     };
+    // Legacy cleanup: agent modes were an unused UI stub (v1.0–v1.3)
+    delete merged.agent;
+    return merged;
   } catch {
     return structuredClone(DEFAULT_PREFS);
   }
@@ -99,6 +93,7 @@ function idbOp(db, storeName, mode, fn) {
 export function createStore() {
   let db = null;
   const prefs = loadPrefs();
+  persistPrefs(prefs); // normalise + strip legacy keys after migrations
   setHapticsEnabled(prefs.haptics);
 
   /** @type {Array<any>} */
@@ -141,10 +136,6 @@ export function createStore() {
     emit('prefs');
   }
 
-  function getAgent(id = prefs.agent) {
-    return AGENTS.find((a) => a.id === id) || AGENTS[0];
-  }
-
   function getChats() {
     return [...chats].sort((a, b) => {
       if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
@@ -178,7 +169,6 @@ export function createStore() {
       id: uid('chat'),
       title: clampText(seedTitle, 48) || 'Новый чат',
       pinned: false,
-      agent: prefs.agent,
       createdAt: now,
       updatedAt: now,
       messages: [],
@@ -362,7 +352,6 @@ export function createStore() {
         exportedAt: new Date().toISOString(),
         prefs: {
           theme: prefs.theme,
-          agent: prefs.agent,
           memory: prefs.memory,
         },
         chats: chats.map((c) => ({
@@ -405,7 +394,6 @@ export function createStore() {
     subscribe,
     getPrefs,
     updatePrefs,
-    getAgent,
     getChats,
     getChat,
     getActiveChatId,

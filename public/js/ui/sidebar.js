@@ -1,7 +1,6 @@
-// Yamix AI — Slide-out History Drawer with Edge Swipe, Search, Date Groups, Pin/Rename/Delete & Agents
+// Yamix AI — Slide-out History Drawer with Edge Swipe, Search, Date Groups, Pin/Rename/Delete
 
 import { $, el, svg, formatBytes, formatRelativeDay, haptic, showToast } from '../utils/dom.js';
-import { AGENTS } from '../store.js';
 
 export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings, onToggleTheme }) {
   const sidebar = $('#sidebar');
@@ -10,7 +9,6 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings, 
   const closeBtn = $('#closeDrawerBtn');
   const newChatBtn = $('#newChatBtn');
   const searchInput = $('#sidebarSearch');
-  const agentsBox = $('#sidebarAgents');
   const historyBox = $('#sidebarHistory');
   const storageLabel = $('#sidebarStorage');
   const settingsBtn = $('#sidebarSettingsBtn');
@@ -34,27 +32,6 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings, 
     } else {
       renamingChatId = null;
       confirmDeleteId = null;
-    }
-  }
-
-  function renderAgents() {
-    if (!agentsBox) return;
-    agentsBox.textContent = '';
-    const active = store.getPrefs().agent;
-    for (const a of AGENTS) {
-      const btn = el('button', {
-        type: 'button',
-        class: `agent-chip${a.id === active ? ' is-active' : ''}`,
-        title: a.hint,
-        text: a.label,
-        onclick: () => {
-          haptic(5);
-          store.updatePrefs({ agent: a.id });
-          showToast(a.id === 'default' ? 'Режим: Общий' : `Режим: ${a.badge} — ${a.hint}`);
-          renderAgents();
-        },
-      });
-      agentsBox.appendChild(btn);
     }
   }
 
@@ -244,7 +221,6 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings, 
   }
 
   function render() {
-    renderAgents();
     renderHistory();
     renderStorage();
     updateLogo();

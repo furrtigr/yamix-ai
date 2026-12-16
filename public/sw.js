@@ -1,7 +1,13 @@
-// Yamix AI — Minimal Offline-First Service Worker (UI v1.0)
-// App shell precache + stale-while-revalidate for static assets. Never caches /api/*.
+// Yamix AI — Offline-First Service Worker (UI v1.4.0)
+// Guarantees a coherent app shell:
+//   1. Precache is fetched with cache: 'reload' — never from the HTTP cache,
+//      so an old CSS/JS pair can never leak into a new version.
+//   2. Every static asset is network-first (with cache fallback for offline),
+//      so a deploy is picked up on the very next request.
+//   3. Old 'yamix-*' caches are removed on activate.
+// Never caches /api/*.
 
-const CACHE_NAME = 'yamix-ui-v1.3.0';
+const CACHE_NAME = 'yamix-ui-v1.4.0';
 
 const APP_SHELL = [
   '/',
@@ -34,9 +40,19 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) =>
+        Promise.all(
+          APP_SHELL.map((url) =>
+            fetch(new Request(url, { cache: 'reload' }))
+              .then((res) => {
+                if (res && res.ok) return cache.put(url, res);
+                return null;
+              })
+              .catch(() => null)
+          )
+        )
+      )
       .then(() => self.skipWaiting())
-      .catch(() => {})
   );
 });
 
@@ -52,6 +68,12 @@ self.addEventListener('activate', (event) => {
         )
       )
       .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+      .then((clients) => {
+        for (const client of clients) {
+          client.postMessage({ type: 'yamix:sw-activated', cache: CACHE_NAME });
+        }
+      })
   );
 });
 
@@ -63,7 +85,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // Navigation requests: network-first with instant cached fallback
+  // Navigation requests: network-first, cached shell as instant offline fallback
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -79,19 +101,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: stale-while-revalidate for zero-latency launch
+  // Static assets: network-first (always fresh when online), cache fallback offline
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(request, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
+    fetch(request, { cache: 'no-cache' })
+      .then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(request, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(request))
   );
 });

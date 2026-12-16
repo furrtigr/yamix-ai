@@ -90,6 +90,16 @@ jobs:
             process.exit(1);
           }
 
+          // UI build marker in app.js must equal SW CACHE_NAME — prevents mixed-version cache states
+          const swCacheName = sw.match(/const CACHE_NAME = '([^']+)'/)?.[1];
+          const appSrc = fs.readFileSync("public/js/app.js", "utf8");
+          const uiMarker = appSrc.match(/window\.__YAMIX_UI__ = '([^']+)'/)?.[1];
+          if (!swCacheName || !uiMarker || swCacheName !== uiMarker) {
+            console.error(`Version mismatch: sw.js CACHE_NAME=${swCacheName} vs app.js marker=${uiMarker}`);
+            process.exit(1);
+          }
+          console.log(`Version lock OK: ${swCacheName}`);
+
           const searchSrc = fs.readFileSync("public/js/ui/search.js", "utf8")
             .split("\n")
             .filter(line => !/^\s*\/\//.test(line))
