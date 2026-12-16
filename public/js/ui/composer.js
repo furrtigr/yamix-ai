@@ -113,13 +113,6 @@ export function createComposer({
   function syncState() {
     const hasText = input.value.trim().length > 0;
     const hasAttachments = attachments.length > 0;
-    const isFocused = document.activeElement === input;
-    const isMultiline = input.value.includes('\n') || input.scrollHeight > 46;
-    const prefs = store.getPrefs();
-    const hasActiveChips = prefs.tools.search || prefs.tools.think;
-
-    const shouldExpand = recording || hasText || hasAttachments || isFocused || isMultiline || hasActiveChips;
-    composer.dataset.expanded = String(shouldExpand);
 
     if (streaming) {
       primaryBtn.dataset.mode = 'stop';
@@ -138,7 +131,7 @@ export function createComposer({
   function resizeTextarea() {
     input.style.height = 'auto';
     const next = Math.min(input.scrollHeight, 156);
-    input.style.height = `${Math.max(44, next)}px`;
+    input.style.height = `${Math.max(30, next)}px`;
     input.scrollTop = input.scrollHeight;
     syncState();
   }
@@ -444,8 +437,10 @@ export function createComposer({
     }, 80);
   });
   input.addEventListener('input', resizeTextarea);
+  // Enter always inserts a newline (never sends). Ctrl/Cmd+Enter sends —
+  // a desktop convenience only; phones use the send button.
   input.addEventListener('keydown', (e) => {
-    if (store.getPrefs().enterToSend && e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) {
       e.preventDefault();
       triggerSend();
     }
@@ -517,12 +512,7 @@ export function createComposer({
     setRecording: (on) => {
       recording = Boolean(on);
       composer.dataset.recording = String(recording);
-      if (recording) {
-        composer.dataset.expanded = 'true';
-        resizeTextarea();
-      } else {
-        syncState();
-      }
+      resizeTextarea();
     },
     isRecording: () => recording,
     addAudioClip,

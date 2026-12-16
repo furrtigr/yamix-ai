@@ -2,7 +2,7 @@
 
 import { $, el, svg, formatBytes, formatRelativeDay, haptic, showToast } from '../utils/dom.js';
 
-export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings, onToggleTheme }) {
+export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }) {
   const sidebar = $('#sidebar');
   const backdrop = $('#drawerBackdrop');
   const menuBtn = $('#menuBtn');
@@ -12,7 +12,6 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings, 
   const historyBox = $('#sidebarHistory');
   const storageLabel = $('#sidebarStorage');
   const settingsBtn = $('#sidebarSettingsBtn');
-  const themeBtn = $('#sidebarThemeBtn');
   const brandLogo = $('#sidebarLogo');
 
   let open = false;
@@ -241,11 +240,6 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings, 
   settingsBtn?.addEventListener('click', () => {
     setOpen(false);
     onOpenSettings?.();
-  });
-  themeBtn?.addEventListener('click', () => {
-    haptic(6);
-    onToggleTheme?.();
-    updateLogo();
   });
 
   // Mobile-native edge swipe gesture to open / close sidebar

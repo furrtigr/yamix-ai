@@ -3,14 +3,12 @@
 import { $, formatBytes, estimateTokens, downloadTextFile, haptic, showToast } from '../utils/dom.js';
 import { savingsPercent } from '../utils/media.js';
 
-export function createSettings({ store, onThemeChange, onAfterClear, onAfterImport, onClose }) {
+export function createSettings({ store, onAfterClear, onAfterImport, onClose }) {
   const modal = $('#settingsSheet');
   const backdrop = $('#settingsBackdrop');
   const closeBtn = $('#settingsCloseBtn');
-  const themeBtns = Array.from(document.querySelectorAll('[data-theme-opt]'));
 
   const hapticsToggle = $('#optHaptics');
-  const enterToggle = $('#optEnterSend');
   const compressToggle = $('#optCompress');
   const scrollToggle = $('#optAutoScroll');
 
@@ -18,7 +16,6 @@ export function createSettings({ store, onThemeChange, onAfterClear, onAfterImpo
   const memoryInput = $('#memoryInput');
   const memoryTokens = $('#memoryTokens');
   const statsBox = $('#settingsStats');
-  const swStatus = $('#settingsSwStatus');
 
   const exportBtn = $('#exportBtn');
   const importBtn = $('#importBtn');
@@ -46,14 +43,8 @@ export function createSettings({ store, onThemeChange, onAfterClear, onAfterImpo
 
   function syncUI() {
     const prefs = store.getPrefs();
-    for (const btn of themeBtns) {
-      const sel = btn.dataset.themeOpt === prefs.theme;
-      btn.classList.toggle('is-active', sel);
-      btn.setAttribute('aria-pressed', String(sel));
-    }
 
     if (hapticsToggle) hapticsToggle.checked = Boolean(prefs.haptics);
-    if (enterToggle) enterToggle.checked = Boolean(prefs.enterToSend);
     if (compressToggle) compressToggle.checked = Boolean(prefs.compressImages);
     if (scrollToggle) scrollToggle.checked = Boolean(prefs.autoScroll);
 
@@ -76,29 +67,13 @@ export function createSettings({ store, onThemeChange, onAfterClear, onAfterImpo
         (pct > 0 ? ` · сжато −${pct}%` : '');
     }
 
-    if (swStatus) {
-      const online = navigator.onLine ? 'Онлайн' : 'Офлайн';
-      const sw = navigator.serviceWorker?.controller ? 'кэш активен' : 'кэш готовится';
-      swStatus.textContent = `${online} · ${sw}`;
-    }
   }
 
   // Events
   closeBtn?.addEventListener('click', () => setOpen(false));
   backdrop?.addEventListener('click', () => setOpen(false));
 
-  for (const btn of themeBtns) {
-    btn.addEventListener('click', () => {
-      const next = btn.dataset.themeOpt;
-      haptic(6);
-      store.updatePrefs({ theme: next });
-      onThemeChange?.(next);
-      syncUI();
-    });
-  }
-
   hapticsToggle?.addEventListener('change', (e) => store.updatePrefs({ haptics: e.target.checked }));
-  enterToggle?.addEventListener('change', (e) => store.updatePrefs({ enterToSend: e.target.checked }));
   compressToggle?.addEventListener('change', (e) => store.updatePrefs({ compressImages: e.target.checked }));
   scrollToggle?.addEventListener('change', (e) => store.updatePrefs({ autoScroll: e.target.checked }));
 

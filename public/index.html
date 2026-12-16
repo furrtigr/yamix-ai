@@ -52,18 +52,6 @@
       <div class="topbar-right">
         <button
           type="button"
-          class="topbar-status"
-          id="topbarStatusBtn"
-          aria-label="Статус и настройки Yamix"
-          title="Настройки"
-          hidden
-        >
-          <span class="status-dot" id="topbarStatusDot" aria-hidden="true"></span>
-          <span class="topbar-label" id="topbarLabel">Yamix</span>
-        </button>
-
-        <button
-          type="button"
           class="icon-btn topbar-btn"
           id="newChatTopBtn"
           aria-label="Новый чат"
@@ -286,7 +274,7 @@
         </div>
 
         <!-- Smart Morphing Composer -->
-        <div class="composer" id="composer" data-expanded="false" data-recording="false">
+        <div class="composer" id="composer" data-recording="false">
           <div class="composer-drop-overlay" id="composerDropOverlay" hidden>
             <span>Отпустите файл, чтобы прикрепить</span>
           </div>
@@ -330,7 +318,6 @@
               rows="1"
               placeholder="Спросите Yamix"
               aria-label="Спросите Yamix"
-              enterkeyhint="send"
             ></textarea>
           </div>
 
@@ -465,11 +452,6 @@
         <span>Настройки</span>
       </button>
 
-      <button type="button" class="icon-btn sidebar-theme-btn" id="sidebarThemeBtn" aria-label="Сменить тему" title="Сменить тему">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
-        </svg>
-      </button>
     </div>
     <p class="sidebar-storage" id="sidebarStorage">Локально · 0 Б</p>
   </aside>
@@ -489,15 +471,6 @@
 
     <div class="sheet-body">
       <div class="sheet-group">
-        <p class="sheet-label">Тема интерфейса</p>
-        <div class="segmented" role="group" aria-label="Выбор темы">
-          <button type="button" class="seg-btn" data-theme-opt="graphite" aria-pressed="true">Графит</button>
-          <button type="button" class="seg-btn" data-theme-opt="oled" aria-pressed="false">OLED</button>
-          <button type="button" class="seg-btn" data-theme-opt="light" aria-pressed="false">Светлая</button>
-        </div>
-      </div>
-
-      <div class="sheet-group">
         <p class="sheet-label">Поведение и экономия ресурсов</p>
         <label class="switch-row">
           <span>
@@ -512,13 +485,6 @@
             <small>Лёгкая вибрация при нажатиях</small>
           </span>
           <input type="checkbox" id="optHaptics" checked />
-        </label>
-        <label class="switch-row">
-          <span>
-            <strong>Enter отправляет</strong>
-            <small>Shift+Enter добавляет перенос строки</small>
-          </span>
-          <input type="checkbox" id="optEnterSend" checked />
         </label>
         <label class="switch-row">
           <span>
@@ -587,8 +553,7 @@
       </div>
 
       <div class="sheet-foot-meta">
-        <span>Yamix UI v1.4 · Zero-Dep PWA</span>
-        <span id="settingsSwStatus">Онлайн</span>
+        <span>Yamix UI v1.4.2 · Zero-Dep PWA</span>
       </div>
     </div>
   </section>

@@ -142,7 +142,7 @@ export function createTerminal({ store, onThemeChange, onRunDemo, pickGreeting }
     if (cmd === 'status') {
       const sw = navigator.serviceWorker?.controller ? 'active' : 'warming';
       const prefs = store.getPrefs();
-      append(`ui:      Yamix UI v1.4 (zero-dep ES modules)`, 'term-line-ok');
+      append(`ui:      Yamix UI v1.4.2 (zero-dep ES modules)`, 'term-line-ok');
       append(`network: ${navigator.onLine ? 'online' : 'offline'} | sw: ${sw} | idb: ${store.getStats().storageReady ? 'ready' : 'fallback'}`);
       append(`theme:   ${prefs.theme}`);
       append(`screen:  ${window.innerWidth}×${window.innerHeight} @${window.devicePixelRatio || 1}x`);

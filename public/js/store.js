@@ -13,7 +13,6 @@ const DEFAULT_PREFS = {
   theme: 'graphite', // 'graphite' | 'oled' | 'light'
   tools: { search: false, think: false },
   haptics: true,
-  enterToSend: true,
   compressImages: true,
   autoScroll: true,
   displayName: '',
@@ -33,8 +32,10 @@ function loadPrefs() {
       ...parsed,
       tools: { ...DEFAULT_PREFS.tools, ...(parsed.tools || {}) },
     };
-    // Legacy cleanup: agent modes were an unused UI stub (v1.0–v1.3)
+    // Legacy cleanup: agent modes were an unused UI stub (v1.0–v1.3);
+    // enterToSend was removed (Enter always adds a newline since v1.4.2)
     delete merged.agent;
+    delete merged.enterToSend;
     return merged;
   } catch {
     return structuredClone(DEFAULT_PREFS);

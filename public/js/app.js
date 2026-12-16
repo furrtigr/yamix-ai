@@ -1,8 +1,8 @@
-// Yamix AI — Thin Orchestrator (UI v1.4, plain dictation, clean composer, self-healing SW)
+// Yamix AI — Thin Orchestrator (UI v1.4.2, plain dictation, compact composer, self-healing SW)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.4.1';
+window.__YAMIX_UI__ = 'yamix-ui-v1.4.2';
 
-import { $, uid, estimateTokens, clampText, haptic, showToast } from './utils/dom.js';
+import { $, uid, estimateTokens, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
 import { createVoiceController, stopSpeaking } from './voice.js';
 import { createLightbox } from './ui/lightbox.js';
@@ -21,9 +21,6 @@ const THEME_COLORS = {
 
 const els = {
   app: $('#app'),
-  topbarLabel: $('#topbarLabel'),
-  topbarStatusBtn: $('#topbarStatusBtn'),
-  statusDot: $('#topbarStatusDot'),
   newChatTopBtn: $('#newChatTopBtn'),
   chatView: $('#chatView'),
   terminalView: $('#terminalView'),
@@ -69,16 +66,6 @@ function applyTheme(theme = store.getPrefs().theme) {
   if (els.heroLogo) els.heroLogo.src = logoSrc;
   sidebar?.updateLogo();
   thread?.updateLogos();
-}
-
-function cycleTheme() {
-  const order = ['graphite', 'oled', 'light'];
-  const cur = store.getPrefs().theme;
-  const next = order[(order.indexOf(cur) + 1) % order.length];
-  store.updatePrefs({ theme: next });
-  applyTheme(next);
-  const names = { graphite: 'Тема: Графит', oled: 'Тема: OLED', light: 'Тема: Светлая' };
-  showToast(names[next]);
 }
 
 // ---------------------------------------------------------------------------
@@ -132,35 +119,13 @@ function setGreeting(text, animate = false) {
 function syncHeaderAndHero() {
   const chat = store.getChat();
   const hasThread = Boolean(chat && chat.messages?.length);
-  const offline = !navigator.onLine;
 
-  if (activeView === 'terminal') {
-    els.topbarLabel.textContent = 'Терминал';
-    if (els.topbarStatusBtn) els.topbarStatusBtn.hidden = false;
-  } else if (hasThread) {
-    els.topbarLabel.textContent = clampText(chat.title || 'Yamix', 24);
-    if (els.topbarStatusBtn) els.topbarStatusBtn.hidden = false;
-  } else if (offline) {
-    els.topbarLabel.textContent = 'Офлайн';
-    if (els.topbarStatusBtn) els.topbarStatusBtn.hidden = false;
-  } else {
-    els.topbarLabel.textContent = 'Yamix';
-    if (els.topbarStatusBtn) els.topbarStatusBtn.hidden = true;
-  }
   if (els.newChatTopBtn) {
     els.newChatTopBtn.hidden = activeView !== 'chat' || !hasThread;
   }
   if (els.chatSearchBtn) {
     els.chatSearchBtn.hidden = activeView !== 'chat' || !hasThread;
   }
-}
-
-function syncOnlineDot() {
-  if (!els.statusDot) return;
-  const online = navigator.onLine;
-  els.statusDot.classList.toggle('is-offline', !online);
-  els.topbarStatusBtn?.setAttribute('title', online ? 'Онлайн · Настройки' : 'Офлайн · Настройки');
-  syncHeaderAndHero();
 }
 
 // ---------------------------------------------------------------------------
@@ -428,7 +393,6 @@ const sidebar = createSidebar({
   },
   onNewChat: () => startNewChat(),
   onOpenSettings: () => openSettingsSheet(),
-  onToggleTheme: () => cycleTheme(),
 });
 
 const composer = createComposer({
@@ -520,7 +484,6 @@ els.voiceDoneBtn.addEventListener('click', () => voice.stop({ action: 'insert' }
 // ---------------------------------------------------------------------------
 // Global UI Events & Mobile Viewport Sync
 // ---------------------------------------------------------------------------
-els.topbarStatusBtn?.addEventListener('click', () => openSettingsSheet());
 els.newChatTopBtn?.addEventListener('click', () => {
   haptic(6);
   startNewChat();
@@ -545,13 +508,13 @@ if (window.visualViewport) {
 }
 window.addEventListener('resize', updateViewportHeight);
 
-window.addEventListener('online', () => {
-  syncOnlineDot();
-  showToast('Соединение восстановлено');
-});
+// Network state: no top-bar indicator anymore. Offline work is silent by design
+// (local chats + SW cache); only a meaningful transition pops a subtle toast.
 window.addEventListener('offline', () => {
-  syncOnlineDot();
-  showToast('Офлайн-режим: локальные чаты доступны');
+  showToast('Нет сети — чаты сохраняются локально');
+});
+window.addEventListener('online', () => {
+  showToast('Соединение восстановлено');
 });
 
 window.addEventListener('keydown', (e) => {
@@ -670,7 +633,6 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 updateViewportHeight();
 lastDisplayName = (store.getPrefs().displayName || '').trim();
 applyTheme();
-syncOnlineDot();
 setGreeting(pickGreeting(false), false);
 store.init().then(() => {
   syncHeaderAndHero();

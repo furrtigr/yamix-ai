@@ -374,48 +374,6 @@ mark.chat-hit.is-current {
   background: var(--surface-active);
 }
 
-.topbar-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 36px;
-  max-width: min(56vw, 260px);
-  padding: 0 13px;
-  border-radius: var(--r-pill);
-  background: var(--chip-bg-soft);
-  border: 1px solid var(--border);
-  font-size: 12.5px;
-  letter-spacing: 0.015em;
-  color: var(--text-secondary);
-  transition: background-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
-}
-
-.topbar-status:active {
-  transform: scale(0.96);
-  background: var(--surface-hover);
-}
-
-.topbar-label {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--r-pill);
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-  flex-shrink: 0;
-  transition: background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
-}
-
-.status-dot.is-offline {
-  background: var(--warn);
-  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18);
-}
-
 /* Main rounded-top stage */
 .stage {
   flex: 1 1 auto;
@@ -1240,24 +1198,24 @@ html:not([data-theme="light"]) .chip-audio audio {
   z-index: 20;
   background: var(--surface);
   border: 1px solid var(--composer-border);
-  border-radius: 32px;
+  border-radius: 26px;
   box-shadow: var(--shadow-composer);
-  padding: 6px 6px 6px 8px;
+  padding: 12px 12px 10px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
-    "attach attach attach"
-    "voice voice voice"
-    "left input right"
-    "strip strip strip"
-    "hint hint hint";
+    "attach attach"
+    "voice voice"
+    "input input"
+    "strip strip"
+    "left right"
+    "hint hint";
   align-items: center;
   gap: 0 6px;
+  row-gap: 8px;
   transition:
-    border-radius var(--dur-med) var(--ease-spring),
     border-color var(--dur-fast) var(--ease),
-    background-color var(--dur-fast) var(--ease),
-    padding var(--dur-med) var(--ease-spring);
+    background-color var(--dur-fast) var(--ease);
 }
 
 .composer:focus-within {
@@ -1266,19 +1224,6 @@ html:not([data-theme="light"]) .chip-audio audio {
 
 .composer.is-dragover {
   border-color: var(--accent);
-}
-
-.composer[data-expanded="true"] {
-  border-radius: 26px;
-  padding: 15px 12px 11px 12px;
-  grid-template-columns: 1fr auto;
-  grid-template-areas:
-    "attach attach"
-    "input input"
-    "strip strip"
-    "left right"
-    "hint hint";
-  row-gap: 14px;
 }
 
 /* Recording state: compact dictation bar above the live input, controls hidden */
@@ -1424,14 +1369,7 @@ html:not([data-theme="light"]) .chip-audio audio {
   min-width: 0;
   display: flex;
   align-items: center;
-}
-
-.composer[data-expanded="true"] .composer-input-wrap {
   padding: 2px 6px 0;
-}
-
-.composer[data-expanded="true"] .composer-input {
-  font-size: 16.5px;
 }
 
 .composer[data-recording="true"] .composer-input-wrap {
@@ -1444,16 +1382,16 @@ html:not([data-theme="light"]) .chip-audio audio {
 
 .composer-input {
   width: 100%;
-  min-height: 44px;
+  min-height: 30px;
   max-height: 156px;
   resize: none;
-  font-size: 16px;
+  font-size: 16.5px;
   line-height: 1.44;
   color: var(--text);
   caret-color: var(--text);
   background: transparent;
   overflow-y: auto;
-  padding: 10px 0;
+  padding: 2px 0;
 }
 
 .composer-input::placeholder {
@@ -1546,18 +1484,13 @@ html:not([data-theme="light"]) .chip-audio audio {
   transform: scale(0.91);
 }
 
-/* Compact pill matches reference: bare borderless + and mic icons */
 .add-btn {
-  background: transparent;
+  background: var(--surface-control);
   color: var(--text);
 }
 
-.composer[data-expanded="true"] .add-btn {
-  background: var(--surface-control);
-}
-
 .add-btn[aria-expanded="true"] {
-  background: var(--surface-control);
+  background: var(--surface-hover);
 }
 
 .add-btn svg {
@@ -1604,7 +1537,6 @@ html:not([data-theme="light"]) .chip-audio audio {
     "hint";
   row-gap: 8px;
   padding: 10px 12px 12px;
-  border-radius: 26px;
 }
 
 .voice-bar {
@@ -2132,13 +2064,6 @@ html:not([data-theme="light"]) .chip-audio audio {
   color: var(--text);
 }
 
-.sidebar-theme-btn {
-  width: 38px;
-  height: 38px;
-  background: var(--chip-bg-soft);
-  border: 1px solid var(--border);
-}
-
 .sidebar-storage {
   font-size: 11px;
   color: var(--text-muted);
@@ -2241,31 +2166,6 @@ html:not([data-theme="light"]) .chip-audio audio {
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-muted);
-}
-
-.segmented {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  padding: 4px;
-  border-radius: 14px;
-  background: var(--chip-bg-soft);
-  border: 1px solid var(--border);
-}
-
-.seg-btn {
-  height: 36px;
-  border-radius: 10px;
-  font-size: 13.5px;
-  color: var(--text-secondary);
-  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-
-.seg-btn.is-active {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 500;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
 
 .switch-row {
@@ -2565,7 +2465,6 @@ html:not([data-theme="light"]) .chip-audio audio {
   }
   .add-btn:hover,
   .voice-ctrl:not(.voice-done):hover,
-  .topbar-status:hover,
   .chat-search-nav:hover {
     background: var(--surface-hover);
     color: var(--text);
