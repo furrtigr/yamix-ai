@@ -37,6 +37,7 @@ html[data-theme="graphite"] {
   --text-secondary: #979797;
   --text-muted: #767676;
   --ink-inverse: #191919;
+  --voice-ink: #c3c3c3;
 
   --accent: #4ade80;
   --accent-soft: rgba(74, 222, 128, 0.14);
@@ -83,6 +84,7 @@ html[data-theme="oled"] {
   --text-secondary: #a1a1aa;
   --text-muted: #71717a;
   --ink-inverse: #000000;
+  --voice-ink: #c3c3c3;
 
   --accent: #4ade80;
   --accent-soft: rgba(74, 222, 128, 0.15);
@@ -129,6 +131,7 @@ html[data-theme="light"] {
   --text-secondary: #56565c;
   --text-muted: #7e7e86;
   --ink-inverse: #f8f7f4;
+  --voice-ink: #3f3f46;
 
   --accent: #16a34a;
   --accent-soft: rgba(22, 163, 74, 0.12);
@@ -1507,6 +1510,16 @@ html:not([data-theme="light"]) .chip-audio audio {
   color: var(--ink-inverse);
 }
 
+/* Voice (dictation) orb: dark circle + light-gray contour mic (Claude reference) */
+.primary-btn[data-mode="voice"] {
+  background: var(--surface-control);
+  color: var(--voice-ink);
+}
+
+.primary-btn[data-mode="voice"]:active {
+  background: var(--surface-hover);
+}
+
 .primary-btn .icon-send,
 .primary-btn .icon-stop {
   display: none;
@@ -1692,8 +1705,25 @@ html:not([data-theme="light"]) .chip-audio audio {
   box-shadow: var(--shadow-menu);
   padding: 8px;
   transform-origin: bottom left;
-  animation: pop-in 200ms var(--ease-spring) both;
+  animation: menu-in 280ms var(--ease-spring) both;
 }
+
+.attach-menu > .menu-item,
+.attach-menu > .menu-divider,
+.more-menu > .menu-item,
+.more-menu > .menu-divider {
+  animation: menu-item-in 240ms var(--ease-spring) both;
+  animation-delay: calc(var(--i, 0) * 34ms + 40ms);
+}
+
+.attach-menu > :nth-child(1), .more-menu > :nth-child(1) { --i: 0; }
+.attach-menu > :nth-child(2), .more-menu > :nth-child(2) { --i: 1; }
+.attach-menu > :nth-child(3), .more-menu > :nth-child(3) { --i: 2; }
+.attach-menu > :nth-child(4), .more-menu > :nth-child(4) { --i: 3; }
+.attach-menu > :nth-child(5), .more-menu > :nth-child(5) { --i: 4; }
+.attach-menu > :nth-child(6), .more-menu > :nth-child(6) { --i: 5; }
+.attach-menu > :nth-child(7), .more-menu > :nth-child(7) { --i: 6; }
+.attach-menu > :nth-child(8), .more-menu > :nth-child(8) { --i: 7; }
 
 .attach-menu[hidden],
 .more-menu[hidden] {
@@ -2528,6 +2558,17 @@ html:not([data-theme="light"]) .chip-audio audio {
 @keyframes pop-in {
   from { opacity: 0; transform: translateY(8px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.88); }
+  62% { opacity: 1; transform: translateY(-2px) scale(1.012); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes menu-item-in {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes sheet-up {

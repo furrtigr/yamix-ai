@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.4.2, plain dictation, compact composer, self-healing SW)
+// Yamix AI — Thin Orchestrator (UI v1.4.3, plain dictation, compact composer, self-healing SW)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.4.2';
+window.__YAMIX_UI__ = 'yamix-ui-v1.4.3';
 
 import { $, uid, estimateTokens, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
