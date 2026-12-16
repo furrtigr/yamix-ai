@@ -4,43 +4,82 @@
 
 ## Статус
 
-- **Этап 0 (завершён):** чистый фундамент, репозиторий и рабочая ссылка на пустой экран (`public/index.html`).
+- **Этап 0 (завершён):** чистый фундамент, репозиторий и Cloudflare Pages (`yamix-ai.pages.dev`).
+- **Этап 1 (текущий — интерфейс готов):** модульный zero-dependency mobile-first PWA без сборщика (~58 КБ gzip целиком), 3 темы (`Графит` / `OLED` / `Светлая`), IndexedDB-история, умный композер со сжатием фото (WebP) и предпросмотром файлов, голосовой движок + TTS, XSS-безопасный Markdown, боковая панель с поиском/свайпом и локальный терминал-консоль.
 
 ## Архитектура
 
 | Слой | Решение | Зачем |
 |---|---|---|
-| **Edge + хостинг** | Cloudflare Pages + Pages Functions (`yamix-ai.pages.dev`) | Бесплатный статический трафик без лимитов, единый origin для `/api/*` (без CORS), скрывает имя аккаунта в URL |
-| **Серверная БД** | Cloudflare D1 (SQLite) | Синхронизация чатов, пресеты агентов, память, настройки (на следующих этапах) |
-| **Быстрый кэш** | Cloudflare KV | Лимиты, кэш статуса провайдеров и таблица маршрутизации моделей |
-| **Локальная память** | IndexedDB / OPFS + PWA | Мгновенный офлайн-старт, история и файлы на устройстве (0 ₽, приватность) |
-| **Роутер моделей** | Единый OpenAI-совместимый шлюз (`/api/chat`) | Failover и выбор модели под задачу: Workers AI (`env.AI`), Gemini, Groq, OpenRouter `:free`, локальный WebGPU |
-| **Мини-агент** | SSE-поток событий (`token`, `thought`, `tool_call`, `tool_result`, `done`) | Инструменты: веб-поиск/чтение страниц, клиентский код-раннер (Web Worker), гибридная память, работа с фото/аудио/файлами |
-| **Фронтенд** | Лёгкий mobile-first PWA без тяжёлого бандла | `100dvh`, `safe-area-inset`, OLED dark, ленивая загрузка Markdown/подсветки/PDF |
+| **Edge + хостинг** | Cloudflare Pages + Pages Functions (`yamix-ai.pages.dev`) | Бесплатный статический трафик без лимитов, единый origin для `/api/*` |
+| **Фронтенд** | Нативные ES-модули + `modulepreload` без бандлера | Мгновенный старт, ноль зависимостей, легко поддерживать даже с телефона |
+| **Офлайн-слой** | Service Worker (`public/sw.js`) + IndexedDB | Мгновенный повторный запуск и приватная локальная история (0 ₽) |
+| **Мультимедиа** | Клиентское сжатие фото (Canvas → WebP) + Лайтбокс | Экономия до ~80% трафика и токенов до отправки на сервер |
+| **Голос** | Web Speech API (STT/TTS) + Analyser 60fps + MediaRecorder | Потоковая диктовка, полноэкранный голосовой режим, озвучка ответов |
+| **Серверная БД (этап 2+)** | Cloudflare D1 (SQLite) + KV | Синхронизация, лимиты, маршрутизация моделей |
+| **Роутер моделей (этап 2)** | `/api/chat` (SSE) | Каскад: Workers AI → Gemini Free → Groq → OpenRouter `:free` |
 
 ## Безопасность
 
 - Все ключи и токены хранятся **только** в зашифрованных переменных окружения Cloudflare (`wrangler secret`) / GitHub Secrets — никогда в репозитории.
-- Рекомендуется защитить публичный URL режимом владельца (пароль/PIN или WebAuthn Passkey), чтобы никто не расходовал бесплатные квоты.
-- Строгий `CSP` и заголовки безопасности заданы в `public/_headers`.
+- Строгий `CSP` (`script-src 'self'`, `worker-src 'self'`) в `public/_headers`.
+- Встроенный парсер Markdown (`public/js/utils/markdown.js`) строит DOM-узлы напрямую без `innerHTML`, а `calc` в терминале работает на рекурсивном парсере без `eval`.
 
 ## Структура
 
 ```text
 yamix-ai/
 ├── public/
-│   ├── index.html      # Минимальный пустой экран (< 2 KB)
-│   └── _headers        # Заголовки безопасности и кэширования
-├── wrangler.jsonc      # Конфигурация Cloudflare Pages
+│   ├── index.html             # Семантический каркас PWA и preloads
+│   ├── styles.css             # Дизайн-система: темы Graphite / OLED / Light
+│   ├── manifest.webmanifest   # Конфигурация PWA
+│   ├── sw.js                  # Офлайн Service Worker (app shell)
+│   ├── _headers               # CSP и правила кэширования
+│   ├── assets/                # Логотипы (светлый и тёмный WebP)
+│   ├── icons/                 # Иконки и favicons
+│   └── js/
+│       ├── app.js             # Тонкий оркестратор
+│       ├── store.js           # Состояние + IndexedDB + экспорт/импорт
+│       ├── voice.js           # STT, 60fps-осциллограф, Voice Stage, TTS
+│       ├── utils/
+│       │   ├── dom.js         # DOM-хелперы, токенайзер, буфер, haptic
+│       │   ├── markdown.js    # Zero-dep XSS-безопасный Markdown
+│       │   └── media.js       # Клиентское сжатие WebP и чтение текстовых файлов
+│       └── ui/
+│           ├── composer.js    # Морфинг-композер, вложения, чипы инструментов, drag-and-drop
+│           ├── thread.js      # Сообщения, trace/tool-блоки, демо-стрим UI
+│           ├── search.js      # Безопасный поиск слов внутри текущего чата
+│           ├── sidebar.js     # Шторка свайпом, поиск, группы дат, режимы агентов
+│           ├── settings.js    # Нижняя шторка настроек, память, бэкап
+│           ├── terminal.js    # Локальный терминал: calc, json, hash, b64, uuid, stats
+│           └── lightbox.js    # Полноэкранный просмотр фото и текстовых файлов
+├── .github/workflows/
+│   └── deploy.yml             # CI-проверка + автодеплой на Cloudflare Pages
+├── wrangler.jsonc
 ├── .gitignore
 └── README.md
 ```
 
+## Автодеплой (Cloudflare Pages)
+
+Каждый пуш в `main` автоматически обновляет продакшн `https://yamix-ai.pages.dev`, а ветки (`arena/**`, `feat/**`) и PR получают отдельные preview-ссылки.
+
+### Вариант 1 — GitHub Actions (уже добавлен `.github/workflows/deploy.yml`)
+Работает даже если проект в Cloudflare создан через Direct Upload:
+1. В GitHub откройте `Settings → Secrets and variables → Actions → New repository secret`.
+2. Добавьте 2 секрета (никогда не храните их в коде):
+   - `CLOUDFLARE_API_TOKEN` — токен с правом **Cloudflare Pages: Edit**;
+   - `CLOUDFLARE_ACCOUNT_ID` — Account ID из панели Cloudflare.
+3. После сохранения секретов любой пуш в `main`, `arena/**`, `feat/**` или ручной запуск `Run workflow` автоматически проверит JS/SW и задеплоит `./public` в проект `yamix-ai`.
+
+### Вариант 2 — Нативная интеграция Cloudflare Pages ↔ GitHub (без секретов)
+В Cloudflare Dashboard: *Workers & Pages → yamix-ai → Settings → Builds & deployments* подключите `furrtigr/yamix-ai`, укажите Production branch `main`, Build command оставьте пустым, Build output directory — `public`.
+
 ## Дорожная карта
 
-1. **Этап 0:** Рабочая ссылка с пустым экраном + репозиторий + архитектура.
-2. **Этап 1:** Каркас PWA (мобильный UI, OLED-тема, ввод с учётом экранной клавиатуры, история в IndexedDB).
-3. **Этап 2:** Edge-шлюз `/api/chat` (SSE-стриминг + Cloudflare Workers AI + авто-фолбэк на BYOK/free-провайдеры + авторизация владельца).
-4. **Этап 3:** Мультимодальность (сжатие фото на клиенте, голос Whisper/Web Speech, разбор файлов).
-5. **Этап 4:** Ядро мини-агента (tool calling, веб-поиск/fetch, память, песочница кода).
-6. **Этап 5:** Синхронизация (D1), пресеты агентов и тонкая оптимизация скорости/токенов.
+1. **Этап 0:** Рабочая ссылка + репозиторий + архитектура.
+2. **Этап 1 (текущий):** Премиальный mobile-first интерфейс (чат, голос, вложения, Markdown, история, темы, настройки, локальный терминал, Service Worker).
+3. **Этап 2:** Edge-шлюз `/api/chat` (SSE-стриминг, Workers AI + авто-фолбэк на бесплатных провайдеров, защита владельца).
+4. **Этап 3:** Серверная мультимодальность (Whisper STT для аудиоклипов, vision-анализ, парсинг PDF/документов).
+5. **Этап 4:** Ядро мини-агента (tool calling, веб-поиск/fetch, Web Worker песочница, гибридная память).
+6. **Этап 5:** Синхронизация (Cloudflare D1), кастомные пресеты агентов и тонкая оптимизация скорости/токенов.
