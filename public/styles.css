@@ -1201,10 +1201,31 @@ html:not([data-theme="light"]) .chip-audio audio {
   z-index: 20;
   background: var(--surface);
   border: 1px solid var(--composer-border);
-  border-radius: 26px;
+  border-radius: 28px;
   box-shadow: var(--shadow-composer);
-  padding: 12px 12px 10px;
+  padding: 9px 10px;
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "left input right";
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 0;
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease),
+    border-radius var(--dur-med) var(--ease);
+}
+
+/* Collapsed pill: only [+ input mic] — auxiliary rows stay out of the grid */
+.composer[data-expanded="false"] .attachments,
+.composer[data-expanded="false"] .composer-status-strip,
+.composer[data-expanded="false"] .voice-bar,
+.composer[data-expanded="false"] .composer-hint {
+  display: none;
+}
+
+/* Expanded (focused / filled): Claude-style two-row card — input on top, controls below */
+.composer[data-expanded="true"] {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     "attach attach"
@@ -1213,12 +1234,10 @@ html:not([data-theme="light"]) .chip-audio audio {
     "strip strip"
     "left right"
     "hint hint";
-  align-items: center;
-  gap: 0 6px;
-  row-gap: 8px;
-  transition:
-    border-color var(--dur-fast) var(--ease),
-    background-color var(--dur-fast) var(--ease);
+  column-gap: 6px;
+  padding: 10px;
+  border-radius: 26px;
+  border-color: var(--border-strong);
 }
 
 .composer:focus-within {
@@ -1372,7 +1391,11 @@ html:not([data-theme="light"]) .chip-audio audio {
   min-width: 0;
   display: flex;
   align-items: center;
-  padding: 2px 6px 0;
+  padding: 0 4px;
+}
+
+.composer[data-expanded="true"] .composer-input-wrap {
+  padding: 8px 6px 0;
 }
 
 .composer[data-recording="true"] .composer-input-wrap {
@@ -1413,6 +1436,14 @@ html:not([data-theme="light"]) .chip-audio audio {
 
 .composer-status-strip[hidden] {
   display: none;
+}
+
+.composer[data-expanded="true"] .composer-status-strip {
+  margin-top: 8px;
+}
+
+.composer[data-expanded="true"] .composer-hint {
+  margin-top: 4px;
 }
 
 .meta-pill {
@@ -1462,6 +1493,11 @@ html:not([data-theme="light"]) .chip-audio audio {
   min-width: 0;
 }
 
+.composer[data-expanded="true"] .controls-left,
+.composer[data-expanded="true"] .controls-right {
+  margin-top: 10px;
+}
+
 .controls-right {
   grid-area: right;
   display: flex;
@@ -1470,8 +1506,8 @@ html:not([data-theme="light"]) .chip-audio audio {
 }
 
 .circle-btn {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--r-pill);
   display: inline-flex;
   align-items: center;
@@ -1853,6 +1889,14 @@ html:not([data-theme="light"]) .chip-audio audio {
 
 .nav-tab:active {
   transform: scale(0.93);
+}
+
+.nav-tab.is-locked {
+  cursor: default;
+}
+
+.nav-tab.is-locked:active {
+  transform: none;
 }
 
 /* =========================================================================

@@ -114,6 +114,15 @@ export function createComposer({
     const hasText = input.value.trim().length > 0;
     const hasAttachments = attachments.length > 0;
 
+    // Claude-style composer: single-row pill at rest, expands into a two-row card
+    // while the input is focused, has content, or is recording.
+    const expanded =
+      document.activeElement === input ||
+      hasText ||
+      hasAttachments ||
+      recording;
+    composer.dataset.expanded = expanded ? 'true' : 'false';
+
     if (streaming) {
       primaryBtn.dataset.mode = 'stop';
       primaryBtn.setAttribute('aria-label', 'Остановить генерацию');
