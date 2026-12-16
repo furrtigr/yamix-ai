@@ -1,0 +1,137 @@
+name: Verify & Deploy (Cloudflare Pages)
+
+on:
+  push:
+    branches:
+      - main
+      - 'arena/**'
+      - 'feat/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+  pull-requests: write
+
+concurrency:
+  group: yamix-pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify UI & SW
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check JS syntax (ES modules)
+        run: |
+          set -euo pipefail
+          node --check --input-type=module < public/sw.js
+          for f in $(find public/js -name '*.js' | sort); do
+            node --check --input-type=module < "$f"
+          done
+          echo "All JS modules passed syntax check."
+
+      - name: Verify DOM IDs, Service Worker precache, and preloads
+        run: |
+          node --input-type=module <<'EOF'
+          import fs from "node:fs";
+          import path from "node:path";
+
+          const html = fs.readFileSync("public/index.html", "utf8");
+          const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+
+          function walk(dir) {
+            const out = [];
+            for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+              const p = path.join(dir, e.name);
+              if (e.isDirectory()) out.push(...walk(p));
+              else if (e.name.endsWith(".js")) out.push(p);
+            }
+            return out;
+          }
+
+          const missing = [];
+          for (const file of walk("public/js")) {
+            const src = fs.readFileSync(file, "utf8");
+            for (const m of src.matchAll(/\$\('#([A-Za-z0-9_-]+)'\)|document\.getElementById\('#?([A-Za-z0-9_-]+)'\)/g)) {
+              const id = m[1] || m[2];
+              if (!htmlIds.has(id)) missing.push({ file, id });
+            }
+          }
+          if (missing.length) {
+            console.error("Missing DOM IDs:", missing);
+            process.exit(1);
+          }
+
+          const sw = fs.readFileSync("public/sw.js", "utf8");
+          const shellBlock = sw.match(/const APP_SHELL = \[([\s\S]*?)\];/)[1];
+          const shellPaths = [...shellBlock.matchAll(/'(\/[^']*)'/g)].map(m => m[1]);
+          const missingShell = shellPaths.filter(u => u !== "/" && !fs.existsSync("public" + u));
+          if (missingShell.length) {
+            console.error("Missing SW APP_SHELL files:", missingShell);
+            process.exit(1);
+          }
+
+          const preloads = [...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]);
+          const missingPreloads = preloads.filter(u => !fs.existsSync("public" + u));
+          if (missingPreloads.length) {
+            console.error("Missing modulepreload files:", missingPreloads);
+            process.exit(1);
+          }
+
+          const searchSrc = fs.readFileSync("public/js/ui/search.js", "utf8")
+            .split("\n")
+            .filter(line => !/^\s*\/\//.test(line))
+            .join("\n");
+          if (/innerHTML|outerHTML|insertAdjacentHTML/.test(searchSrc)) {
+            console.error("Unsafe HTML sink detected in search.js");
+            process.exit(1);
+          }
+
+          console.log(`Checks passed: ${htmlIds.size} IDs, ${shellPaths.length} SW entries, ${preloads.length} preloads.`);
+          EOF
+
+  deploy:
+    name: Deploy to Cloudflare Pages
+    needs: verify
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Cloudflare Secrets & resolve branch
+        id: meta
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RAW_BRANCH: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
+        run: |
+          if [ -z "${CF_TOKEN}" ] || [ -z "${CF_ACCOUNT}" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Cloudflare secrets not configured::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Settings -> Secrets and variables -> Actions to enable automatic Cloudflare Pages deployment."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+          SAFE_BRANCH="$(printf '%s' "${RAW_BRANCH}" | tr -c 'A-Za-z0-9._/-' '-')"
+          echo "branch=${SAFE_BRANCH}" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy ./public to Cloudflare Pages
+        if: steps.meta.outputs.configured == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          command: pages deploy public --project-name=yamix-ai --branch=${{ steps.meta.outputs.branch }}
