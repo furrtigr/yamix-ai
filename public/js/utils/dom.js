@@ -1,0 +1,182 @@
+// Yamix AI — Lightweight DOM, formatting, token estimate & UI helpers (zero deps)
+
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+export function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  if (attrs) {
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === 'class') node.className = v;
+      else if (k === 'dataset') Object.assign(node.dataset, v);
+      else if (k === 'text') node.textContent = v;
+      else if (k.startsWith('on') && typeof v === 'function') {
+        node.addEventListener(k.slice(2).toLowerCase(), v);
+      } else if (v === true) {
+        node.setAttribute(k, '');
+      } else {
+        node.setAttribute(k, String(v));
+      }
+    }
+  }
+  for (const child of children.flat()) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export function svg(viewBox, paths, size = 18, extra = {}) {
+  const node = document.createElementNS(SVG_NS, 'svg');
+  node.setAttribute('viewBox', viewBox);
+  node.setAttribute('width', String(size));
+  node.setAttribute('height', String(size));
+  node.setAttribute('fill', extra.fill ?? 'none');
+  node.setAttribute('stroke', extra.stroke ?? 'currentColor');
+  if (extra.strokeWidth !== undefined) node.setAttribute('stroke-width', String(extra.strokeWidth));
+  else if ((extra.fill ?? 'none') === 'none') node.setAttribute('stroke-width', '1.8');
+  node.setAttribute('stroke-linecap', 'round');
+  node.setAttribute('stroke-linejoin', 'round');
+  node.setAttribute('aria-hidden', 'true');
+  for (const p of paths) {
+    const child = document.createElementNS(SVG_NS, p.tag || 'path');
+    for (const [k, v] of Object.entries(p)) {
+      if (k === 'tag') continue;
+      child.setAttribute(k, String(v));
+    }
+    node.appendChild(child);
+  }
+  return node;
+}
+
+export function uid(prefix = 'id') {
+  if (crypto?.randomUUID) {
+    return `${prefix}-${crypto.randomUUID().slice(0, 12)}`;
+  }
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function formatBytes(bytes) {
+  if (!bytes || bytes <= 0) return '0 Б';
+  if (bytes < 1024) return `${bytes} Б`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} КБ`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} МБ`;
+}
+
+export function estimateTokens(text) {
+  if (!text) return 0;
+  const s = text.trim();
+  if (!s) return 0;
+  // Heuristic: Cyrillic averages ~2.4–2.8 chars/token, Latin ~3.8–4.0 chars/token
+  const cyrillic = (s.match(/[а-яё]/gi) || []).length;
+  const other = s.length - cyrillic;
+  return Math.max(1, Math.round(cyrillic / 2.6 + other / 3.9));
+}
+
+export function formatTime(ts) {
+  try {
+    return new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
+export function formatRelativeDay(ts) {
+  const now = new Date();
+  const d = new Date(ts);
+  const startNow = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startD = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((startNow - startD) / 86400000);
+  if (diffDays <= 0) return 'Сегодня';
+  if (diffDays === 1) return 'Вчера';
+  if (diffDays < 7) return 'На этой неделе';
+  return 'Ранее';
+}
+
+export function clampText(text, max = 46) {
+  const s = (text || '').replace(/\s+/g, ' ').trim();
+  if (s.length <= max) return s;
+  return `${s.slice(0, max - 1).trimEnd()}…`;
+}
+
+let hapticsEnabled = true;
+export function setHapticsEnabled(on) {
+  hapticsEnabled = Boolean(on);
+}
+
+export function haptic(ms = 8) {
+  if (!hapticsEnabled) return;
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    // ignore unsupported platforms
+  }
+}
+
+let toastTimer = null;
+export function showToast(msg, duration = 2200) {
+  const box = $('#toast');
+  if (!box) return;
+  clearTimeout(toastTimer);
+  box.textContent = msg;
+  box.hidden = false;
+  box.style.animation = 'none';
+  void box.offsetHeight;
+  box.style.animation = '';
+  toastTimer = setTimeout(() => {
+    box.hidden = true;
+  }, duration);
+}
+
+export async function copyToClipboard(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // fallback below
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export function downloadTextFile(filename, content, mime = 'application/json;charset=utf-8') {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function sanitizeUrl(raw) {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw, window.location.origin);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

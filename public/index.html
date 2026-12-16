@@ -1,14 +1,15 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="graphite">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="theme-color" content="#141415" />
+  <meta name="theme-color" content="#0b0b0b" />
   <meta name="color-scheme" content="dark" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Yamix AI" />
+  <meta name="description" content="Yamix AI — быстрый минималистичный мультимодальный мини-агент веб-чат" />
   <title>Yamix AI</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
@@ -16,6 +17,19 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
   <link rel="preload" as="image" type="image/webp" href="/assets/yamix-logo.webp" />
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="modulepreload" href="/js/app.js" />
+  <link rel="modulepreload" href="/js/store.js" />
+  <link rel="modulepreload" href="/js/voice.js" />
+  <link rel="modulepreload" href="/js/utils/dom.js" />
+  <link rel="modulepreload" href="/js/utils/markdown.js" />
+  <link rel="modulepreload" href="/js/utils/media.js" />
+  <link rel="modulepreload" href="/js/ui/composer.js" />
+  <link rel="modulepreload" href="/js/ui/thread.js" />
+  <link rel="modulepreload" href="/js/ui/search.js" />
+  <link rel="modulepreload" href="/js/ui/sidebar.js" />
+  <link rel="modulepreload" href="/js/ui/settings.js" />
+  <link rel="modulepreload" href="/js/ui/terminal.js" />
+  <link rel="modulepreload" href="/js/ui/lightbox.js" />
 </head>
 <body>
   <div class="app" id="app" data-view="chat">
@@ -29,25 +43,96 @@
         aria-expanded="false"
         aria-controls="sidebar"
       >
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-          <path d="M5 9.5h14" />
-          <path d="M5 14.5h9" />
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+          <path d="M6.5 9.5h11" />
+          <path d="M6.5 14.5h6.5" />
         </svg>
       </button>
 
-      <div class="topbar-status" aria-live="polite">
-        <span class="status-dot" aria-hidden="true"></span>
-        <span class="topbar-label" id="topbarLabel">Yamix</span>
+      <div class="topbar-right">
+        <button
+          type="button"
+          class="topbar-status"
+          id="topbarStatusBtn"
+          aria-label="Статус и настройки Yamix"
+          title="Настройки"
+          hidden
+        >
+          <span class="status-dot" id="topbarStatusDot" aria-hidden="true"></span>
+          <span class="topbar-label" id="topbarLabel">Yamix</span>
+        </button>
+
+        <button
+          type="button"
+          class="icon-btn topbar-btn"
+          id="newChatTopBtn"
+          aria-label="Новый чат"
+          title="Новый чат"
+          hidden
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="icon-btn topbar-btn"
+          id="chatSearchBtn"
+          aria-label="Поиск слова в чате"
+          aria-expanded="false"
+          aria-controls="chatSearchBar"
+          title="Поиск в чате"
+        >
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="m20 20-4.2-4.2" />
+          </svg>
+        </button>
       </div>
     </header>
 
     <!-- Main graphite surface card -->
     <main class="stage">
+      <!-- Slide-down In-Chat Word Search Bar -->
+      <div class="chat-search-bar" id="chatSearchBar" role="search" aria-label="Поиск в чате" hidden>
+        <svg class="chat-search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m20 20-4.2-4.2" />
+        </svg>
+        <input
+          type="search"
+          id="chatSearchInput"
+          class="chat-search-input"
+          placeholder="Найти слово в чате…"
+          aria-label="Слово для поиска в чате"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <span class="chat-search-count" id="chatSearchCount" aria-live="polite"></span>
+        <button type="button" class="chat-search-nav" id="chatSearchPrev" aria-label="Предыдущее совпадение" title="Предыдущее">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m18 15-6-6-6 6" />
+          </svg>
+        </button>
+        <button type="button" class="chat-search-nav" id="chatSearchNext" aria-label="Следующее совпадение" title="Следующее">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        <button type="button" class="chat-search-nav" id="chatSearchClose" aria-label="Закрыть поиск" title="Закрыть">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
       <!-- Chat Home / Thread View -->
       <section class="view view-chat is-active" id="chatView" aria-label="Чат">
         <div class="hero" id="hero">
           <img
             class="hero-logo"
+            id="heroLogo"
             src="/assets/yamix-logo.webp"
             width="640"
             height="292"
@@ -56,20 +141,42 @@
             fetchpriority="high"
           />
           <h1 class="hero-greeting" id="greetingText">Добрый день</h1>
+          <button type="button" class="hero-agent-hint" id="heroAgentHint" hidden></button>
         </div>
 
         <div class="thread" id="thread" hidden aria-live="polite"></div>
+
+        <button
+          type="button"
+          class="scroll-bottom-btn"
+          id="scrollBottomBtn"
+          aria-label="Вниз к последнему сообщению"
+          hidden
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14" />
+            <path d="m6.5 13.5 5.5 5.5 5.5-5.5" />
+          </svg>
+        </button>
       </section>
 
-      <!-- Future Terminal View -->
+      <!-- Local Developer Terminal View -->
       <section class="view view-terminal" id="terminalView" aria-label="Терминал" hidden>
         <div class="terminal-shell">
           <div class="terminal-head">
             <span class="terminal-dot" aria-hidden="true"></span>
             <span class="terminal-title">yamix-shell</span>
-            <span class="terminal-badge">preview</span>
+            <span class="terminal-badge">local · offline</span>
+            <button type="button" class="term-clear-btn" id="terminalClearBtn" aria-label="Очистить консоль" title="Очистить">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M4 7h16" />
+                <path d="M10 11v6M14 11v6" />
+                <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
+              </svg>
+            </button>
           </div>
           <div class="terminal-output" id="terminalOutput" role="log" aria-live="polite"></div>
+          <div class="terminal-chips" id="terminalChips" role="toolbar" aria-label="Быстрые команды"></div>
           <form class="terminal-input-row" id="terminalForm" autocomplete="off">
             <span class="terminal-prompt" aria-hidden="true">$</span>
             <input
@@ -79,6 +186,7 @@
               placeholder="help — список команд"
               spellcheck="false"
               autocapitalize="off"
+              autocorrect="off"
               aria-label="Команда терминала"
             />
           </form>
@@ -88,202 +196,225 @@
 
     <!-- Composer & bottom dock -->
     <footer class="dock" id="dock">
-      <!-- Popover menu anchored above + -->
       <div class="popover-backdrop" id="popoverBackdrop" hidden></div>
-      <div class="attach-menu" id="attachMenu" role="menu" aria-label="Прикрепить" hidden>
-        <button type="button" class="menu-item" role="menuitem" data-action="camera">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.4-1.7A1.5 1.5 0 0 1 10.6 3.7h2.8a1.5 1.5 0 0 1 1.2.6L16 6h1.5A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z" />
-            <circle cx="12" cy="12.5" r="3.2" />
-          </svg>
-          <span>Камера</span>
-        </button>
 
-        <button type="button" class="menu-item" role="menuitem" data-action="photo">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
-            <circle cx="9" cy="9.5" r="1.5" />
-            <path d="m20.5 15.5-4.3-4.3a1.5 1.5 0 0 0-2.1 0L6 19.3" />
-          </svg>
-          <span>Фото</span>
-        </button>
-
-        <button type="button" class="menu-item" role="menuitem" data-action="file">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 3.5H7.5A2.5 2.5 0 0 0 5 6v12a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18V8.5z" />
-            <path d="M14 3.5V8.5H19" />
-            <path d="M12 16v-5" />
-            <path d="m9.8 13 2.2-2.2 2.2 2.2" />
-          </svg>
-          <span>Файлы</span>
-        </button>
-
-        <div class="menu-divider" role="separator"></div>
-
-        <button type="button" class="menu-item" role="menuitem" data-action="more">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-            <circle cx="6" cy="12" r="1.5" />
-            <circle cx="12" cy="12" r="1.5" />
-            <circle cx="18" cy="12" r="1.5" />
-          </svg>
-          <span>Ещё</span>
-        </button>
-      </div>
-
-      <!-- Compact sub-popover for "Ещё" -->
-      <div class="more-menu" id="moreMenu" role="menu" aria-label="Дополнительно" hidden>
-        <button type="button" class="menu-item menu-toggle" role="menuitemcheckbox" aria-checked="false" data-tool="search">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round">
-            <circle cx="11" cy="11" r="6.5" />
-            <path d="m20 20-4.2-4.2" />
-          </svg>
-          <span>Веб-поиск</span>
-          <span class="toggle-pill" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="menu-item menu-toggle" role="menuitemcheckbox" aria-checked="false" data-tool="think">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.7V17h6v-.5c0-.7.3-1.3.8-1.7A6.5 6.5 0 0 0 12 3Z" />
-            <path d="M9.5 20.5h5" />
-          </svg>
-          <span>Глубокий анализ</span>
-          <span class="toggle-pill" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="menu-item" role="menuitem" data-action="open-terminal">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
-            <path d="m9.5 9.8-2.3 2.2 2.3 2.2" />
-            <path d="m14.5 9.8 2.3 2.2-2.3 2.2" />
-          </svg>
-          <span>Открыть терминал</span>
-        </button>
-      </div>
-
-      <!-- Model selector popover -->
-      <div class="model-menu" id="modelMenu" role="menu" aria-label="Режим модели" hidden>
-        <button type="button" class="model-option is-selected" role="menuitemradio" aria-checked="true" data-model="auto" data-label="Yamix Auto" data-tier="Умный">
-          <span class="model-opt-main">Yamix Auto</span>
-          <span class="model-opt-sub">Быстрый выбор под задачу</span>
-        </button>
-        <button type="button" class="model-option" role="menuitemradio" aria-checked="false" data-model="fast" data-label="Yamix Fast" data-tier="Быстрый">
-          <span class="model-opt-main">Yamix Fast</span>
-          <span class="model-opt-sub">Мгновенные ответы, минимум ресурсов</span>
-        </button>
-        <button type="button" class="model-option" role="menuitemradio" aria-checked="false" data-model="deep" data-label="Yamix Deep" data-tier="Глубокий">
-          <span class="model-opt-main">Yamix Deep</span>
-          <span class="model-opt-sub">Код, логика и сложный разбор</span>
-        </button>
-        <button type="button" class="model-option" role="menuitemradio" aria-checked="false" data-model="vision" data-label="Yamix Vision" data-tier="Мульти">
-          <span class="model-opt-main">Yamix Vision</span>
-          <span class="model-opt-sub">Фото, документы и голос</span>
-        </button>
-      </div>
-
-      <!-- Composer -->
-      <div class="composer" id="composer" data-expanded="false" data-recording="false">
-        <!-- Attachment chips -->
-        <div class="attachments" id="attachments" hidden aria-label="Вложения"></div>
-
-        <!-- Inline live voice dictation bar (appears while recording) -->
-        <div class="voice-bar" id="voiceBar" hidden>
-          <button type="button" class="voice-cancel" id="voiceCancelBtn" aria-label="Отменить запись">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <path d="M6 6l12 12M18 6 6 18" />
+      <!-- Composer anchor guarantees popovers sit flush above composer -->
+      <div class="composer-anchor">
+        <!-- Attach popover menu -->
+        <div class="attach-menu" id="attachMenu" role="menu" aria-label="Прикрепить" hidden>
+          <button type="button" class="menu-item" role="menuitem" data-action="camera">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.4-1.7A1.5 1.5 0 0 1 10.6 3.7h2.8a1.5 1.5 0 0 1 1.2.6L16 6h1.5A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z" />
+              <circle cx="12" cy="12.5" r="3.2" />
             </svg>
+            <span>Камера</span>
           </button>
 
-          <canvas class="voice-wave" id="voiceWave" width="320" height="44" aria-hidden="true"></canvas>
-
-          <span class="voice-timer" id="voiceTimer">0:00</span>
-
-          <button type="button" class="voice-lang" id="voiceLangBtn" aria-label="Язык распознавания">RU</button>
-
-          <button type="button" class="voice-done" id="voiceDoneBtn" aria-label="Завершить диктовку">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m5 12.5 4.5 4.5L19 7.5" />
+          <button type="button" class="menu-item" role="menuitem" data-action="photo">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+              <circle cx="9" cy="9.5" r="1.5" />
+              <path d="m20.5 15.5-4.3-4.3a1.5 1.5 0 0 0-2.1 0L6 19.3" />
             </svg>
+            <span>Фото</span>
+          </button>
+
+          <button type="button" class="menu-item" role="menuitem" data-action="file">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 3.5H7.5A2.5 2.5 0 0 0 5 6v12a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18V8.5z" />
+              <path d="M14 3.5V8.5H19" />
+              <path d="M12 16v-5" />
+              <path d="m9.8 13 2.2-2.2 2.2 2.2" />
+            </svg>
+            <span>Файлы</span>
+          </button>
+
+          <div class="menu-divider" role="separator"></div>
+
+          <button type="button" class="menu-item" role="menuitem" data-action="more">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+              <circle cx="6" cy="12" r="1.5" />
+              <circle cx="12" cy="12" r="1.5" />
+              <circle cx="18" cy="12" r="1.5" />
+            </svg>
+            <span>Ещё</span>
           </button>
         </div>
 
-        <!-- Textarea row -->
-        <div class="composer-input-wrap" id="composerInputWrap">
-          <textarea
-            id="promptInput"
-            class="composer-input"
-            rows="1"
-            placeholder="Спросите Yamix"
-            aria-label="Спросите Yamix"
-            enterkeyhint="send"
-          ></textarea>
+        <!-- Compact sub-popover for "Ещё" -->
+        <div class="more-menu" id="moreMenu" role="menu" aria-label="Дополнительно" hidden>
+          <button type="button" class="menu-item menu-back" role="menuitem" data-action="back-attach">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m15 6-6 6 6 6" />
+            </svg>
+            <span>Назад</span>
+          </button>
+          <div class="menu-divider" role="separator"></div>
+
+          <button type="button" class="menu-item menu-toggle" role="menuitemcheckbox" aria-checked="false" data-tool="search">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="m20 20-4.2-4.2" />
+            </svg>
+            <span>Веб-поиск</span>
+            <span class="toggle-pill" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="menu-item menu-toggle" role="menuitemcheckbox" aria-checked="false" data-tool="think">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.7V17h6v-.5c0-.7.3-1.3.8-1.7A6.5 6.5 0 0 0 12 3Z" />
+              <path d="M9.5 20.5h5" />
+            </svg>
+            <span>Глубокий анализ</span>
+            <span class="toggle-pill" aria-hidden="true"></span>
+          </button>
+          <div class="menu-divider" role="separator"></div>
+          <button type="button" class="menu-item" role="menuitem" data-action="open-agents">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="8.5" r="3.5" />
+              <path d="M5 19.5a7 7 0 0 1 14 0" />
+            </svg>
+            <span>Режимы агента</span>
+          </button>
+          <button type="button" class="menu-item" role="menuitem" data-action="demo-reply">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v3M12 18v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M3 12h3M18 12h3M4.9 19.1 7 17M17 7l2.1-2.1" />
+            </svg>
+            <span>Демо ответа UI</span>
+          </button>
+          <button type="button" class="menu-item" role="menuitem" data-action="open-terminal">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+              <path d="m9.5 9.8-2.3 2.2 2.3 2.2" />
+              <path d="m14.5 9.8 2.3 2.2-2.3 2.2" />
+            </svg>
+            <span>Открыть терминал</span>
+          </button>
         </div>
 
-        <!-- Controls row -->
-        <div class="composer-controls" id="composerControls">
-          <div class="controls-left">
-            <button
-              type="button"
-              class="circle-btn add-btn"
-              id="addBtn"
-              aria-label="Добавить вложение"
-              aria-expanded="false"
-              aria-controls="attachMenu"
-            >
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </button>
-
-            <button
-              type="button"
-              class="model-chip"
-              id="modelBtn"
-              aria-label="Выбрать режим модели"
-              aria-expanded="false"
-              aria-controls="modelMenu"
-            >
-              <span class="model-chip-name" id="modelChipName">Yamix Auto</span>
-              <span class="model-chip-tier" id="modelChipTier">Умный</span>
-            </button>
+        <!-- Smart Morphing Composer -->
+        <div class="composer" id="composer" data-expanded="false" data-recording="false">
+          <div class="composer-drop-overlay" id="composerDropOverlay" hidden>
+            <span>Отпустите файл, чтобы прикрепить</span>
           </div>
 
-          <div class="controls-right">
-            <button
-              type="button"
-              class="circle-btn mic-btn"
-              id="micBtn"
-              aria-label="Голосовой ввод"
-            >
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="9" y="3.5" width="6" height="11" rx="3" />
-                <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" />
-                <path d="M12 18v2.5" />
-                <path d="M9.5 20.5h5" />
-              </svg>
-            </button>
+          <div class="attachments" id="attachments" hidden aria-label="Вложения"></div>
 
-            <button
-              type="button"
-              class="circle-btn primary-btn"
-              id="primaryBtn"
-              data-mode="voice"
-              aria-label="Голосовой режим"
-            >
-              <svg class="icon-wave" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <path d="M5 10.5v3" />
-                <path d="M9 7v10" />
-                <path d="M13 4.5v15" />
-                <path d="M17 8v8" />
-                <path d="M20 10.5v3" />
-              </svg>
-              <svg class="icon-send" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 19V5" />
-                <path d="m6.5 10.5 5.5-5.5 5.5 5.5" />
-              </svg>
-            </button>
+          <!-- Next-gen inline Voice Dictation card (scrolling timeline + live transcript + pause/insert/send) -->
+          <div class="voice-bar" id="voiceBar" hidden>
+            <div class="voice-bar-top">
+              <div class="voice-status">
+                <span class="voice-dot" id="voiceStatusDot" aria-hidden="true"></span>
+                <span class="voice-status-text" id="voiceStatusText">Слушаю…</span>
+                <span class="voice-timer" id="voiceTimer">0:00</span>
+              </div>
+              <div class="voice-top-actions">
+                <button type="button" class="voice-lang" id="voiceLangBtn" aria-label="Язык распознавания">RU</button>
+                <button type="button" class="voice-mini-btn" id="voiceExpandBtn" aria-label="На весь экран" title="Полный экран">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15 3h6v6" />
+                    <path d="M9 21H3v-6" />
+                    <path d="m21 3-7 7" />
+                    <path d="m3 21 7-7" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="voice-transcript" id="voiceTranscript" hidden aria-live="polite">
+              <span class="voice-final" id="voiceFinalText"></span><span class="voice-interim" id="voiceInterimText"></span>
+            </div>
+
+            <div class="voice-bar-controls">
+              <button type="button" class="voice-ctrl voice-cancel" id="voiceCancelBtn" aria-label="Отменить запись" title="Отменить">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+
+              <button type="button" class="voice-ctrl voice-pause" id="voicePauseBtn" aria-label="Пауза" title="Пауза">
+                <svg class="icon-pause" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+                  <path d="M9 6v12M15 6v12" />
+                </svg>
+                <svg class="icon-play" viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                  <path d="M8 5.5v13l11-6.5z" />
+                </svg>
+              </button>
+
+              <canvas class="voice-wave" id="voiceWave" width="320" height="44" aria-hidden="true"></canvas>
+
+              <button type="button" class="voice-ctrl voice-done" id="voiceDoneBtn" aria-label="Вставить текст в поле" title="Вставить">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m5 12.5 4.5 4.5L19 7.5" />
+                </svg>
+              </button>
+
+              <button type="button" class="voice-ctrl voice-send" id="voiceSendBtn" aria-label="Отправить сразу" title="Отправить">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 19V5" />
+                  <path d="m6.5 10.5 5.5-5.5 5.5 5.5" />
+                </svg>
+              </button>
+            </div>
           </div>
+
+          <div class="composer-input-wrap" id="composerInputWrap">
+            <textarea
+              id="promptInput"
+              class="composer-input"
+              rows="1"
+              placeholder="Спросите Yamix"
+              aria-label="Спросите Yamix"
+              enterkeyhint="send"
+            ></textarea>
+          </div>
+
+          <!-- Active tool chips + token estimate (shown only when relevant) -->
+          <div class="composer-status-strip" id="composerStatusStrip" hidden></div>
+
+          <div class="composer-controls" id="composerControls">
+            <div class="controls-left">
+              <button
+                type="button"
+                class="circle-btn add-btn"
+                id="addBtn"
+                aria-label="Добавить вложение"
+                aria-expanded="false"
+                aria-controls="attachMenu"
+              >
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="controls-right">
+              <button
+                type="button"
+                class="circle-btn primary-btn"
+                id="primaryBtn"
+                data-mode="voice"
+                aria-label="Голосовой ввод (удерживайте для полного экрана)"
+              >
+                <svg class="icon-wave" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M4 10v4" />
+                  <path d="M8 7.5v9" />
+                  <path d="M12 4.5v15" />
+                  <path d="M16 7.5v9" />
+                  <path d="M20 10v4" />
+                </svg>
+                <svg class="icon-send" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 19V5" />
+                  <path d="m6.5 10.5 5.5-5.5 5.5 5.5" />
+                </svg>
+                <svg class="icon-stop" viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                  <rect x="6" y="6" width="12" height="12" rx="2.5" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <p class="composer-hint" id="composerHint" hidden aria-live="polite"></p>
         </div>
-
-        <!-- Inline status hint for voice / permissions -->
-        <p class="composer-hint" id="composerHint" hidden aria-live="polite"></p>
       </div>
 
       <!-- Hidden file inputs -->
@@ -291,7 +422,7 @@
       <input type="file" id="photoInput" accept="image/*" multiple hidden />
       <input type="file" id="fileInput" multiple hidden />
 
-      <!-- Bottom navigation tabs (Chat + Terminal) -->
+      <!-- Bottom navigation tabs (Chat + Terminal + Settings) -->
       <nav class="bottom-nav" aria-label="Разделы">
         <button type="button" class="nav-tab is-active" data-tab="chat" aria-current="page" aria-label="Чат">
           <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor">
@@ -307,6 +438,13 @@
             <path d="m14 9.5 2.5 2.5L14 14.5" />
           </svg>
         </button>
+
+        <button type="button" class="nav-tab" data-tab="settings" aria-label="Настройки">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z" />
+          </svg>
+        </button>
       </nav>
     </footer>
   </div>
@@ -316,7 +454,7 @@
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
       <div class="sidebar-brand">
-        <img src="/assets/yamix-logo.webp" width="64" height="29" alt="" />
+        <img id="sidebarLogo" src="/assets/yamix-logo.webp" width="64" height="29" alt="" />
         <span>Yamix AI</span>
       </div>
       <button type="button" class="icon-btn" id="closeDrawerBtn" aria-label="Закрыть меню">
@@ -333,54 +471,241 @@
       <span>Новый чат</span>
     </button>
 
+    <div class="sidebar-search-wrap">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="m20 20-4.2-4.2" />
+      </svg>
+      <input
+        type="search"
+        id="sidebarSearch"
+        class="sidebar-search"
+        placeholder="Поиск по чатам…"
+        aria-label="Поиск по чатам"
+        autocomplete="off"
+      />
+    </div>
+
+    <div class="sidebar-agents-block">
+      <p class="sidebar-label">Режим агента</p>
+      <div class="sidebar-agents" id="sidebarAgents"></div>
+    </div>
+
     <div class="sidebar-section">
       <p class="sidebar-label">История</p>
-      <div class="sidebar-history" id="sidebarHistory">
-        <p class="sidebar-empty">Пока пусто — сообщения появятся здесь после подключения ИИ.</p>
-      </div>
+      <div class="sidebar-history" id="sidebarHistory"></div>
     </div>
 
     <div class="sidebar-foot">
-      <span class="status-dot" aria-hidden="true"></span>
-      <span>Графит · Дизайн v0.2</span>
+      <button type="button" class="sidebar-foot-btn" id="sidebarSettingsBtn">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z" />
+        </svg>
+        <span>Настройки</span>
+      </button>
+
+      <button type="button" class="icon-btn sidebar-theme-btn" id="sidebarThemeBtn" aria-label="Сменить тему" title="Сменить тему">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+        </svg>
+      </button>
     </div>
+    <p class="sidebar-storage" id="sidebarStorage">Локально · 0 Б</p>
   </aside>
+
+  <!-- Settings Bottom Sheet -->
+  <div class="sheet-backdrop" id="settingsBackdrop" hidden></div>
+  <section class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-label="Настройки Yamix AI" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 class="sheet-title">Настройки</h2>
+      <button type="button" class="icon-btn" id="settingsCloseBtn" aria-label="Закрыть настройки">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="sheet-body">
+      <div class="sheet-group">
+        <p class="sheet-label">Тема интерфейса</p>
+        <div class="segmented" role="group" aria-label="Выбор темы">
+          <button type="button" class="seg-btn" data-theme-opt="graphite" aria-pressed="true">Графит</button>
+          <button type="button" class="seg-btn" data-theme-opt="oled" aria-pressed="false">OLED</button>
+          <button type="button" class="seg-btn" data-theme-opt="light" aria-pressed="false">Светлая</button>
+        </div>
+      </div>
+
+      <div class="sheet-group">
+        <p class="sheet-label">Поведение и экономия ресурсов</p>
+        <label class="switch-row">
+          <span>
+            <strong>Сжимать фото (WebP)</strong>
+            <small>Уменьшает трафик и токены прямо на телефоне</small>
+          </span>
+          <input type="checkbox" id="optCompress" checked />
+        </label>
+        <label class="switch-row">
+          <span>
+            <strong>Тактильный отклик</strong>
+            <small>Лёгкая вибрация при нажатиях</small>
+          </span>
+          <input type="checkbox" id="optHaptics" checked />
+        </label>
+        <label class="switch-row">
+          <span>
+            <strong>Enter отправляет</strong>
+            <small>Shift+Enter добавляет перенос строки</small>
+          </span>
+          <input type="checkbox" id="optEnterSend" checked />
+        </label>
+        <label class="switch-row">
+          <span>
+            <strong>Автопрокрутка</strong>
+            <small>Следовать за потоком новых токенов</small>
+          </span>
+          <input type="checkbox" id="optAutoScroll" checked />
+        </label>
+      </div>
+
+      <div class="sheet-group">
+        <p class="sheet-label">Приветствие</p>
+        <input
+          type="text"
+          id="displayNameInput"
+          class="sheet-input"
+          maxlength="32"
+          placeholder="Ваше имя (необязательно)"
+          aria-label="Имя для приветствия"
+          autocomplete="given-name"
+        />
+      </div>
+
+      <div class="sheet-group">
+        <div class="sheet-label-row">
+          <p class="sheet-label">Память и контекст</p>
+          <span class="sheet-meta" id="memoryTokens">0 ток.</span>
+        </div>
+        <textarea
+          id="memoryInput"
+          class="sheet-textarea"
+          rows="3"
+          placeholder="Коротко о себе, стиле ответов и предпочтениях. Сохраняется локально, подключится к промпту на этапе 2."
+        ></textarea>
+      </div>
+
+      <div class="sheet-group">
+        <p class="sheet-label">Маршрутизатор моделей · этап 2</p>
+        <div class="router-card">
+          <div class="router-chain">
+            <span class="router-node">Workers AI</span>
+            <span class="router-arrow">→</span>
+            <span class="router-node">Gemini</span>
+            <span class="router-arrow">→</span>
+            <span class="router-node">Groq</span>
+            <span class="router-arrow">→</span>
+            <span class="router-node">OpenRouter :free</span>
+          </div>
+          <p class="router-note">
+            Каскад бесплатных провайдеров с авто-фолбэком. Ключи хранятся только в Cloudflare Secrets — никогда в коде репозитория.
+          </p>
+        </div>
+      </div>
+
+      <div class="sheet-group">
+        <div class="sheet-label-row">
+          <p class="sheet-label">Локальные данные</p>
+          <span class="sheet-meta" id="settingsStats">0 чат. · 0 Б</span>
+        </div>
+        <div class="sheet-btn-row">
+          <button type="button" class="sheet-btn" id="exportBtn">Экспорт JSON</button>
+          <button type="button" class="sheet-btn" id="importBtn">Импорт JSON</button>
+          <button type="button" class="sheet-btn is-danger" id="clearAllBtn">Очистить чаты</button>
+        </div>
+        <input type="file" id="importInput" accept="application/json,.json" hidden />
+      </div>
+
+      <div class="sheet-foot-meta">
+        <span>Yamix UI v1.3 · Zero-Dep PWA</span>
+        <span id="settingsSwStatus">Онлайн</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Fullscreen Attachment Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Просмотр вложения" hidden>
+    <div class="lightbox-head">
+      <div class="lightbox-info">
+        <strong id="lightboxTitle">Файл</strong>
+        <span id="lightboxMeta"></span>
+      </div>
+      <div class="lightbox-actions">
+        <button type="button" class="sheet-btn" id="lightboxActionBtn">Скачать</button>
+        <button type="button" class="icon-btn" id="lightboxCloseBtn" aria-label="Закрыть просмотр">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="lightbox-body" id="lightboxBody"></div>
+  </div>
 
   <!-- Full-screen minimalist Voice Stage overlay -->
   <div class="voice-stage" id="voiceStage" hidden aria-modal="true" role="dialog" aria-label="Голосовой режим Yamix">
     <div class="voice-stage-top">
       <span class="voice-stage-badge">
-        <span class="status-dot" aria-hidden="true"></span>
+        <span class="voice-dot" id="voiceStageDot" aria-hidden="true"></span>
         <span id="voiceStageState">Слушаю…</span>
+        <span class="voice-stage-timer" id="voiceStageTimer">0:00</span>
       </span>
-      <button type="button" class="voice-stage-lang" id="voiceStageLangBtn" aria-label="Сменить язык">RU</button>
+      <div class="voice-stage-top-right">
+        <button type="button" class="voice-stage-lang" id="voiceStageLangBtn" aria-label="Сменить язык">RU</button>
+        <button type="button" class="voice-stage-icon" id="voiceStageMinimizeBtn" aria-label="Свернуть в поле ввода" title="Свернуть">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 14h6v6" />
+            <path d="M20 10h-6V4" />
+            <path d="m14 10 7-7" />
+            <path d="m3 21 7-7" />
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div class="voice-stage-center">
       <div class="voice-orb" id="voiceOrb">
-        <img src="/assets/yamix-logo.webp" width="640" height="292" alt="Yamix" />
+        <img id="voiceStageLogo" src="/assets/yamix-logo.webp" width="640" height="292" alt="Yamix" />
       </div>
       <canvas class="voice-stage-wave" id="voiceStageWave" width="420" height="72" aria-hidden="true"></canvas>
-      <p class="voice-stage-transcript" id="voiceStageTranscript">Говорите — я распознаю речь в реальном времени</p>
+      <p class="voice-stage-transcript is-placeholder" id="voiceStageTranscript" aria-live="polite">
+        <span class="voice-stage-final" id="voiceStageFinal"></span><span class="voice-stage-interim" id="voiceStageInterim">Говорите — слова появятся мгновенно</span>
+      </p>
     </div>
 
     <div class="voice-stage-actions">
+      <button type="button" class="stage-btn stage-btn-close" id="voiceStageCloseBtn" aria-label="Отменить">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
       <button type="button" class="stage-btn" id="voiceStagePauseBtn" aria-label="Пауза">
-        <svg class="icon-pause" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <svg class="icon-pause" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <path d="M9 6v12M15 6v12" />
         </svg>
-        <svg class="icon-play" viewBox="0 0 24 24" width="21" height="21" fill="currentColor">
+        <svg class="icon-play" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
           <path d="M8 5.5v13l11-6.5z" />
         </svg>
       </button>
-      <button type="button" class="stage-btn stage-btn-insert" id="voiceStageInsertBtn" aria-label="Вставить в чат">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+      <button type="button" class="stage-btn" id="voiceStageInsertBtn" aria-label="Вставить в чат" title="Вставить в поле">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
           <path d="m5 12.5 4.5 4.5L19 7.5" />
         </svg>
       </button>
-      <button type="button" class="stage-btn stage-btn-close" id="voiceStageCloseBtn" aria-label="Закрыть голосовой режим">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <path d="M6 6l12 12M18 6 6 18" />
+      <button type="button" class="stage-btn stage-btn-insert" id="voiceStageSendBtn" aria-label="Отправить сразу" title="Отправить">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19V5" />
+          <path d="m6.5 10.5 5.5-5.5 5.5 5.5" />
         </svg>
       </button>
     </div>
@@ -389,6 +714,6 @@
   <!-- Subtle toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="/js/app.js"></script>
 </body>
 </html>
