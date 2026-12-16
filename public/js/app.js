@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v1.4, plain dictation, clean composer, self-healing SW)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.4.0';
+window.__YAMIX_UI__ = 'yamix-ui-v1.4.1';
 
 import { $, uid, estimateTokens, clampText, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -617,7 +617,7 @@ async function fetchSwSignature() {
 if ('serviceWorker' in navigator && window.isSecureContext) {
   const hadController = Boolean(navigator.serviceWorker.controller);
 
-  window.addEventListener('load', () => {
+  const bootSw = () => {
     // If we just reloaded because of a new SW version, wipe the marker.
     sessionStorage.removeItem(SW_RELOAD_KEY);
 
@@ -625,7 +625,9 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
       .register('/sw.js', { updateViaCache: 'none' })
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
-  });
+  };
+  if (document.readyState === 'complete') bootSw();
+  else window.addEventListener('load', bootSw, { once: true });
 
   // A new SW took control while an old one was serving this page:
   // reload once so HTML/CSS/JS come from the same version.
