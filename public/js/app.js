@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.5.3, original shell + focused additions)
+// Yamix AI — Thin Orchestrator (UI v1.5.4, original shell + focused additions)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.5.3';
+window.__YAMIX_UI__ = 'yamix-ui-v1.5.4';
 
 import { $, uid, estimateTokens, formatBytes, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -557,11 +557,7 @@ els.newChatTopBtn?.addEventListener('click', () => {
   startNewChat();
 });
 
-els.hero.addEventListener('click', (event) => {
-  if (event.target.closest('button')) return;
-  haptic(5);
-  setGreeting(pickGreeting(true), true);
-});
+// The time-aware greeting is informational; tapping it does not change it.
 
 for (const card of document.querySelectorAll('[data-prompt]')) {
   card.addEventListener('click', () => {

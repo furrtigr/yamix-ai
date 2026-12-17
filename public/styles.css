@@ -429,7 +429,6 @@ mark.chat-hit.is-current {
   gap: 18px;
   padding: 16px 8px clamp(68px, 14vh, 130px);
   user-select: none;
-  cursor: pointer;
   animation: hero-in 520ms var(--ease) both;
 }
 
