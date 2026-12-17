@@ -3,7 +3,7 @@
 import { $, formatBytes, estimateTokens, downloadTextFile, haptic, showToast } from '../utils/dom.js';
 import { savingsPercent } from '../utils/media.js';
 
-export function createSettings({ store, onAfterClear, onAfterImport, onClose }) {
+export function createSettings({ store, onAfterClear, onAfterImport, onClose, onThemeChange }) {
   const modal = $('#settingsSheet');
   const backdrop = $('#settingsBackdrop');
   const closeBtn = $('#settingsCloseBtn');
@@ -11,6 +11,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   const hapticsToggle = $('#optHaptics');
   const compressToggle = $('#optCompress');
   const scrollToggle = $('#optAutoScroll');
+  const themeChoices = Array.from(document.querySelectorAll('[data-theme-choice]'));
 
   const displayNameInput = $('#displayNameInput');
   const memoryInput = $('#memoryInput');
@@ -47,6 +48,11 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     if (hapticsToggle) hapticsToggle.checked = Boolean(prefs.haptics);
     if (compressToggle) compressToggle.checked = Boolean(prefs.compressImages);
     if (scrollToggle) scrollToggle.checked = Boolean(prefs.autoScroll);
+    for (const choice of themeChoices) {
+      const active = choice.dataset.themeChoice === prefs.theme;
+      choice.classList.toggle('is-active', active);
+      choice.setAttribute('aria-pressed', String(active));
+    }
 
     if (displayNameInput && document.activeElement !== displayNameInput) {
       displayNameInput.value = prefs.displayName || '';
@@ -72,6 +78,17 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   // Events
   closeBtn?.addEventListener('click', () => setOpen(false));
   backdrop?.addEventListener('click', () => setOpen(false));
+
+  for (const choice of themeChoices) {
+    choice.addEventListener('click', () => {
+      const theme = choice.dataset.themeChoice;
+      if (!['graphite', 'oled', 'light'].includes(theme)) return;
+      haptic(5);
+      store.updatePrefs({ theme });
+      onThemeChange?.(theme);
+      syncUI();
+    });
+  }
 
   hapticsToggle?.addEventListener('change', (e) => store.updatePrefs({ haptics: e.target.checked }));
   compressToggle?.addEventListener('change', (e) => store.updatePrefs({ compressImages: e.target.checked }));

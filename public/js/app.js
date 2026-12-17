@@ -1,8 +1,8 @@
-// Yamix AI — Thin Orchestrator (UI v1.4.4, plain dictation, compact composer, self-healing SW)
+// Yamix AI — Thin Orchestrator (UI v1.5.0, quiet intelligence, self-healing SW)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.4.4';
+window.__YAMIX_UI__ = 'yamix-ui-v1.5.0';
 
-import { $, uid, estimateTokens, haptic, showToast } from './utils/dom.js';
+import { $, uid, estimateTokens, formatBytes, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
 import { createVoiceController, stopSpeaking } from './voice.js';
 import { createLightbox } from './ui/lightbox.js';
@@ -14,9 +14,9 @@ import { createSettings } from './ui/settings.js';
 import { createTerminal } from './ui/terminal.js';
 
 const THEME_COLORS = {
-  graphite: '#0b0b0b',
+  graphite: '#101412',
   oled: '#000000',
-  light: '#eeede9',
+  light: '#e9ede5',
 };
 
 const els = {
@@ -24,12 +24,19 @@ const els = {
   newChatTopBtn: $('#newChatTopBtn'),
   chatView: $('#chatView'),
   terminalView: $('#terminalView'),
+  usageView: $('#usageView'),
   hero: $('#hero'),
   heroLogo: $('#heroLogo'),
   greetingText: $('#greetingText'),
   themeMeta: document.querySelector('meta[name="theme-color"]'),
   schemeMeta: document.querySelector('meta[name="color-scheme"]'),
   navTabs: Array.from(document.querySelectorAll('.nav-tab')),
+  sidebarNavTabs: Array.from(document.querySelectorAll('[data-sidebar-tab]')),
+  topbarContext: $('#topbarContext'),
+  usageChats: $('#usageChats'),
+  usageMessages: $('#usageMessages'),
+  usageStorage: $('#usageStorage'),
+  usageSaved: $('#usageSaved'),
 
   // Inline ChatGPT+ Voice Dictation Card
   voiceBar: $('#voiceBar'),
@@ -64,6 +71,7 @@ function applyTheme(theme = store.getPrefs().theme) {
   if (els.schemeMeta) els.schemeMeta.setAttribute('content', clean === 'light' ? 'light' : 'dark');
   const logoSrc = clean === 'light' ? '/assets/yamix-logo-dark.webp' : '/assets/yamix-logo.webp';
   if (els.heroLogo) els.heroLogo.src = logoSrc;
+  for (const img of document.querySelectorAll('.brand-mark img, .sidebar-brand-mark img')) img.src = logoSrc;
   sidebar?.updateLogo();
   thread?.updateLogos();
 }
@@ -126,14 +134,29 @@ function syncHeaderAndHero() {
   if (els.chatSearchBtn) {
     els.chatSearchBtn.hidden = activeView !== 'chat' || !hasThread;
   }
+  if (els.topbarContext) {
+    const labels = { chat: 'Новый диалог', usage: 'Обзор ресурсов', terminal: 'Локальный терминал' };
+    els.topbarContext.textContent = activeView === 'chat' && hasThread
+      ? (chat.title || 'Диалог')
+      : labels[activeView] || 'Новый диалог';
+  }
+}
+
+function renderUsage() {
+  const stats = store.getStats();
+  if (els.usageChats) els.usageChats.textContent = String(stats.chats);
+  if (els.usageMessages) els.usageMessages.textContent = String(stats.messages);
+  if (els.usageStorage) els.usageStorage.textContent = formatBytes(stats.storageBytes);
+  if (els.usageSaved) els.usageSaved.textContent = formatBytes(stats.savedBytes);
 }
 
 // ---------------------------------------------------------------------------
 // Navigation Views (Chat <-> Terminal)
 // ---------------------------------------------------------------------------
 function syncNavTabs(activeTab = activeView) {
-  for (const btn of els.navTabs) {
-    const active = btn.dataset.tab === activeTab;
+  for (const btn of [...els.navTabs, ...els.sidebarNavTabs]) {
+    const tab = btn.dataset.tab || btn.dataset.sidebarTab;
+    const active = tab === activeTab;
     btn.classList.toggle('is-active', active);
     if (active) btn.setAttribute('aria-current', 'page');
     else btn.removeAttribute('aria-current');
@@ -147,7 +170,7 @@ function openSettingsSheet() {
 }
 
 function switchTab(tab) {
-  if (tab === 'usage') return; // decorative "Usage & limits" tab (non-functional)
+  if (!['chat', 'usage', 'terminal', 'settings'].includes(tab)) return;
   if (tab === 'settings') {
     haptic(6);
     if (settings.isOpen()) {
@@ -160,6 +183,7 @@ function switchTab(tab) {
   if (settings.isOpen()) settings.setOpen(false);
   if (activeView === tab) {
     syncNavTabs(tab);
+    if (tab === 'usage') renderUsage();
     return;
   }
   activeView = tab;
@@ -169,15 +193,20 @@ function switchTab(tab) {
   stopSpeaking();
 
   const isChat = tab === 'chat';
+  const isTerminal = tab === 'terminal';
+  const isUsage = tab === 'usage';
   els.chatView.hidden = !isChat;
   els.chatView.classList.toggle('is-active', isChat);
-  els.terminalView.hidden = isChat;
-  els.terminalView.classList.toggle('is-active', !isChat);
+  els.terminalView.hidden = !isTerminal;
+  els.terminalView.classList.toggle('is-active', isTerminal);
+  els.usageView.hidden = !isUsage;
+  els.usageView.classList.toggle('is-active', isUsage);
   if (!isChat && chatSearch?.isOpen()) chatSearch.setOpen(false);
 
   syncNavTabs(tab);
   syncHeaderAndHero();
-  if (!isChat) terminal.focus();
+  if (isTerminal) terminal.focus();
+  if (isUsage) renderUsage();
 }
 
 // ---------------------------------------------------------------------------
@@ -490,13 +519,27 @@ els.newChatTopBtn?.addEventListener('click', () => {
   startNewChat();
 });
 
-els.hero.addEventListener('click', () => {
+els.hero.addEventListener('click', (event) => {
+  if (event.target.closest('button')) return;
   haptic(5);
   setGreeting(pickGreeting(true), true);
 });
 
+for (const card of document.querySelectorAll('[data-prompt]')) {
+  card.addEventListener('click', () => {
+    haptic(6);
+    composer.setValue(card.dataset.prompt || '', true);
+  });
+}
+
 for (const tab of els.navTabs) {
   tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+}
+for (const tab of els.sidebarNavTabs) {
+  tab.addEventListener('click', () => {
+    switchTab(tab.dataset.sidebarTab);
+    if (window.matchMedia('(max-width: 1023px)').matches) sidebar.setOpen(false);
+  });
 }
 
 function updateViewportHeight() {
@@ -557,6 +600,7 @@ store.subscribe((reason) => {
     }
     if (sidebar.isOpen()) sidebar.render();
     syncHeaderAndHero();
+    renderUsage();
   }
 });
 
@@ -637,5 +681,6 @@ applyTheme();
 setGreeting(pickGreeting(false), false);
 store.init().then(() => {
   syncHeaderAndHero();
+  renderUsage();
   sidebar.render();
 });
