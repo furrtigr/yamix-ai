@@ -21,6 +21,10 @@ export function createComposer({
 
   const addBtn = $('#addBtn');
   const primaryBtn = $('#primaryBtn');
+  const modelPickerBtn = $('#modelPickerBtn');
+  const modelPickerWrap = $('#modelPickerWrap');
+  const modelPickerMenu = $('#modelPickerMenu');
+  const modelPickerLabel = $('#modelPickerLabel');
 
   const popoverBackdrop = $('#popoverBackdrop');
   const attachMenu = $('#attachMenu');
@@ -34,6 +38,7 @@ export function createComposer({
   let streaming = false;
   let recording = false;
   let attachments = [];
+  let modelPickerOpen = false;
   let mobileKeyboardDismissed = false;
   let expansionTimer = 0;
 
@@ -111,6 +116,13 @@ export function createComposer({
     chips.forEach((c) => statusStrip.appendChild(c));
   }
 
+  function setModelPickerOpen(open, sync = true) {
+    modelPickerOpen = Boolean(open);
+    modelPickerMenu.hidden = !modelPickerOpen;
+    modelPickerBtn.setAttribute('aria-expanded', String(modelPickerOpen));
+    if (sync) syncState();
+  }
+
   function syncState() {
     const hasText = input.value.trim().length > 0;
     const hasAttachments = attachments.length > 0;
@@ -121,7 +133,7 @@ export function createComposer({
     const mobile = window.matchMedia('(max-width: 767px)').matches;
     const focused = document.activeElement === input;
     const keyboardOpen = document.documentElement.dataset.keyboardOpen === 'true';
-    const expanded = hasAttachments || recording || (mobile
+    const expanded = modelPickerOpen || hasAttachments || recording || (mobile
       ? (focused ? keyboardOpen : hasText && !mobileKeyboardDismissed)
       : focused || hasText);
     const wasExpanded = composer.dataset.expanded === 'true';
@@ -160,10 +172,13 @@ export function createComposer({
   }
 
   function closePopovers() {
-    if (!openPopover) return;
+    if (!openPopover && !modelPickerOpen) return;
     openPopover = null;
+    modelPickerOpen = false;
     attachMenu.hidden = true;
     moreMenu.hidden = true;
+    modelPickerMenu.hidden = true;
+    modelPickerBtn.setAttribute('aria-expanded', 'false');
     popoverBackdrop.hidden = true;
     addBtn.setAttribute('aria-expanded', 'false');
     syncState();
@@ -175,6 +190,9 @@ export function createComposer({
       return;
     }
     openPopover = null;
+    modelPickerOpen = false;
+    modelPickerMenu.hidden = true;
+    modelPickerBtn.setAttribute('aria-expanded', 'false');
     attachMenu.hidden = true;
     moreMenu.hidden = true;
     addBtn.setAttribute('aria-expanded', 'false');
@@ -387,6 +405,35 @@ export function createComposer({
     onSend?.({ text, attachments: pending });
   }
 
+  // Model selector is an interface-only prototype; changing its label does not
+  // route requests until a real model backend is added.
+  modelPickerBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    haptic(5);
+    setModelPickerOpen(!modelPickerOpen);
+  });
+  modelPickerMenu.addEventListener('click', (event) => {
+    const option = event.target.closest('[data-model-choice]');
+    if (!option) return;
+    modelPickerLabel.textContent = option.dataset.modelChoice;
+    for (const item of modelPickerMenu.querySelectorAll('[data-model-choice]')) {
+      const selected = item === option;
+      item.classList.toggle('is-selected', selected);
+      item.setAttribute('aria-checked', String(selected));
+    }
+    setModelPickerOpen(false);
+    haptic(5);
+  });
+  document.addEventListener('click', (event) => {
+    if (modelPickerOpen && !event.target.closest('#modelPickerWrap')) setModelPickerOpen(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && modelPickerOpen) {
+      setModelPickerOpen(false);
+      modelPickerBtn.focus();
+    }
+  });
+
   // Events
   addBtn.addEventListener('click', () => togglePopover('attach'));
   popoverBackdrop.addEventListener('click', closePopovers);
@@ -545,7 +592,7 @@ export function createComposer({
     addFiles,
     clearAttachments,
     closePopovers,
-    hasOpenPopover: () => Boolean(openPopover),
+    hasOpenPopover: () => Boolean(openPopover || modelPickerOpen),
     syncFromStore: () => {
       syncToolToggles();
       syncState();

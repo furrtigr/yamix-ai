@@ -324,6 +324,28 @@
                   <path d="M12 3.8v16.4M3.8 12h16.4" />
                 </svg>
               </button>
+              <div class="model-picker-wrap" id="modelPickerWrap">
+                <button
+                  type="button"
+                  class="model-picker-btn"
+                  id="modelPickerBtn"
+                  aria-label="Выбрать модель — интерфейсный макет"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  aria-controls="modelPickerMenu"
+                >
+                  <span id="modelPickerLabel">Yamix · Авто</span>
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m7 10 5 5 5-5" />
+                  </svg>
+                </button>
+                <div class="model-picker-menu" id="modelPickerMenu" role="menu" aria-label="Вариант модели" hidden>
+                  <button type="button" class="model-picker-option is-selected" role="menuitemradio" aria-checked="true" data-model-choice="Yamix · Авто">Yamix · Авто</button>
+                  <button type="button" class="model-picker-option" role="menuitemradio" aria-checked="false" data-model-choice="Быстрая">Быстрая</button>
+                  <button type="button" class="model-picker-option" role="menuitemradio" aria-checked="false" data-model-choice="Рассуждение">Рассуждение</button>
+                  <p class="model-picker-note">Только макет — модели подключим позже</p>
+                </div>
+              </div>
             </div>
 
             <div class="controls-right">
@@ -535,7 +557,7 @@
       </div>
 
       <div class="sheet-foot-meta">
-        <span>Yamix UI v1.5.14 · Zero-Dep PWA</span>
+        <span>Yamix UI v1.5.15 · Zero-Dep PWA</span>
       </div>
     </div>
   </section>
