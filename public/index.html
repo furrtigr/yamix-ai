@@ -541,10 +541,22 @@
       </div>
 
       <div class="sheet-foot-meta">
-        <span>Yamix UI v1.5.6 · Zero-Dep PWA</span>
+        <span>Yamix UI v1.5.7 · Zero-Dep PWA</span>
       </div>
     </div>
   </section>
+
+  <!-- Confirm dialog for destructive actions (e.g. permanent chat deletion) -->
+  <div class="confirm-dialog" id="confirmDialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText" hidden>
+    <div class="confirm-card">
+      <strong class="confirm-title" id="confirmTitle">Удалить?</strong>
+      <p class="confirm-text" id="confirmText"></p>
+      <div class="confirm-actions">
+        <button type="button" class="sheet-btn" id="confirmCancelBtn">Отмена</button>
+        <button type="button" class="sheet-btn is-danger" id="confirmOkBtn">Удалить</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Fullscreen Attachment Lightbox -->
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Просмотр вложения" hidden>

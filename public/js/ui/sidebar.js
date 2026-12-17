@@ -17,7 +17,6 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }
   let open = false;
   let searchQuery = '';
   let renamingChatId = null;
-  let confirmDeleteId = null;
 
   function setOpen(next) {
     open = Boolean(next);
@@ -30,14 +29,46 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }
       render();
     } else {
       renamingChatId = null;
-      confirmDeleteId = null;
     }
   }
+
+  // Confirmation dialog for destructive actions (replaces the old inline "?" tap)
+  const confirmBox = $('#confirmDialog');
+  const confirmTitle = $('#confirmTitle');
+  const confirmText = $('#confirmText');
+  const confirmOk = $('#confirmOkBtn');
+  const confirmCancel = $('#confirmCancelBtn');
+  let pendingConfirm = null;
+
+  function closeConfirm() {
+    pendingConfirm = null;
+    if (confirmBox) confirmBox.hidden = true;
+  }
+
+  function askConfirm({ title, text, okLabel = 'Удалить', onConfirm }) {
+    if (!confirmBox) return;
+    confirmTitle.textContent = title;
+    confirmText.textContent = text;
+    confirmOk.textContent = okLabel;
+    pendingConfirm = onConfirm;
+    confirmBox.hidden = false;
+    confirmCancel.focus();
+  }
+
+  confirmCancel?.addEventListener('click', () => { haptic(4); closeConfirm(); });
+  confirmBox?.addEventListener('click', (e) => { if (e.target === confirmBox) closeConfirm(); });
+  confirmOk?.addEventListener('click', async () => {
+    const run = pendingConfirm;
+    closeConfirm();
+    if (run) await run();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && confirmBox && !confirmBox.hidden) closeConfirm();
+  });
 
   function buildChatRow(chat, activeId) {
     const isCurrent = chat.id === activeId;
     const isRenaming = renamingChatId === chat.id;
-    const isConfirmingDel = confirmDeleteId === chat.id;
 
     if (isRenaming) {
       const inp = el('input', {
@@ -124,7 +155,6 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }
               e.stopPropagation();
               haptic(5);
               renamingChatId = chat.id;
-              confirmDeleteId = null;
               renderHistory();
             },
           },
@@ -134,32 +164,25 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }
           'button',
           {
             type: 'button',
-            class: `history-mini-btn${isConfirmingDel ? ' is-danger' : ''}`,
-            'aria-label': isConfirmingDel ? 'Подтвердить удаление' : 'Удалить чат',
-            title: isConfirmingDel ? 'Нажмите ещё раз для удаления' : 'Удалить',
-            onclick: async (e) => {
+            class: 'history-mini-btn',
+            'aria-label': 'Удалить чат',
+            title: 'Удалить',
+            onclick: (e) => {
               e.stopPropagation();
-              if (!isConfirmingDel) {
-                haptic(6);
-                confirmDeleteId = chat.id;
-                renderHistory();
-                setTimeout(() => {
-                  if (confirmDeleteId === chat.id) {
-                    confirmDeleteId = null;
-                    renderHistory();
-                  }
-                }, 3200);
-                return;
-              }
-              haptic(10);
-              confirmDeleteId = null;
-              await store.deleteChat(chat.id);
-              showToast('Чат удалён');
+              haptic(6);
+              askConfirm({
+                title: 'Удалить чат навсегда?',
+                text: `«${chat.title || 'Без названия'}» и все его вложения будут удалены без возможности восстановления.`,
+                okLabel: 'Удалить',
+                onConfirm: async () => {
+                  haptic(10);
+                  await store.deleteChat(chat.id);
+                  showToast('Чат удалён');
+                },
+              });
             },
           },
-          isConfirmingDel
-            ? el('span', { text: '?' })
-            : svg('0 0 24 24', [{ d: 'M4 7h16' }, { d: 'M10 11v6M14 11v6' }, { d: 'M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12' }], 13)
+          svg('0 0 24 24', [{ d: 'M4 7h16' }, { d: 'M10 11v6M14 11v6' }, { d: 'M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12' }], 13)
         )
       )
     );

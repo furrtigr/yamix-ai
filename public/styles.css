@@ -2783,3 +2783,48 @@ html:not([data-theme="light"]) .chip-audio audio {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Confirm dialog (v1.5.7) — destructive actions require an explicit tap
+ * ------------------------------------------------------------------------- */
+.confirm-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.6);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.confirm-dialog[hidden] { display: none; }
+.confirm-card {
+  width: 100%;
+  max-width: 320px;
+  padding: 20px 18px 16px;
+  border-radius: 18px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+.confirm-title {
+  display: block;
+  font-size: 16px;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.confirm-text {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  margin: 0 0 16px;
+  overflow-wrap: anywhere;
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.confirm-actions .sheet-btn { min-width: 96px; justify-content: center; }
