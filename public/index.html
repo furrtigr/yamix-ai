@@ -544,20 +544,31 @@
       </div>
 
       <div class="sheet-foot-meta">
-        <span>Yamix UI v1.5.9 · Zero-Dep PWA</span>
+        <span>Yamix UI v1.5.10 · Zero-Dep PWA</span>
       </div>
     </div>
   </section>
 
   <!-- Shared confirm / prompt dialog -->
-  <div class="confirm-dialog" id="appDialog" role="alertdialog" aria-modal="true" aria-labelledby="appDialogTitle" hidden>
+  <div class="confirm-dialog" id="appDialog" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle" hidden>
     <div class="confirm-card">
-      <strong class="confirm-title" id="appDialogTitle">Подтверждение</strong>
+      <div class="confirm-head">
+        <strong class="confirm-title" id="appDialogTitle">Подтверждение</strong>
+        <button type="button" class="confirm-close" id="appDialogCloseBtn" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
       <p class="confirm-text" id="appDialogText"></p>
-      <input type="text" class="confirm-input" id="appDialogInput" maxlength="60" autocomplete="off" autocapitalize="sentences" hidden />
+      <div class="confirm-field" id="appDialogField" hidden>
+        <span class="confirm-label" id="appDialogLabel">Название</span>
+        <input type="text" class="confirm-input" id="appDialogInput" maxlength="60" autocomplete="off" autocapitalize="sentences" />
+        <span class="confirm-error" id="appDialogError" hidden>Введите название чата.</span>
+      </div>
       <div class="confirm-actions">
-        <button type="button" class="sheet-btn" id="appDialogCancelBtn">Отмена</button>
-        <button type="button" class="sheet-btn is-danger" id="appDialogOkBtn">Удалить</button>
+        <button type="button" class="confirm-btn is-primary" id="appDialogOkBtn">Сохранить</button>
+        <button type="button" class="confirm-btn" id="appDialogCancelBtn">Отмена</button>
       </div>
     </div>
   </div>

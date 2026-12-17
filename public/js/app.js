@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.5.9, original shell + focused additions)
+// Yamix AI — Thin Orchestrator (UI v1.5.10, original shell + focused additions)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.5.9';
+window.__YAMIX_UI__ = 'yamix-ui-v1.5.10';
 
 import { $, uid, estimateTokens, formatBytes, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -202,7 +202,8 @@ els.chatMenu?.addEventListener('click', (e) => {
   if (action === 'rename') {
     askPrompt({
       title: 'Переименовать чат',
-      placeholder: 'Название чата',
+      text: 'Используйте от 1 до 60 символов.',
+      labelText: 'Название чата',
       value: chat.title || '',
       okLabel: 'Сохранить',
       onSubmit: async (name) => {

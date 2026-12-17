@@ -2,7 +2,7 @@
 
 import { haptic } from './dom.js';
 
-let box, titleEl, textEl, input, okBtn, cancelBtn;
+let box, titleEl, textEl, field, label, input, error, okBtn, cancelBtn, closeBtn;
 let pending = null;
 let inited = false;
 
@@ -10,16 +10,22 @@ function init() {
   if (inited) return;
   inited = true;
   box = document.getElementById('appDialog');
+  if (!box) return;
   titleEl = document.getElementById('appDialogTitle');
   textEl = document.getElementById('appDialogText');
+  field = document.getElementById('appDialogField');
+  label = document.getElementById('appDialogLabel');
   input = document.getElementById('appDialogInput');
+  error = document.getElementById('appDialogError');
   okBtn = document.getElementById('appDialogOkBtn');
   cancelBtn = document.getElementById('appDialogCancelBtn');
-  if (!box) return;
+  closeBtn = document.getElementById('appDialogCloseBtn');
 
   cancelBtn.addEventListener('click', () => { haptic(4); close(); });
+  closeBtn.addEventListener('click', () => { haptic(4); close(); });
   box.addEventListener('click', (e) => { if (e.target === box) close(); });
   okBtn.addEventListener('click', submit);
+  input.addEventListener('input', syncPrompt);
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); submit(); }
   });
@@ -37,8 +43,16 @@ function close() {
   if (box) box.hidden = true;
 }
 
+// Prompt mode: empty name shows the hint and disables the primary button.
+function syncPrompt() {
+  const empty = !input.value.trim();
+  error.hidden = !empty;
+  okBtn.disabled = empty;
+  input.classList.toggle('is-invalid', empty);
+}
+
 async function submit() {
-  if (!pending) return;
+  if (!pending || okBtn.disabled) return;
   const current = pending;
   if (current.kind === 'prompt') {
     const value = input.value.trim();
@@ -51,19 +65,20 @@ async function submit() {
   await current.onConfirm();
 }
 
-function show({ title, text, okLabel, danger, prompt, value = '', placeholder = '' }) {
+function show({ title, text, okLabel, danger, prompt, value = '', labelText = '' }) {
   init();
   if (!box) return false;
   titleEl.textContent = title;
   textEl.textContent = text || '';
   textEl.hidden = !text;
   okBtn.textContent = okLabel;
-  okBtn.classList.toggle('is-danger', Boolean(danger));
-  okBtn.classList.toggle('is-primary', !danger);
-  input.hidden = !prompt;
+  okBtn.className = `confirm-btn ${danger ? 'is-danger' : 'is-primary'}`;
+  okBtn.disabled = false;
+  field.hidden = !prompt;
   if (prompt) {
+    label.textContent = labelText;
     input.value = value;
-    input.placeholder = placeholder;
+    syncPrompt();
   }
   box.hidden = false;
   requestAnimationFrame(() => (prompt ? input.focus() : cancelBtn.focus()));
@@ -76,8 +91,8 @@ export function askConfirm({ title, text, okLabel = 'Удалить', onConfirm 
 }
 
 // Text input (e.g. rename)
-export function askPrompt({ title, text, value = '', placeholder = '', okLabel = 'Сохранить', onSubmit }) {
-  if (show({ title, text, okLabel, danger: false, prompt: true, value, placeholder })) {
+export function askPrompt({ title, text, value = '', labelText = 'Название', okLabel = 'Сохранить', onSubmit }) {
+  if (show({ title, text, okLabel, danger: false, prompt: true, value, labelText })) {
     pending = { kind: 'prompt', onSubmit };
   }
 }
