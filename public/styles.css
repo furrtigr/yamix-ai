@@ -2828,3 +2828,67 @@ html:not([data-theme="light"]) .chip-audio audio {
   gap: 8px;
 }
 .confirm-actions .sheet-btn { min-width: 96px; justify-content: center; }
+.confirm-actions .sheet-btn.is-primary { background: var(--text); color: var(--bg-outer); border-color: transparent; }
+.confirm-input { width: 100%; height: 42px; margin: 0 0 16px; padding: 0 12px; border-radius: 12px; background: var(--surface-control); border: 1px solid var(--border-strong); color: var(--text); font-size: 15px; }
+.confirm-input:focus { outline: none; border-color: var(--text-secondary); }
+
+/* ---------------------------------------------------------------------------
+ * Top bar: sidebar toggle (v1.5.8) + chat title with Rename / Delete menu
+ * ------------------------------------------------------------------------- */
+.menu-toggle-btn { width: 46px; height: 46px; }
+.topbar-title-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+.chat-title-btn {
+  max-width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--r-pill);
+  color: var(--text-secondary);
+  font-size: 15px;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.chat-title-btn[aria-expanded="true"] { background: var(--surface-active); color: var(--text); }
+.chat-title-btn[hidden] { display: none; }
+.chat-title-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chat-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  min-width: 210px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+.chat-menu[hidden] { display: none; }
+.chat-menu-item {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 15px;
+  text-align: left;
+}
+.chat-menu-item:active,
+.chat-menu-item:hover { background: var(--surface-hover); }
+.chat-menu-item.is-danger { color: var(--danger); }

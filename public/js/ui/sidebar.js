@@ -1,6 +1,7 @@
 // Yamix AI — Slide-out History Drawer with Edge Swipe, Search, Date Groups, Pin/Rename/Delete
 
 import { $, el, svg, formatBytes, formatRelativeDay, haptic, showToast } from '../utils/dom.js';
+import { askConfirm } from '../utils/dialog.js';
 
 export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }) {
   const sidebar = $('#sidebar');
@@ -31,40 +32,6 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }
       renamingChatId = null;
     }
   }
-
-  // Confirmation dialog for destructive actions (replaces the old inline "?" tap)
-  const confirmBox = $('#confirmDialog');
-  const confirmTitle = $('#confirmTitle');
-  const confirmText = $('#confirmText');
-  const confirmOk = $('#confirmOkBtn');
-  const confirmCancel = $('#confirmCancelBtn');
-  let pendingConfirm = null;
-
-  function closeConfirm() {
-    pendingConfirm = null;
-    if (confirmBox) confirmBox.hidden = true;
-  }
-
-  function askConfirm({ title, text, okLabel = 'Удалить', onConfirm }) {
-    if (!confirmBox) return;
-    confirmTitle.textContent = title;
-    confirmText.textContent = text;
-    confirmOk.textContent = okLabel;
-    pendingConfirm = onConfirm;
-    confirmBox.hidden = false;
-    confirmCancel.focus();
-  }
-
-  confirmCancel?.addEventListener('click', () => { haptic(4); closeConfirm(); });
-  confirmBox?.addEventListener('click', (e) => { if (e.target === confirmBox) closeConfirm(); });
-  confirmOk?.addEventListener('click', async () => {
-    const run = pendingConfirm;
-    closeConfirm();
-    if (run) await run();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && confirmBox && !confirmBox.hidden) closeConfirm();
-  });
 
   function buildChatRow(chat, activeId) {
     const isCurrent = chat.id === activeId;

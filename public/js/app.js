@@ -1,9 +1,10 @@
-// Yamix AI — Thin Orchestrator (UI v1.5.7, original shell + focused additions)
+// Yamix AI — Thin Orchestrator (UI v1.5.8, original shell + focused additions)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.5.7';
+window.__YAMIX_UI__ = 'yamix-ui-v1.5.8';
 
 import { $, uid, estimateTokens, formatBytes, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
+import { askConfirm, askPrompt } from './utils/dialog.js';
 import { createVoiceController, stopSpeaking } from './voice.js';
 import { createLightbox } from './ui/lightbox.js';
 import { createComposer } from './ui/composer.js';
@@ -39,6 +40,9 @@ const els = {
   voiceDoneBtn: $('#voiceDoneBtn'),
 
   chatSearchBtn: $('#chatSearchBtn'),
+  chatTitleBtn: $('#chatTitleBtn'),
+  chatTitleText: $('#chatTitleText'),
+  chatMenu: $('#chatMenu'),
 };
 
 const store = createStore();
@@ -169,7 +173,63 @@ function syncHeaderAndHero() {
   if (els.chatSearchBtn) {
     els.chatSearchBtn.hidden = activeView !== 'chat' || !hasThread;
   }
+  if (els.chatTitleBtn) {
+    els.chatTitleBtn.hidden = activeView !== 'chat' || !hasThread;
+    if (els.chatTitleText) els.chatTitleText.textContent = hasThread ? chat.title || 'Новый чат' : '';
+    if (!hasThread || activeView !== 'chat') setChatMenu(false);
+  }
 }
+
+// ---------------------------------------------------------------------------
+// Chat header menu: title tap -> Rename / Delete
+// ---------------------------------------------------------------------------
+function setChatMenu(open) {
+  if (!els.chatMenu || !els.chatTitleBtn) return;
+  els.chatMenu.hidden = !open;
+  els.chatTitleBtn.setAttribute('aria-expanded', String(open));
+}
+
+els.chatTitleBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  haptic(5);
+  setChatMenu(els.chatMenu.hidden);
+});
+
+document.addEventListener('click', (e) => {
+  if (els.chatMenu && !els.chatMenu.hidden && !e.target.closest('#chatTitleWrap')) setChatMenu(false);
+});
+
+els.chatMenu?.addEventListener('click', (e) => {
+  const action = e.target.closest('[data-chat-action]')?.dataset.chatAction;
+  if (!action) return;
+  setChatMenu(false);
+  haptic(6);
+  const chat = store.getChat();
+  if (!chat) return;
+
+  if (action === 'rename') {
+    askPrompt({
+      title: 'Переименовать чат',
+      placeholder: 'Название чата',
+      value: chat.title || '',
+      okLabel: 'Сохранить',
+      onSubmit: async (name) => {
+        await store.renameChat(chat.id, name);
+        showToast('Название сохранено');
+      },
+    });
+  } else if (action === 'delete') {
+    askConfirm({
+      title: 'Удалить чат навсегда?',
+      text: `«${chat.title || 'Без названия'}» и все его вложения будут удалены без возможности восстановления.`,
+      okLabel: 'Удалить',
+      onConfirm: async () => {
+        await store.deleteChat(chat.id);
+        showToast('Чат удалён');
+      },
+    });
+  }
+});
 
 function renderUsage() {
   const stats = store.getStats();
