@@ -1,7 +1,7 @@
 // Yamix AI — Mobile-first history drawer with archive, search, and chat actions
 
 import { $, el, svg, formatBytes, formatRelativeDay, haptic, showToast } from '../utils/dom.js';
-import { askPrompt } from '../utils/dialog.js';
+import { askConfirm, askPrompt } from '../utils/dialog.js';
 
 export function createSidebar({ store, onSelectChat, onNewChat }) {
   const sidebar = $('#sidebar');
@@ -15,7 +15,6 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
   const showAllBtn = $('#sidebarShowAll');
   const archiveBtn = $('#sidebarArchiveBtn');
   const archiveCount = $('#sidebarArchiveCount');
-  const connectorsBtn = $('#sidebarConnectorsBtn');
   const storageLabel = $('#sidebarStorage');
 
   let open = false;
@@ -135,23 +134,28 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
       svg('0 0 24 24', [{ d: 'M12 17v5' }, { d: 'M9 3h6l-1 6 3 4H7l3-4Z' }], 18),
       el('span', { text: chat.pinned ? 'Открепить' : 'Закрепить' })
     );
-    const archiveBtnItem = el(
+    const deleteBtn = el(
       'button',
-      { type: 'button', class: 'history-context-item is-danger', role: 'menuitem', onclick: async () => {
+      { type: 'button', class: 'history-context-item is-danger', role: 'menuitem', onclick: () => {
         closeMenu();
         haptic(7);
-        if (archived) {
-          await store.unarchiveChat(chat.id);
-          showToast('Чат возвращён в недавние');
-        } else {
-          await store.archiveChat(chat.id);
-          showToast('Чат перемещён в архив');
-        }
+        askConfirm({
+          title: 'Удалить чат навсегда?',
+          text: `«${chat.title || 'Без названия'}» и все его вложения будут удалены без возможности восстановления.`,
+          okLabel: 'Удалить',
+          onConfirm: async () => {
+            await store.deleteChat(chat.id);
+            showToast('Чат удалён');
+          },
+        });
       } },
-      svg('0 0 24 24', [{ d: 'M4 7h16v4H4z' }, { d: 'M6 11v8h12v-8M10 15h4' }], 18),
-      el('span', { text: archived ? 'Вернуть из архива' : 'В архив' })
+      svg('0 0 24 24', [
+        { d: 'M4 7h16' }, { d: 'M10 11v6M14 11v6' },
+        { d: 'M6 7l1 12h10l1-12' }, { d: 'M9 7V4h6v3' },
+      ], 18),
+      el('span', { text: 'Удалить' })
     );
-    menu.append(renameBtn, pinBtn, archiveBtnItem);
+    menu.append(renameBtn, pinBtn, deleteBtn);
 
     const actions = el(
       'div',
@@ -272,10 +276,6 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
     openMenuChatId = null;
     haptic(5);
     render();
-  });
-  connectorsBtn?.addEventListener('click', () => {
-    haptic(4);
-    showToast('Подключения появятся в одном из следующих обновлений');
   });
   document.addEventListener('click', (event) => {
     if (openMenuChatId && !event.target.closest('.history-actions')) {

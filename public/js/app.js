@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.5.12, original shell + focused additions)
+// Yamix AI — Thin Orchestrator (UI v1.5.13, original shell + focused additions)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.5.12';
+window.__YAMIX_UI__ = 'yamix-ui-v1.5.13';
 
 import { $, uid, estimateTokens, formatBytes, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -172,7 +172,7 @@ function syncHeaderAndHero() {
 }
 
 // ---------------------------------------------------------------------------
-// Chat header menu: title tap -> Rename / Archive
+// Chat header menu: title tap -> Rename / Delete
 // ---------------------------------------------------------------------------
 function setChatMenu(open) {
   if (!els.chatMenu || !els.chatTitleBtn) return;
@@ -210,8 +210,16 @@ els.chatMenu?.addEventListener('click', (e) => {
         showToast('Название сохранено');
       },
     });
-  } else if (action === 'archive') {
-    store.archiveChat(chat.id).then(() => showToast('Чат перемещён в архив'));
+  } else if (action === 'delete') {
+    askConfirm({
+      title: 'Удалить чат навсегда?',
+      text: `«${chat.title || 'Без названия'}» и все его вложения будут удалены без возможности восстановления.`,
+      okLabel: 'Удалить',
+      onConfirm: async () => {
+        await store.deleteChat(chat.id);
+        showToast('Чат удалён');
+      },
+    });
   }
 });
 
@@ -606,7 +614,11 @@ function updateViewportHeight() {
 
   const focusedField = document.activeElement?.matches('textarea, input:not([type="file"]):not([type="button"])');
   const keyboardOpen = Boolean(focusedField && viewportBaseline - h > 110);
+  const previousKeyboardOpen = els.app.dataset.keyboardOpen === 'true';
   els.app.dataset.keyboardOpen = String(keyboardOpen);
+  if (previousKeyboardOpen !== keyboardOpen) {
+    window.dispatchEvent(new CustomEvent('yamix:keyboard-state', { detail: { open: keyboardOpen } }));
+  }
   if (!keyboardOpen && !focusedField) viewportBaseline = Math.max(h, window.innerHeight);
 }
 if (window.visualViewport) {

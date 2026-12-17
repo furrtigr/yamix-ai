@@ -3570,3 +3570,66 @@ button:active:not(:disabled) {
   .nav-tab.is-entering svg { animation: none !important; }
   .app, .bottom-nav { transition-duration: 0.01ms !important; }
 }
+
+/* UI v1.5.13 refinements requested after the phone preview. */
+.composer {
+  transition:
+    border-color 220ms var(--motion-snap),
+    background-color 220ms var(--motion-snap),
+    border-radius 300ms var(--motion-spring),
+    box-shadow 260ms var(--motion-snap),
+    padding 280ms var(--motion-spring),
+    transform 300ms var(--motion-spring);
+}
+.composer:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.075), 0 12px 34px rgba(0,0,0,.12);
+}
+/* No persistent CSS animation on the expanded state: JS applies a one-shot
+   enter/return animation only when the keyboard state actually changes. */
+.composer[data-expanded="true"] { animation: none; }
+.composer.is-expanding { animation: composer-expand-soft 340ms var(--motion-spring) both; }
+.composer.is-collapsing { animation: composer-collapse-soft 300ms var(--motion-spring) both; }
+.composer.is-expanding .controls-left,
+.composer.is-expanding .controls-right {
+  animation: composer-controls-enter 310ms var(--motion-spring) 30ms both;
+}
+.composer.is-collapsing .controls-left,
+.composer.is-collapsing .controls-right {
+  animation: composer-controls-return 260ms var(--motion-spring) both;
+}
+@keyframes composer-expand-soft {
+  from { transform: translateY(5px) scale(.988); box-shadow: 0 0 0 0 rgba(255,255,255,0); }
+  to { transform: translateY(0) scale(1); box-shadow: 0 0 0 1px rgba(255,255,255,.07), 0 12px 34px rgba(0,0,0,.12); }
+}
+@keyframes composer-collapse-soft {
+  from { transform: translateY(-3px) scale(1.008); }
+  to { transform: translateY(0) scale(1); }
+}
+@keyframes composer-controls-enter {
+  from { opacity: .55; transform: translateY(5px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes composer-controls-return {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: .92; transform: translateY(0) scale(.985); }
+}
+
+.usage-heading { text-align: center; }
+.usage-heading h1 {
+  width: 100%;
+  margin: 0 auto;
+  text-align: center;
+}
+.usage-heading .sheet-label { text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .composer.is-expanding,
+  .composer.is-collapsing,
+  .composer.is-expanding .controls-left,
+  .composer.is-expanding .controls-right,
+  .composer.is-collapsing .controls-left,
+  .composer.is-collapsing .controls-right {
+    animation-duration: 0.01ms !important;
+  }
+}

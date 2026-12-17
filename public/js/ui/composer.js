@@ -34,6 +34,8 @@ export function createComposer({
   let streaming = false;
   let recording = false;
   let attachments = [];
+  let mobileKeyboardDismissed = false;
+  let expansionTimer = 0;
 
   function syncToolToggles() {
     const { tools } = store.getPrefs();
@@ -113,14 +115,27 @@ export function createComposer({
     const hasText = input.value.trim().length > 0;
     const hasAttachments = attachments.length > 0;
 
-    // Claude-style composer: single-row pill at rest, expands into a two-row card
-    // while the input is focused, has content, or is recording.
-    const expanded =
-      document.activeElement === input ||
-      hasText ||
-      hasAttachments ||
-      recording;
+    // On phones, expansion follows the actual virtual keyboard rather than
+    // focus alone: Android can dismiss the keyboard while leaving the textarea
+    // focused. Keep that dismissed state latched until the field is focused again.
+    const mobile = window.matchMedia('(max-width: 767px)').matches;
+    const focused = document.activeElement === input;
+    const keyboardOpen = document.documentElement.dataset.keyboardOpen === 'true';
+    const expanded = hasAttachments || recording || (mobile
+      ? (focused ? keyboardOpen : hasText && !mobileKeyboardDismissed)
+      : focused || hasText);
+    const wasExpanded = composer.dataset.expanded === 'true';
     composer.dataset.expanded = expanded ? 'true' : 'false';
+    if (composer.dataset.motionReady === 'true' && wasExpanded !== expanded) {
+      composer.classList.remove('is-expanding', 'is-collapsing');
+      void composer.offsetWidth;
+      composer.classList.add(expanded ? 'is-expanding' : 'is-collapsing');
+      window.clearTimeout(expansionTimer);
+      expansionTimer = window.setTimeout(() => {
+        composer.classList.remove('is-expanding', 'is-collapsing');
+      }, 380);
+    }
+    composer.dataset.motionReady = 'true';
 
     if (streaming) {
       primaryBtn.dataset.mode = 'stop';
@@ -433,7 +448,13 @@ export function createComposer({
   });
 
   input.addEventListener('focus', () => {
+    mobileKeyboardDismissed = false;
     closePopovers();
+    syncState();
+  });
+  window.addEventListener('yamix:keyboard-state', (event) => {
+    if (!window.matchMedia('(max-width: 767px)').matches) return;
+    mobileKeyboardDismissed = !event.detail?.open;
     syncState();
   });
   input.addEventListener('blur', () => {
