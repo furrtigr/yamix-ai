@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.5.4, original shell + focused additions)
+// Yamix AI — Thin Orchestrator (UI v1.5.5, original shell + focused additions)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.5.4';
+window.__YAMIX_UI__ = 'yamix-ui-v1.5.5';
 
 import { $, uid, estimateTokens, formatBytes, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -11,7 +11,6 @@ import { createThread, DEMO_RESPONSE } from './ui/thread.js';
 import { createChatSearch } from './ui/search.js';
 import { createSidebar } from './ui/sidebar.js';
 import { createSettings } from './ui/settings.js';
-import { createTerminal } from './ui/terminal.js';
 
 const THEME_COLORS = {
   graphite: '#0b0b0b',
@@ -23,7 +22,6 @@ const els = {
   app: $('#app'),
   newChatTopBtn: $('#newChatTopBtn'),
   chatView: $('#chatView'),
-  terminalView: $('#terminalView'),
   usageView: $('#usageView'),
   hero: $('#hero'),
   heroLogo: $('#heroLogo'),
@@ -190,7 +188,7 @@ function renderUsage() {
 }
 
 // ---------------------------------------------------------------------------
-// Navigation Views (Chat <-> Terminal)
+// Navigation Views (Chat <-> Usage)
 // ---------------------------------------------------------------------------
 function syncNavTabs(activeTab = activeView) {
   for (const btn of els.navTabs) {
@@ -208,7 +206,7 @@ function openSettingsSheet() {
 }
 
 function switchTab(tab) {
-  if (!['chat', 'usage', 'terminal', 'settings'].includes(tab)) return;
+  if (!['chat', 'usage', 'settings'].includes(tab)) return;
   if (tab === 'settings') {
     haptic(6);
     if (settings.isOpen()) {
@@ -231,19 +229,15 @@ function switchTab(tab) {
   stopSpeaking();
 
   const isChat = tab === 'chat';
-  const isTerminal = tab === 'terminal';
   const isUsage = tab === 'usage';
   els.chatView.hidden = !isChat;
   els.chatView.classList.toggle('is-active', isChat);
-  els.terminalView.hidden = !isTerminal;
-  els.terminalView.classList.toggle('is-active', isTerminal);
   els.usageView.hidden = !isUsage;
   els.usageView.classList.toggle('is-active', isUsage);
   if (!isChat && chatSearch?.isOpen()) chatSearch.setOpen(false);
 
   syncNavTabs(tab);
   syncHeaderAndHero();
-  if (isTerminal) terminal.focus();
   if (isUsage) renderUsage();
 }
 
@@ -472,15 +466,7 @@ const composer = createComposer({
     if (activeView !== 'chat') switchTab('chat');
     voice.start('inline');
   },
-  onOpenTerminal: () => switchTab('terminal'),
   onOpenDemo: () => runDemoReply(),
-});
-
-const terminal = createTerminal({
-  store,
-  onThemeChange: (t) => applyTheme(t),
-  onRunDemo: () => runDemoReply(),
-  pickGreeting: () => pickGreeting(false),
 });
 
 // ---------------------------------------------------------------------------

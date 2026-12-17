@@ -28,7 +28,6 @@
   <link rel="modulepreload" href="/js/ui/search.js" />
   <link rel="modulepreload" href="/js/ui/sidebar.js" />
   <link rel="modulepreload" href="/js/ui/settings.js" />
-  <link rel="modulepreload" href="/js/ui/terminal.js" />
   <link rel="modulepreload" href="/js/ui/lightbox.js" />
 </head>
 <body>
@@ -178,38 +177,6 @@
         </div>
       </section>
 
-      <!-- Local Developer Terminal View -->
-      <section class="view view-terminal" id="terminalView" aria-label="Терминал" hidden>
-        <div class="terminal-shell">
-          <div class="terminal-head">
-            <span class="terminal-dot" aria-hidden="true"></span>
-            <span class="terminal-title">yamix-shell</span>
-            <span class="terminal-badge">local · offline</span>
-            <button type="button" class="term-clear-btn" id="terminalClearBtn" aria-label="Очистить консоль" title="Очистить">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                <path d="M4 7h16" />
-                <path d="M10 11v6M14 11v6" />
-                <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
-              </svg>
-            </button>
-          </div>
-          <div class="terminal-output" id="terminalOutput" role="log" aria-live="polite"></div>
-          <div class="terminal-chips" id="terminalChips" role="toolbar" aria-label="Быстрые команды"></div>
-          <form class="terminal-input-row" id="terminalForm" autocomplete="off">
-            <span class="terminal-prompt" aria-hidden="true">$</span>
-            <input
-              type="text"
-              class="terminal-input"
-              id="terminalInput"
-              placeholder="help — список команд"
-              spellcheck="false"
-              autocapitalize="off"
-              autocorrect="off"
-              aria-label="Команда терминала"
-            />
-          </form>
-        </div>
-      </section>
     </main>
 
     <!-- Composer & bottom dock -->
@@ -291,14 +258,6 @@
               <path d="M12 3v3M12 18v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M3 12h3M18 12h3M4.9 19.1 7 17M17 7l2.1-2.1" />
             </svg>
             <span>Демо ответа UI</span>
-          </button>
-          <button type="button" class="menu-item" role="menuitem" data-action="open-terminal">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
-              <path d="m9.5 9.8-2.3 2.2 2.3 2.2" />
-              <path d="m14.5 9.8 2.3 2.2-2.3 2.2" />
-            </svg>
-            <span>Открыть терминал</span>
           </button>
         </div>
 
@@ -403,7 +362,7 @@
       <input type="file" id="photoInput" accept="image/*" multiple hidden />
       <input type="file" id="fileInput" multiple hidden />
 
-      <!-- Bottom navigation tabs (Chat + Terminal + Settings) -->
+      <!-- Bottom navigation tabs (Chat + Usage + Settings) -->
       <nav class="bottom-nav" aria-label="Разделы">
         <button type="button" class="nav-tab is-active" data-tab="chat" aria-current="page" aria-label="Чат">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
@@ -417,14 +376,6 @@
             <path d="M5 20V10.5" />
             <path d="M12 20V4.5" />
             <path d="M19 20v-6.5" />
-          </svg>
-        </button>
-
-        <button type="button" class="nav-tab" data-tab="terminal" aria-label="Терминал">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
-            <path d="m10 9.5-2.5 2.5L10 14.5" />
-            <path d="m14 9.5 2.5 2.5L14 14.5" />
           </svg>
         </button>
 
@@ -599,7 +550,7 @@
       </div>
 
       <div class="sheet-foot-meta">
-        <span>Yamix UI v1.5.4 · Zero-Dep PWA</span>
+        <span>Yamix UI v1.5.5 · Zero-Dep PWA</span>
       </div>
     </div>
   </section>

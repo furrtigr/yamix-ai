@@ -10,7 +10,6 @@ export function createComposer({
   onSend,
   onStop,
   onStartVoice,
-  onOpenTerminal,
   onOpenDemo,
 }) {
   const composer = $('#composer');
@@ -421,9 +420,6 @@ export function createComposer({
     if (act === 'demo-reply') {
       closePopovers();
       onOpenDemo?.();
-    } else if (act === 'open-terminal') {
-      closePopovers();
-      onOpenTerminal?.();
     }
   });
 
