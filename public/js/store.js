@@ -276,10 +276,27 @@ export function createStore() {
     emit('chats');
   }
 
+  async function archiveChat(chatId) {
+    const chat = getChat(chatId);
+    if (!chat) return;
+    chat.archived = true;
+    if (activeChatId === chatId) activeChatId = null;
+    await saveChat(chat);
+    emit('chats');
+  }
+
+  async function unarchiveChat(chatId) {
+    const chat = getChat(chatId);
+    if (!chat) return;
+    chat.archived = false;
+    await saveChat(chat);
+    emit('chats');
+  }
+
   async function renameChat(chatId, nextTitle) {
     const chat = getChat(chatId);
     if (!chat) return;
-    const clean = clampText(nextTitle, 60);
+    const clean = clampText(nextTitle, 100);
     if (!clean) return;
     chat.title = clean;
     chat.updatedAt = Date.now();
@@ -407,6 +424,8 @@ export function createStore() {
     deleteMessageFrom,
     togglePinChat,
     renameChat,
+    archiveChat,
+    unarchiveChat,
     deleteChat,
     clearAllChats,
     getStats,

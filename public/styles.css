@@ -2782,7 +2782,7 @@ html:not([data-theme="light"]) .chip-audio audio {
 }
 
 /* ---------------------------------------------------------------------------
- * Confirm / rename dialog (v1.5.10) — matches the reference design
+ * Confirm / rename dialog — visual refinements aligned with v1.5.12
  * ------------------------------------------------------------------------- */
 .confirm-dialog {
   position: fixed;
@@ -2962,3 +2962,611 @@ html:not([data-theme="light"]) .chip-audio audio {
 .chat-menu-item:active,
 .chat-menu-item:hover { background: #1f1f1d; }
 .chat-menu-item.is-danger { color: #e5645c; }
+
+/* ========================================================================
+ * Yamix motion pass — soft depth, responsive touch, and staged entrances
+ * Lightweight CSS only; all motion respects the reduced-motion preference.
+ * ====================================================================== */
+:root {
+  --motion-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-quick: 170ms;
+  --motion-settle: 360ms;
+}
+
+/* A quiet ambient center keeps the minimal shell from feeling flat. */
+.app {
+  background:
+    radial-gradient(ellipse 72% 48% at 50% 42%, var(--surface) 0%, transparent 76%),
+    var(--bg-stage);
+}
+
+.topbar,
+.bottom-nav,
+.dock {
+  transition: background-color var(--motion-settle) var(--motion-snap),
+    border-color var(--motion-settle) var(--motion-snap);
+}
+
+/* Every interactive surface gets consistent, restrained feedback. */
+.icon-btn,
+.chat-search-nav,
+.nav-tab,
+.hero-prompt,
+.preview-btn,
+.sheet-btn,
+.confirm-btn,
+.sidebar-new,
+.sidebar-foot-btn,
+.msg-action-btn,
+.history-mini-btn,
+.chat-menu-item,
+.menu-item,
+.voice-ctrl,
+.circle-btn,
+.scroll-bottom-btn {
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+  transition-duration: var(--motion-quick);
+  transition-timing-function: var(--motion-snap);
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 68%, transparent);
+  outline-offset: 3px;
+  transition: outline-offset 160ms var(--motion-snap), outline-color 160ms var(--motion-snap);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover,
+  .chat-search-nav:hover,
+  .history-mini-btn:hover,
+  .scroll-bottom-btn:hover {
+    transform: translateY(-1px);
+  }
+  .hero-prompt:hover,
+  .preview-btn:hover,
+  .sheet-btn:hover,
+  .confirm-btn:not(:disabled):hover,
+  .sidebar-new:hover,
+  .sidebar-foot-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.12);
+  }
+  .msg-media-item:hover img,
+  .chip-img:hover img {
+    transform: scale(1.035);
+  }
+}
+
+button:active:not(:disabled) {
+  transition-duration: 90ms;
+}
+
+/* Brand greeting arrives in a gentle, readable sequence. */
+.hero-logo {
+  animation: yamix-logo-arrive 660ms var(--motion-spring) both;
+  filter: drop-shadow(0 10px 28px rgba(74, 222, 128, 0.055));
+}
+.hero-greeting {
+  animation: yamix-copy-arrive 560ms var(--motion-spring) 70ms both;
+}
+.hero-prompt {
+  animation: yamix-chip-arrive 480ms var(--motion-spring) both;
+}
+.hero-prompt:nth-child(1) { animation-delay: 140ms; }
+.hero-prompt:nth-child(2) { animation-delay: 185ms; }
+.hero-prompt:nth-child(3) { animation-delay: 230ms; }
+.hero-prompt:nth-child(4) { animation-delay: 275ms; }
+
+.composer {
+  transition:
+    border-color 220ms var(--motion-snap),
+    background-color 220ms var(--motion-snap),
+    border-radius 300ms var(--motion-spring),
+    box-shadow 260ms var(--motion-snap),
+    transform 260ms var(--motion-spring);
+}
+.composer:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border-strong));
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 12px 34px rgba(0, 0, 0, 0.11);
+}
+.composer[data-expanded="true"] {
+  animation: composer-settle 300ms var(--motion-spring) both;
+}
+.primary-btn {
+  transition: transform 220ms var(--motion-spring), background-color 180ms var(--motion-snap), box-shadow 220ms var(--motion-snap);
+}
+.primary-btn:active {
+  transform: scale(0.9) rotate(-4deg);
+  box-shadow: 0 0 0 5px var(--accent-soft);
+}
+
+/* Staggered, short entrances make sheets and menus feel intentional. */
+.attach-menu,
+.more-menu {
+  transform-origin: top center;
+  animation: yamix-menu-arrive 260ms var(--motion-spring) both;
+}
+.chat-menu {
+  animation: yamix-chat-menu-arrive 260ms var(--motion-spring) both;
+}
+.chat-menu-item { animation: yamix-copy-arrive 220ms var(--motion-spring) both; }
+.chat-menu-item:nth-child(2) { animation-delay: 35ms; }
+.sheet-backdrop,
+.confirm-dialog,
+.lightbox {
+  animation: yamix-backdrop-arrive 220ms ease-out both;
+}
+.sheet {
+  animation: yamix-sheet-arrive 390ms var(--motion-spring) both;
+}
+.sheet-group {
+  animation: yamix-copy-arrive 380ms var(--motion-spring) both;
+}
+.sheet-group:nth-child(2) { animation-delay: 45ms; }
+.sheet-group:nth-child(3) { animation-delay: 85ms; }
+.sheet-group:nth-child(4) { animation-delay: 125ms; }
+.sheet-group:nth-child(5) { animation-delay: 165ms; }
+.sheet-group:nth-child(6) { animation-delay: 205ms; }
+.confirm-card {
+  animation: yamix-card-arrive 320ms var(--motion-spring) 35ms both;
+}
+.lightbox-img,
+.lightbox-pre {
+  animation: yamix-card-arrive 360ms var(--motion-spring) 50ms both;
+}
+
+/* Sidebar rows enter with a small cascade when history is opened. */
+.history-item {
+  animation: yamix-copy-arrive 280ms var(--motion-spring) both;
+}
+.history-item:nth-child(1) { animation-delay: 25ms; }
+.history-item:nth-child(2) { animation-delay: 50ms; }
+.history-item:nth-child(3) { animation-delay: 75ms; }
+.history-item:nth-child(4) { animation-delay: 100ms; }
+.history-item:nth-child(5) { animation-delay: 125ms; }
+.history-item:nth-child(6) { animation-delay: 150ms; }
+.sidebar {
+  transition: transform 360ms var(--motion-spring), box-shadow 360ms var(--motion-snap);
+}
+.sidebar.is-open {
+  box-shadow: 18px 0 54px rgba(0, 0, 0, 0.18);
+}
+
+/* Calm message entrance and tactile media preview. */
+.msg {
+  animation: yamix-message-arrive 320ms var(--motion-spring) both;
+}
+.msg-user-bubble,
+.preview-card,
+.usage-metric,
+.usage-info-card {
+  transition: border-color 220ms var(--motion-snap), background-color 220ms var(--motion-snap), transform 220ms var(--motion-spring), box-shadow 220ms var(--motion-snap);
+}
+.msg-media-item img,
+.chip-img img {
+  transition: transform 320ms var(--motion-spring);
+}
+.usage-metric {
+  animation: yamix-card-arrive 400ms var(--motion-spring) both;
+}
+.usage-metric:nth-child(2) { animation-delay: 45ms; }
+.usage-metric:nth-child(3) { animation-delay: 90ms; }
+.usage-metric:nth-child(4) { animation-delay: 135ms; }
+
+.nav-tab.is-active {
+  box-shadow: inset 0 0 0 1px var(--border);
+  animation: nav-select 240ms var(--motion-spring) both;
+}
+.toast {
+  animation: yamix-toast-arrive 300ms var(--motion-spring) both;
+}
+
+@keyframes yamix-logo-arrive {
+  from { opacity: 0; transform: translateY(9px) scale(0.94); filter: blur(3px); }
+  to { opacity: 0.96; transform: translateY(0) scale(1); filter: blur(0) drop-shadow(0 10px 28px rgba(74, 222, 128, 0.055)); }
+}
+@keyframes yamix-copy-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes yamix-chip-arrive {
+  from { opacity: 0; transform: translateY(7px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes yamix-menu-arrive {
+  from { opacity: 0; transform: translateY(-5px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes yamix-chat-menu-arrive {
+  from { opacity: 0; transform: translate(-50%, -5px) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+@keyframes yamix-backdrop-arrive {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes yamix-sheet-arrive {
+  from { opacity: 0; transform: translateY(26px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes yamix-card-arrive {
+  from { opacity: 0; transform: translateY(9px) scale(0.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes yamix-message-arrive {
+  from { opacity: 0; transform: translateY(11px) scale(0.992); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes yamix-toast-arrive {
+  from { opacity: 0; transform: translate(-50%, -8px) scale(0.96); filter: blur(2px); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); filter: blur(0); }
+}
+@keyframes composer-settle {
+  from { transform: translateY(4px) scale(0.995); }
+  to { transform: translateY(0) scale(1); }
+}
+@keyframes nav-select {
+  from { transform: scale(0.96); }
+  to { transform: scale(1); }
+}
+
+@media (min-width: 768px) {
+  .sheet {
+    animation: yamix-modal-arrive 360ms var(--motion-spring) both;
+  }
+}
+@keyframes yamix-modal-arrive {
+  from { opacity: 0; transform: translate(-50%, -47%) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-logo,
+  .hero-greeting,
+  .hero-prompt,
+  .sheet-group,
+  .history-item,
+  .usage-metric,
+  .confirm-card,
+  .lightbox-img,
+  .lightbox-pre {
+    animation-delay: 0ms !important;
+  }
+}
+
+/* ========================================================================
+ * Reference-led mobile navigation and keyboard behavior — UI v1.5.12
+ * ====================================================================== */
+.app {
+  height: var(--app-height);
+  transform: translateY(var(--viewport-offset-top, 0px));
+  transition: height 250ms var(--motion-snap), transform 250ms var(--motion-snap);
+}
+
+/* Mobile keyboard: collapse the tab strip and let the composer ride the
+   visual viewport instead of leaving dead space below the focused field. */
+.app[data-keyboard-open="true"] .bottom-nav {
+  min-height: 0;
+  max-height: 0;
+  margin-top: -5px;
+  padding-top: 0;
+  padding-bottom: 0;
+  opacity: 0;
+  transform: translateY(10px) scale(0.98);
+  overflow: hidden;
+  pointer-events: none;
+}
+.app[data-keyboard-open="true"] .dock {
+  gap: 4px;
+  padding-bottom: calc(var(--safe-bottom) + 6px);
+}
+.bottom-nav {
+  min-height: 48px;
+  max-height: 56px;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  overflow: visible;
+  transition: min-height 240ms var(--motion-snap), max-height 240ms var(--motion-snap), opacity 180ms ease,
+    transform 240ms var(--motion-spring), padding 240ms var(--motion-snap), margin 240ms var(--motion-snap);
+}
+
+/* Animated active surface and icon feedback for every tab change. */
+.nav-tab {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: transparent;
+}
+.nav-tab::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--surface-elevated);
+  opacity: 0;
+  transform: scale(0.76);
+  transition: opacity 240ms var(--motion-snap), transform 340ms var(--motion-spring);
+}
+.nav-tab.is-active {
+  background: transparent;
+  box-shadow: none;
+}
+.nav-tab.is-active::before {
+  opacity: 1;
+  transform: scale(1);
+}
+.nav-tab svg {
+  transition: transform 340ms var(--motion-spring), filter 250ms ease;
+}
+.nav-tab.is-entering svg {
+  animation: nav-icon-arrive 400ms var(--motion-spring) both;
+}
+@keyframes nav-icon-arrive {
+  0% { transform: scale(0.72) translateY(2px); }
+  68% { transform: scale(1.12) translateY(-1px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+/* Claude-inspired drawer hierarchy; content stays compact and thumb-friendly. */
+.sidebar {
+  width: min(360px, 90vw);
+  background: #111111;
+  padding-top: calc(var(--safe-top) + 21px);
+  padding-right: calc(var(--safe-right) + 18px);
+  padding-bottom: calc(var(--safe-bottom) + 16px);
+  padding-left: calc(var(--safe-left) + 18px);
+  gap: 20px;
+}
+.sidebar-head {
+  min-height: 48px;
+}
+.sidebar-brand {
+  gap: 0;
+  color: var(--text);
+}
+.sidebar-brand span {
+  font-family: var(--font-serif);
+  font-size: 29px;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+}
+.sidebar-section {
+  gap: 10px;
+  overflow: auto;
+}
+.sidebar-section-head {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0 4px;
+}
+.sidebar-label {
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.3;
+  text-transform: none;
+}
+.sidebar-show-all {
+  width: 100%;
+  min-height: 42px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-secondary);
+  font-size: 15px;
+  text-align: left;
+  transition: color 180ms ease, transform 220ms var(--motion-spring);
+}
+.sidebar-show-all svg {
+  transition: transform 260ms var(--motion-spring);
+}
+.sidebar-show-all.is-expanded svg { transform: rotate(90deg); }
+.sidebar-show-all:active { transform: scale(0.985); }
+.sidebar-group-label {
+  padding: 10px 5px 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+.history-item {
+  position: relative;
+  min-height: 43px;
+  border-radius: 12px;
+  padding: 2px 3px 2px 7px;
+}
+.history-item.is-active { background: rgba(255,255,255,.055); }
+.history-main {
+  height: 39px;
+  padding: 0 5px;
+}
+.history-title { font-size: 14px; }
+.history-actions { position: relative; }
+.history-menu-trigger {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  transition: color 160ms ease, background-color 160ms ease, transform 220ms var(--motion-spring);
+}
+.history-menu-trigger:active { transform: scale(.9); }
+.history-menu-trigger.is-open,
+.history-menu-trigger:hover { color: var(--text); background: var(--surface-hover); }
+.history-context-menu {
+  position: absolute;
+  z-index: 38;
+  top: calc(100% + 7px);
+  right: -4px;
+  width: min(230px, 72vw);
+  padding: 5px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 13px;
+  background: #090909;
+  box-shadow: 0 16px 42px rgba(0,0,0,.48);
+  transform-origin: top right;
+  animation: yamix-menu-arrive 220ms var(--motion-spring) both;
+}
+.history-context-menu[hidden] { display: none; }
+.history-context-item {
+  width: 100%;
+  min-height: 43px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border-radius: 9px;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+  transition: background-color 160ms ease, color 160ms ease, transform 180ms var(--motion-spring);
+}
+.history-context-item:active { transform: scale(.98); background: var(--surface-hover); }
+.history-context-item.is-danger { color: var(--danger); }
+.history-context-item.is-danger:hover { background: var(--danger-soft); }
+.history-rename-input {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border-focus);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.sidebar-more {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 4px 12px;
+}
+.sidebar-more .sidebar-label { margin-bottom: 2px; }
+.sidebar-more-item {
+  min-height: 46px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+  font-size: 15px;
+  text-align: left;
+  transition: color 180ms ease, transform 220ms var(--motion-spring), opacity 180ms ease;
+}
+.sidebar-more-item:active { transform: translateX(3px) scale(.99); }
+.sidebar-more-item[aria-pressed="true"] { color: var(--accent); }
+.sidebar-more-item[aria-label*="скоро"] { opacity: .84; }
+.sidebar-soon {
+  margin-left: auto;
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.sidebar-archive-count {
+  min-width: 21px;
+  height: 21px;
+  margin-left: auto;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--surface-elevated);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+.sidebar-archive-count[hidden] { display: none; }
+.sidebar-foot {
+  flex: 0 0 auto;
+  min-height: 60px;
+  padding: 10px 2px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+}
+.sidebar-storage {
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: left;
+}
+.sidebar-compose-btn {
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--ink-inverse);
+  box-shadow: 0 8px 24px rgba(0,0,0,.22);
+  transition: transform 220ms var(--motion-spring), box-shadow 220ms ease;
+}
+.sidebar-compose-btn:active { transform: scale(.91) rotate(-5deg); }
+
+/* Clear, editorial section headings on the usage page. */
+.usage-shell { padding-top: 18px; }
+.usage-heading h1 {
+  margin-top: 8px;
+  font-size: clamp(30px, 7.5vw, 36px);
+  font-weight: 500;
+  letter-spacing: -.035em;
+  line-height: 1.08;
+}
+.usage-heading .sheet-label {
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+/* Rename prompt follows the reference: clear field label, generous target, focus ring. */
+.confirm-card {
+  max-width: 440px;
+  padding: 24px 22px 22px;
+  border-radius: 24px;
+  background: #242422;
+  animation: yamix-card-arrive 320ms var(--motion-spring) 30ms both;
+}
+.confirm-title { font-size: 25px; }
+.confirm-text { font-size: 16px; }
+.confirm-label { font-size: 16px; }
+.confirm-input {
+  height: 54px;
+  border-radius: 13px;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+.confirm-input:focus {
+  border-color: #2497ff;
+  box-shadow: 0 0 0 3px rgba(36,151,255,.24);
+}
+.confirm-error { animation: yamix-copy-arrive 180ms var(--motion-spring) both; }
+.confirm-btn {
+  height: 54px;
+  border-radius: 14px;
+  transition: transform 180ms var(--motion-spring), background-color 160ms ease, opacity 160ms ease;
+}
+.confirm-btn:active:not(:disabled) { transform: scale(.985); }
+.confirm-btn.is-primary:disabled { opacity: .56; }
+
+@media (max-width: 767px) {
+  .app { transition-duration: 220ms; }
+  .sidebar { width: min(390px, 92vw); }
+  .confirm-dialog { padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-tab.is-entering svg { animation: none !important; }
+  .app, .bottom-nav { transition-duration: 0.01ms !important; }
+}

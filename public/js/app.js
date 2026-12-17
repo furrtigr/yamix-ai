@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.5.10, original shell + focused additions)
+// Yamix AI — Thin Orchestrator (UI v1.5.12, original shell + focused additions)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.5.10';
+window.__YAMIX_UI__ = 'yamix-ui-v1.5.12';
 
 import { $, uid, estimateTokens, formatBytes, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -61,7 +61,6 @@ function applyTheme() {
   if (els.themeMeta) els.themeMeta.setAttribute('content', '#0b0b0b');
   if (els.schemeMeta) els.schemeMeta.setAttribute('content', 'dark');
   if (els.heroLogo) els.heroLogo.src = '/assets/yamix-logo.webp';
-  sidebar?.updateLogo();
   thread?.updateLogos();
 }
 
@@ -173,7 +172,7 @@ function syncHeaderAndHero() {
 }
 
 // ---------------------------------------------------------------------------
-// Chat header menu: title tap -> Rename / Delete
+// Chat header menu: title tap -> Rename / Archive
 // ---------------------------------------------------------------------------
 function setChatMenu(open) {
   if (!els.chatMenu || !els.chatTitleBtn) return;
@@ -202,25 +201,17 @@ els.chatMenu?.addEventListener('click', (e) => {
   if (action === 'rename') {
     askPrompt({
       title: 'Переименовать чат',
-      text: 'Используйте от 1 до 60 символов.',
+      text: 'Название должно содержать от 1 до 100 символов.',
       labelText: 'Название чата',
       value: chat.title || '',
-      okLabel: 'Сохранить',
+      okLabel: 'Переименовать',
       onSubmit: async (name) => {
         await store.renameChat(chat.id, name);
         showToast('Название сохранено');
       },
     });
-  } else if (action === 'delete') {
-    askConfirm({
-      title: 'Удалить чат навсегда?',
-      text: `«${chat.title || 'Без названия'}» и все его вложения будут удалены без возможности восстановления.`,
-      okLabel: 'Удалить',
-      onConfirm: async () => {
-        await store.deleteChat(chat.id);
-        showToast('Чат удалён');
-      },
-    });
+  } else if (action === 'archive') {
+    store.archiveChat(chat.id).then(() => showToast('Чат перемещён в архив'));
   }
 });
 
@@ -238,9 +229,20 @@ function renderUsage() {
 function syncNavTabs(activeTab = activeView) {
   for (const btn of els.navTabs) {
     const active = btn.dataset.tab === activeTab;
+    const wasActive = btn.classList.contains('is-active');
     btn.classList.toggle('is-active', active);
-    if (active) btn.setAttribute('aria-current', 'page');
-    else btn.removeAttribute('aria-current');
+    if (active) {
+      btn.setAttribute('aria-current', 'page');
+      if (!wasActive) {
+        btn.classList.remove('is-entering');
+        void btn.offsetWidth;
+        btn.classList.add('is-entering');
+        window.setTimeout(() => btn.classList.remove('is-entering'), 420);
+      }
+    } else {
+      btn.removeAttribute('aria-current');
+      btn.classList.remove('is-entering');
+    }
   }
 }
 
@@ -476,7 +478,6 @@ const thread = createThread({
     showToast('Текст возвращён в поле ввода');
   },
   onRequestDemo: () => runDemoReply(),
-  onOpenSettings: () => openSettingsSheet(),
   onDeleteMessage: async (msgId) => {
     const cid = store.getActiveChatId();
     if (!cid) return;
@@ -498,7 +499,6 @@ const sidebar = createSidebar({
     syncHeaderAndHero();
   },
   onNewChat: () => startNewChat(),
-  onOpenSettings: () => openSettingsSheet(),
 });
 
 const composer = createComposer({
@@ -584,26 +584,38 @@ els.voiceDoneBtn.addEventListener('click', () => voice.stop({ action: 'insert' }
 // ---------------------------------------------------------------------------
 // The time-aware greeting is informational; tapping it does not change it.
 
-for (const card of document.querySelectorAll('[data-prompt]')) {
-  card.addEventListener('click', () => {
-    haptic(6);
-    composer.setValue(card.dataset.prompt || '', true);
-  });
-}
-
 for (const tab of els.navTabs) {
   tab.addEventListener('click', () => switchTab(tab.dataset.tab));
 }
 
+let viewportBaseline = window.visualViewport?.height || window.innerHeight;
+let viewportUpdateFrame = 0;
+function scheduleViewportUpdate() {
+  if (viewportUpdateFrame) return;
+  viewportUpdateFrame = requestAnimationFrame(() => {
+    viewportUpdateFrame = 0;
+    updateViewportHeight();
+  });
+}
 function updateViewportHeight() {
-  const h = window.visualViewport?.height || window.innerHeight;
-  document.documentElement.style.setProperty('--app-height', `${Math.round(h)}px`);
+  const viewport = window.visualViewport;
+  const h = viewport?.height || window.innerHeight;
+  const root = document.documentElement;
+  root.style.setProperty('--app-height', `${Math.round(h)}px`);
+  root.style.setProperty('--viewport-offset-top', `${Math.round(viewport?.offsetTop || 0)}px`);
+
+  const focusedField = document.activeElement?.matches('textarea, input:not([type="file"]):not([type="button"])');
+  const keyboardOpen = Boolean(focusedField && viewportBaseline - h > 110);
+  els.app.dataset.keyboardOpen = String(keyboardOpen);
+  if (!keyboardOpen && !focusedField) viewportBaseline = Math.max(h, window.innerHeight);
 }
 if (window.visualViewport) {
-  window.visualViewport.addEventListener('resize', updateViewportHeight);
-  window.visualViewport.addEventListener('scroll', updateViewportHeight);
+  window.visualViewport.addEventListener('resize', scheduleViewportUpdate, { passive: true });
+  window.visualViewport.addEventListener('scroll', scheduleViewportUpdate, { passive: true });
 }
-window.addEventListener('resize', updateViewportHeight);
+window.addEventListener('resize', scheduleViewportUpdate, { passive: true });
+document.addEventListener('focusin', scheduleViewportUpdate);
+document.addEventListener('focusout', () => setTimeout(scheduleViewportUpdate, 80));
 
 // Network state: no top-bar indicator anymore. Offline work is silent by design
 // (local chats + SW cache); only a meaningful transition pops a subtle toast.

@@ -1,9 +1,9 @@
-// Yamix AI — Slide-out History Drawer with Edge Swipe, Search, Date Groups, Pin/Rename/Delete
+// Yamix AI — Mobile-first history drawer with archive, search, and chat actions
 
 import { $, el, svg, formatBytes, formatRelativeDay, haptic, showToast } from '../utils/dom.js';
-import { askConfirm } from '../utils/dialog.js';
+import { askPrompt } from '../utils/dialog.js';
 
-export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }) {
+export function createSidebar({ store, onSelectChat, onNewChat }) {
   const sidebar = $('#sidebar');
   const backdrop = $('#drawerBackdrop');
   const menuBtn = $('#menuBtn');
@@ -11,13 +11,19 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }
   const newChatBtn = $('#newChatBtn');
   const searchInput = $('#sidebarSearch');
   const historyBox = $('#sidebarHistory');
+  const historyTitle = $('#sidebarHistoryTitle');
+  const showAllBtn = $('#sidebarShowAll');
+  const archiveBtn = $('#sidebarArchiveBtn');
+  const archiveCount = $('#sidebarArchiveCount');
+  const connectorsBtn = $('#sidebarConnectorsBtn');
   const storageLabel = $('#sidebarStorage');
-  const settingsBtn = $('#sidebarSettingsBtn');
-  const brandLogo = $('#sidebarLogo');
 
   let open = false;
   let searchQuery = '';
   let renamingChatId = null;
+  let openMenuChatId = null;
+  let archiveView = false;
+  let showAll = false;
 
   function setOpen(next) {
     open = Boolean(next);
@@ -26,36 +32,42 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }
     sidebar.setAttribute('aria-hidden', String(!open));
     menuBtn.setAttribute('aria-expanded', String(open));
     backdrop.hidden = !open;
-    if (open) {
-      render();
-    } else {
+    if (open) render();
+    else {
       renamingChatId = null;
+      openMenuChatId = null;
     }
   }
 
-  function buildChatRow(chat, activeId) {
-    const isCurrent = chat.id === activeId;
-    const isRenaming = renamingChatId === chat.id;
+  function chooseChat(chat) {
+    if (chat.archived) store.unarchiveChat(chat.id);
+    onSelectChat?.(chat.id);
+    setOpen(false);
+  }
 
-    if (isRenaming) {
-      const inp = el('input', {
+  function buildChatRow(chat, activeId) {
+    if (renamingChatId === chat.id) {
+      const input = el('input', {
         type: 'text',
         class: 'history-rename-input',
         value: chat.title,
         'aria-label': 'Новое название чата',
-        maxlength: 60,
+        maxlength: 100,
       });
       const commit = async () => {
-        const val = inp.value.trim();
+        const value = input.value.trim();
         renamingChatId = null;
-        if (val) await store.renameChat(chat.id, val);
+        if (value) {
+          await store.renameChat(chat.id, value);
+          showToast('Название сохранено');
+        }
         renderHistory();
       };
-      inp.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
           commit();
-        } else if (e.key === 'Escape') {
+        } else if (event.key === 'Escape') {
           renamingChatId = null;
           renderHistory();
         }
@@ -63,133 +75,159 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }
       const row = el(
         'div',
         { class: 'history-item is-editing' },
-        inp,
+        input,
         el('button', { type: 'button', class: 'history-mini-btn is-ok', 'aria-label': 'Сохранить', text: '✓', onclick: commit })
       );
       requestAnimationFrame(() => {
-        inp.focus();
-        inp.select();
+        input.focus();
+        input.select();
       });
       return row;
     }
 
-    const msgCount = chat.messages?.length || 0;
-    const row = el(
+    const current = chat.id === activeId;
+    const archived = Boolean(chat.archived);
+    const menuOpen = openMenuChatId === chat.id;
+    const row = el('div', { class: `history-item${current ? ' is-active' : ''}${archived ? ' is-archived' : ''}` });
+    const main = el(
+      'button',
+      {
+        type: 'button',
+        class: 'history-main',
+        'aria-label': `${archived ? 'Открыть и восстановить' : 'Открыть'} чат: ${chat.title || 'Без названия'}`,
+        onclick: () => chooseChat(chat),
+      },
+      chat.pinned && !archived
+        ? svg('0 0 24 24', [{ d: 'M12 17v5' }, { d: 'M9 3h6l-1 6 3 4H7l3-4Z' }], 13, { fill: 'currentColor', stroke: 'none' })
+        : null,
+      el('span', { class: 'history-title', text: chat.title || 'Без названия' }),
+      el('span', { class: 'history-count', text: chat.messages?.length ? String(chat.messages.length) : '' })
+    );
+
+    const menu = el('div', { class: 'history-context-menu', role: 'menu', 'aria-label': `Действия: ${chat.title || 'чат'}`, hidden: !menuOpen });
+    const closeMenu = () => { openMenuChatId = null; };
+    const renameBtn = el(
+      'button',
+      { type: 'button', class: 'history-context-item', role: 'menuitem', onclick: () => {
+        closeMenu();
+        askPrompt({
+          title: 'Переименовать чат',
+          text: 'Название должно содержать от 1 до 100 символов.',
+          labelText: 'Название чата',
+          value: chat.title || '',
+          okLabel: 'Переименовать',
+          onSubmit: async (name) => {
+            await store.renameChat(chat.id, name);
+            showToast('Название сохранено');
+          },
+        });
+      } },
+      svg('0 0 24 24', [{ d: 'M12 20h9' }, { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }], 18),
+      el('span', { text: 'Переименовать' })
+    );
+    const pinBtn = el(
+      'button',
+      { type: 'button', class: 'history-context-item', role: 'menuitem', onclick: async () => {
+        closeMenu();
+        haptic(5);
+        await store.togglePinChat(chat.id);
+      } },
+      svg('0 0 24 24', [{ d: 'M12 17v5' }, { d: 'M9 3h6l-1 6 3 4H7l3-4Z' }], 18),
+      el('span', { text: chat.pinned ? 'Открепить' : 'Закрепить' })
+    );
+    const archiveBtnItem = el(
+      'button',
+      { type: 'button', class: 'history-context-item is-danger', role: 'menuitem', onclick: async () => {
+        closeMenu();
+        haptic(7);
+        if (archived) {
+          await store.unarchiveChat(chat.id);
+          showToast('Чат возвращён в недавние');
+        } else {
+          await store.archiveChat(chat.id);
+          showToast('Чат перемещён в архив');
+        }
+      } },
+      svg('0 0 24 24', [{ d: 'M4 7h16v4H4z' }, { d: 'M6 11v8h12v-8M10 15h4' }], 18),
+      el('span', { text: archived ? 'Вернуть из архива' : 'В архив' })
+    );
+    menu.append(renameBtn, pinBtn, archiveBtnItem);
+
+    const actions = el(
       'div',
-      { class: `history-item${isCurrent ? ' is-active' : ''}` },
+      { class: 'history-actions' },
       el(
         'button',
         {
           type: 'button',
-          class: 'history-main',
-          onclick: () => {
-            onSelectChat?.(chat.id);
-            setOpen(false);
+          class: `history-menu-trigger${menuOpen ? ' is-open' : ''}`,
+          'aria-label': 'Действия чата',
+          'aria-haspopup': 'menu',
+          'aria-expanded': String(menuOpen),
+          onclick: (event) => {
+            event.stopPropagation();
+            haptic(4);
+            openMenuChatId = menuOpen ? null : chat.id;
+            renderHistory();
           },
         },
-        chat.pinned
-          ? svg('0 0 24 24', [{ d: 'M12 17v5' }, { d: 'M9 3h6l-1 6 3 4H7l3-4Z' }], 13, { fill: 'currentColor', stroke: 'none' })
-          : null,
-        el('span', { class: 'history-title', text: chat.title || 'Без названия' }),
-        el('span', { class: 'history-count', text: msgCount ? String(msgCount) : '' })
+        svg('0 0 24 24', [
+          { tag: 'circle', cx: 5, cy: 12, r: 1.5, fill: 'currentColor', stroke: 'none' },
+          { tag: 'circle', cx: 12, cy: 12, r: 1.5, fill: 'currentColor', stroke: 'none' },
+          { tag: 'circle', cx: 19, cy: 12, r: 1.5, fill: 'currentColor', stroke: 'none' },
+        ], 20)
       ),
-      el(
-        'div',
-        { class: 'history-actions' },
-        el(
-          'button',
-          {
-            type: 'button',
-            class: `history-mini-btn${chat.pinned ? ' is-pinned' : ''}`,
-            'aria-label': chat.pinned ? 'Открепить' : 'Закрепить',
-            title: chat.pinned ? 'Открепить' : 'Закрепить',
-            onclick: async (e) => {
-              e.stopPropagation();
-              haptic(5);
-              await store.togglePinChat(chat.id);
-            },
-          },
-          svg('0 0 24 24', [{ d: 'M12 17v5' }, { d: 'M9 3h6l-1 6 3 4H7l3-4Z' }], 13)
-        ),
-        el(
-          'button',
-          {
-            type: 'button',
-            class: 'history-mini-btn',
-            'aria-label': 'Переименовать',
-            title: 'Переименовать',
-            onclick: (e) => {
-              e.stopPropagation();
-              haptic(5);
-              renamingChatId = chat.id;
-              renderHistory();
-            },
-          },
-          svg('0 0 24 24', [{ d: 'M12 20h9' }, { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }], 13)
-        ),
-        el(
-          'button',
-          {
-            type: 'button',
-            class: 'history-mini-btn',
-            'aria-label': 'Удалить чат',
-            title: 'Удалить',
-            onclick: (e) => {
-              e.stopPropagation();
-              haptic(6);
-              askConfirm({
-                title: 'Удалить чат навсегда?',
-                text: `«${chat.title || 'Без названия'}» и все его вложения будут удалены без возможности восстановления.`,
-                okLabel: 'Удалить',
-                onConfirm: async () => {
-                  haptic(10);
-                  await store.deleteChat(chat.id);
-                  showToast('Чат удалён');
-                },
-              });
-            },
-          },
-          svg('0 0 24 24', [{ d: 'M4 7h16' }, { d: 'M10 11v6M14 11v6' }, { d: 'M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12' }], 13)
-        )
-      )
+      menu
     );
+    row.append(main, actions);
     return row;
   }
 
   function renderHistory() {
+    if (!historyBox) return;
     historyBox.textContent = '';
-    const q = searchQuery.trim().toLowerCase();
+    const query = searchQuery.trim().toLowerCase();
     const activeId = store.getActiveChatId();
-    const chats = store.getChats().filter((c) => {
-      if (!q) return true;
-      if ((c.title || '').toLowerCase().includes(q)) return true;
-      return (c.messages || []).some((m) => (m.text || '').toLowerCase().includes(q));
+    const allChats = store.getChats().filter((chat) => Boolean(chat.archived) === archiveView);
+    const chats = allChats.filter((chat) => {
+      if (!query) return true;
+      if ((chat.title || '').toLowerCase().includes(query)) return true;
+      return (chat.messages || []).some((message) => (message.text || '').toLowerCase().includes(query));
     });
 
+    if (historyTitle) historyTitle.textContent = archiveView ? 'Архив' : 'Недавние';
+    if (archiveBtn) {
+      archiveBtn.setAttribute('aria-pressed', String(archiveView));
+      archiveBtn.querySelector('span')?.replaceChildren(document.createTextNode(archiveView ? 'Недавние' : 'Архив'));
+    }
+    if (showAllBtn) {
+      showAllBtn.hidden = Boolean(query) || chats.length <= 6;
+      showAllBtn.setAttribute('aria-expanded', String(showAll));
+      showAllBtn.querySelector('span').textContent = showAll ? 'Свернуть' : 'Показать все';
+      showAllBtn.classList.toggle('is-expanded', showAll);
+    }
+
     if (!chats.length) {
-      historyBox.appendChild(
-        el('p', {
-          class: 'sidebar-empty',
-          text: q
-            ? 'Ничего не найдено по запросу.'
-            : 'История пуста. Напишите сообщение или запустите демо-ответ — чаты сохраняются на устройстве.',
-        })
-      );
+      historyBox.appendChild(el('p', {
+        class: 'sidebar-empty',
+        text: query
+          ? 'Ничего не найдено по запросу.'
+          : archiveView ? 'В архиве пока пусто.' : 'История пуста. Напишите сообщение — чаты сохранятся на устройстве.',
+      }));
       return;
     }
 
+    const visibleChats = query || showAll ? chats : chats.slice(0, 6);
     const groups = new Map();
-    for (const c of chats) {
-      const label = c.pinned ? 'Закреплённые' : formatRelativeDay(c.updatedAt || c.createdAt || Date.now());
+    for (const chat of visibleChats) {
+      const label = !archiveView && chat.pinned ? 'Закреплённые' : formatRelativeDay(chat.updatedAt || chat.createdAt || Date.now());
       if (!groups.has(label)) groups.set(label, []);
-      groups.get(label).push(c);
+      groups.get(label).push(chat);
     }
 
     for (const [label, items] of groups) {
       historyBox.appendChild(el('p', { class: 'sidebar-group-label', text: label }));
-      for (const c of items) {
-        historyBox.appendChild(buildChatRow(c, activeId));
-      }
+      for (const chat of items) historyBox.appendChild(buildChatRow(chat, activeId));
     }
   }
 
@@ -199,62 +237,72 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }
     storageLabel.textContent = stats.chats
       ? `${stats.chats} чат. · ${formatBytes(stats.storageBytes)}`
       : 'Локально · 0 Б';
-  }
-
-  function updateLogo() {
-    if (brandLogo) {
-      brandLogo.src = document.documentElement.dataset.theme === 'light'
-        ? '/assets/yamix-logo-dark.webp'
-        : '/assets/yamix-logo.webp';
+    const archived = store.getChats().filter((chat) => chat.archived).length;
+    if (archiveCount) {
+      archiveCount.textContent = String(archived);
+      archiveCount.hidden = archived === 0;
     }
   }
 
   function render() {
     renderHistory();
     renderStorage();
-    updateLogo();
   }
 
-  // Events
   menuBtn?.addEventListener('click', () => setOpen(!open));
   closeBtn?.addEventListener('click', () => setOpen(false));
   backdrop?.addEventListener('click', () => setOpen(false));
   newChatBtn?.addEventListener('click', () => {
+    haptic(7);
     onNewChat?.();
     setOpen(false);
   });
-  searchInput?.addEventListener('input', (e) => {
-    searchQuery = e.target.value;
+  searchInput?.addEventListener('input', (event) => {
+    searchQuery = event.target.value;
+    showAll = Boolean(searchQuery.trim());
     renderHistory();
   });
-  settingsBtn?.addEventListener('click', () => {
-    setOpen(false);
-    onOpenSettings?.();
+  showAllBtn?.addEventListener('click', () => {
+    showAll = !showAll;
+    renderHistory();
+  });
+  archiveBtn?.addEventListener('click', () => {
+    archiveView = !archiveView;
+    showAll = false;
+    openMenuChatId = null;
+    haptic(5);
+    render();
+  });
+  connectorsBtn?.addEventListener('click', () => {
+    haptic(4);
+    showToast('Подключения появятся в одном из следующих обновлений');
+  });
+  document.addEventListener('click', (event) => {
+    if (openMenuChatId && !event.target.closest('.history-actions')) {
+      openMenuChatId = null;
+      renderHistory();
+    }
   });
 
-  // Mobile-native edge swipe gesture to open / close sidebar
+  // Mobile-native edge swipe gesture to open / close sidebar.
   let touchStartX = 0;
   let touchStartY = 0;
   let trackingSwipe = false;
-
-  document.addEventListener('touchstart', (e) => {
-    if (e.touches.length !== 1) return;
-    const t = e.touches[0];
-    // Open swipe starts from left 26px edge; close swipe anywhere when open
-    if ((!open && t.clientX <= 26) || open) {
-      touchStartX = t.clientX;
-      touchStartY = t.clientY;
+  document.addEventListener('touchstart', (event) => {
+    if (event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    if ((!open && touch.clientX <= 26) || open) {
+      touchStartX = touch.clientX;
+      touchStartY = touch.clientY;
       trackingSwipe = true;
     }
   }, { passive: true });
-
-  document.addEventListener('touchend', (e) => {
-    if (!trackingSwipe || !e.changedTouches.length) return;
+  document.addEventListener('touchend', (event) => {
+    if (!trackingSwipe || !event.changedTouches.length) return;
     trackingSwipe = false;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - touchStartX;
-    const dy = Math.abs(t.clientY - touchStartY);
-    if (dy > 56) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - touchStartX;
+    if (Math.abs(touch.clientY - touchStartY) > 56) return;
     if (!open && dx > 64) setOpen(true);
     else if (open && dx < -64) setOpen(false);
   }, { passive: true });
@@ -263,6 +311,5 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }
     setOpen,
     isOpen: () => open,
     render,
-    updateLogo,
   };
 }
