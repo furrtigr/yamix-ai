@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.5.5, original shell + focused additions)
+// Yamix AI — Thin Orchestrator (UI v1.5.6, original shell + focused additions)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.5.5';
+window.__YAMIX_UI__ = 'yamix-ui-v1.5.6';
 
 import { $, uid, estimateTokens, formatBytes, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -11,12 +11,6 @@ import { createThread, DEMO_RESPONSE } from './ui/thread.js';
 import { createChatSearch } from './ui/search.js';
 import { createSidebar } from './ui/sidebar.js';
 import { createSettings } from './ui/settings.js';
-
-const THEME_COLORS = {
-  graphite: '#0b0b0b',
-  oled: '#000000',
-  light: '#eeede9',
-};
 
 const els = {
   app: $('#app'),
@@ -58,15 +52,13 @@ let stopStreamResolve = null;
 let streamAbortedByNav = false;
 
 // ---------------------------------------------------------------------------
-// Theme Management (Graphite / OLED / Light)
+// Theme: Graphite is the only theme (switcher removed in v1.5.6)
 // ---------------------------------------------------------------------------
-function applyTheme(theme = store.getPrefs().theme) {
-  const clean = THEME_COLORS[theme] ? theme : 'graphite';
-  document.documentElement.dataset.theme = clean;
-  if (els.themeMeta) els.themeMeta.setAttribute('content', THEME_COLORS[clean]);
-  if (els.schemeMeta) els.schemeMeta.setAttribute('content', clean === 'light' ? 'light' : 'dark');
-  const logoSrc = clean === 'light' ? '/assets/yamix-logo-dark.webp' : '/assets/yamix-logo.webp';
-  if (els.heroLogo) els.heroLogo.src = logoSrc;
+function applyTheme() {
+  document.documentElement.dataset.theme = 'graphite';
+  if (els.themeMeta) els.themeMeta.setAttribute('content', '#0b0b0b');
+  if (els.schemeMeta) els.schemeMeta.setAttribute('content', 'dark');
+  if (els.heroLogo) els.heroLogo.src = '/assets/yamix-logo.webp';
   sidebar?.updateLogo();
   thread?.updateLogos();
 }
@@ -409,7 +401,6 @@ const chatSearch = createChatSearch({
 
 const settings = createSettings({
   store,
-  onThemeChange: (t) => applyTheme(t),
   onClose: () => syncNavTabs(activeView),
   onAfterClear: () => startNewChat(),
   onAfterImport: async () => {
