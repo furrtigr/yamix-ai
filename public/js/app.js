@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.5.1, original shell + focused additions)
+// Yamix AI — Thin Orchestrator (UI v1.5.2, original shell + focused additions)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.5.1';
+window.__YAMIX_UI__ = 'yamix-ui-v1.5.2';
 
 import { $, uid, estimateTokens, formatBytes, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -74,39 +74,87 @@ function applyTheme(theme = store.getPrefs().theme) {
 }
 
 // ---------------------------------------------------------------------------
-// Dynamic Greetings
+// Time-aware greetings + return visits (no random choices)
 // ---------------------------------------------------------------------------
-function getGreetingPool() {
+const VISIT_STORAGE_KEY = 'yamix_last_visit_v1';
+const RETURN_AFTER_MS = 15 * 60 * 1000;
+let lastVisitAt = 0;
+try {
+  lastVisitAt = Number(localStorage.getItem(VISIT_STORAGE_KEY)) || 0;
+} catch {
+  // Private browsing / disabled storage: time greetings still work.
+}
+let returningVisit = Boolean(lastVisitAt && Date.now() - lastVisitAt >= RETURN_AFTER_MS);
+
+function getTimeGreeting() {
   const hour = new Date().getHours();
-  let timeBase = 'Добрый день';
-  if (hour >= 5 && hour < 12) timeBase = 'Доброе утро';
-  else if (hour >= 12 && hour < 18) timeBase = 'Добрый день';
-  else if (hour >= 18 && hour < 23) timeBase = 'Добрый вечер';
-  else timeBase = 'Доброй ночи';
-
-  const name = (store.getPrefs().displayName || '').trim();
-  const timeGreeting = name ? `${timeBase}, ${name}` : timeBase;
-
-  return [
-    timeGreeting,
-    timeGreeting,
-    name ? `С возвращением, ${name}` : 'С возвращением',
-    name ? `Здравствуйте, ${name}` : 'Здравствуйте, чем могу помочь?',
-    'Чем я могу быть полезен?',
-    'Что разберём сегодня?',
-    'С чего начнём?',
-    'Идея, вопрос или задача?',
-    'Готов к работе — пишите',
-  ];
+  if (hour >= 5 && hour < 12) {
+    return { text: 'Доброе утро', followUp: 'Что планируем на сегодня?' };
+  }
+  if (hour >= 12 && hour < 18) {
+    return { text: 'Добрый день', followUp: 'Что разберём сегодня?' };
+  }
+  if (hour >= 18 && hour < 23) {
+    return { text: 'Добрый вечер', followUp: 'Что обсудим вечером?' };
+  }
+  return { text: 'Доброй ночи', followUp: 'Поздний вопрос? Я на связи.' };
 }
 
-function pickGreeting(avoidCurrent = false) {
+function getGreetingPool() {
+  const { text: timeBase, followUp } = getTimeGreeting();
+  const name = (store.getPrefs().displayName || '').trim();
+  const timeGreeting = name ? `${timeBase}, ${name}` : timeBase;
+  const returnGreeting = name ? `С возвращением, ${name}` : 'С возвращением';
+  const pool = returningVisit ? [returnGreeting, timeGreeting] : [timeGreeting];
+
+  pool.push(
+    followUp,
+    'Чем я могу быть полезен?',
+    'С чего начнём?',
+    'Идея, вопрос или задача?',
+    'Готов к работе — пишите'
+  );
+  return pool;
+}
+
+function pickGreeting(next = false) {
   const pool = getGreetingPool();
-  const candidates = avoidCurrent ? pool.filter((g) => g !== lastGreeting) : pool;
-  const list = candidates.length ? candidates : pool;
-  const picked = list[Math.floor(Math.random() * list.length)];
-  lastGreeting = picked;
-  return picked;
+  if (!next) {
+    // A returning visitor sees the return greeting first; everyone else sees
+    // the greeting for their current local time.
+    lastGreeting = pool[0];
+    return lastGreeting;
+  }
+
+  // Clicking the hero cycles through relevant phrases in a predictable order.
+  const currentIndex = pool.indexOf(lastGreeting);
+  const nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % pool.length;
+  lastGreeting = pool[nextIndex];
+  return lastGreeting;
+}
+
+function persistVisit() {
+  lastVisitAt = Date.now();
+  try {
+    localStorage.setItem(VISIT_STORAGE_KEY, String(lastVisitAt));
+  } catch {
+    // Ignore storage quota / private mode.
+  }
+}
+
+function handleGreetingVisibility() {
+  if (document.visibilityState === 'hidden') {
+    persistVisit();
+    return;
+  }
+  if (document.visibilityState !== 'visible') return;
+
+  const awayFor = lastVisitAt ? Date.now() - lastVisitAt : 0;
+  if (awayFor >= RETURN_AFTER_MS) {
+    returningVisit = true;
+    if (!store.getChat()?.messages?.length) setGreeting(pickGreeting(false), true);
+  }
+  lastVisitAt = Date.now();
 }
 
 function setGreeting(text, animate = false) {
@@ -545,6 +593,9 @@ window.addEventListener('online', () => {
   showToast('Соединение восстановлено');
 });
 
+document.addEventListener('visibilitychange', handleGreetingVisibility);
+window.addEventListener('pagehide', persistVisit);
+
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (lightbox.isOpen()) lightbox.close();
@@ -573,7 +624,7 @@ store.subscribe((reason) => {
     if (curName !== lastDisplayName) {
       lastDisplayName = curName;
       if (!store.getChat()?.messages?.length) {
-        setGreeting(getGreetingPool()[0], false);
+        setGreeting(pickGreeting(false), false);
       }
     }
     if (sidebar.isOpen()) sidebar.render();
