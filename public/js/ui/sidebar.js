@@ -13,15 +13,12 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
   const historyBox = $('#sidebarHistory');
   const historyTitle = $('#sidebarHistoryTitle');
   const showAllBtn = $('#sidebarShowAll');
-  const archiveBtn = $('#sidebarArchiveBtn');
-  const archiveCount = $('#sidebarArchiveCount');
   const storageLabel = $('#sidebarStorage');
 
   let open = false;
   let searchQuery = '';
   let renamingChatId = null;
   let openMenuChatId = null;
-  let archiveView = false;
   let showAll = false;
 
   function setOpen(next) {
@@ -192,18 +189,14 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
     historyBox.textContent = '';
     const query = searchQuery.trim().toLowerCase();
     const activeId = store.getActiveChatId();
-    const allChats = store.getChats().filter((chat) => Boolean(chat.archived) === archiveView);
+    const allChats = store.getChats();
     const chats = allChats.filter((chat) => {
       if (!query) return true;
       if ((chat.title || '').toLowerCase().includes(query)) return true;
       return (chat.messages || []).some((message) => (message.text || '').toLowerCase().includes(query));
     });
 
-    if (historyTitle) historyTitle.textContent = archiveView ? 'Архив' : 'Недавние';
-    if (archiveBtn) {
-      archiveBtn.setAttribute('aria-pressed', String(archiveView));
-      archiveBtn.querySelector('span')?.replaceChildren(document.createTextNode(archiveView ? 'Недавние' : 'Архив'));
-    }
+    if (historyTitle) historyTitle.textContent = 'Недавние';
     if (showAllBtn) {
       showAllBtn.hidden = Boolean(query) || chats.length <= 6;
       showAllBtn.setAttribute('aria-expanded', String(showAll));
@@ -216,7 +209,7 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
         class: 'sidebar-empty',
         text: query
           ? 'Ничего не найдено по запросу.'
-          : archiveView ? 'В архиве пока пусто.' : 'История пуста. Напишите сообщение — чаты сохранятся на устройстве.',
+          : 'История пуста. Напишите сообщение — чаты сохранятся на устройстве.',
       }));
       return;
     }
@@ -224,7 +217,7 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
     const visibleChats = query || showAll ? chats : chats.slice(0, 6);
     const groups = new Map();
     for (const chat of visibleChats) {
-      const label = !archiveView && chat.pinned ? 'Закреплённые' : formatRelativeDay(chat.updatedAt || chat.createdAt || Date.now());
+      const label = chat.pinned && !chat.archived ? 'Закреплённые' : formatRelativeDay(chat.updatedAt || chat.createdAt || Date.now());
       if (!groups.has(label)) groups.set(label, []);
       groups.get(label).push(chat);
     }
@@ -241,11 +234,6 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
     storageLabel.textContent = stats.chats
       ? `${stats.chats} чат. · ${formatBytes(stats.storageBytes)}`
       : 'Локально · 0 Б';
-    const archived = store.getChats().filter((chat) => chat.archived).length;
-    if (archiveCount) {
-      archiveCount.textContent = String(archived);
-      archiveCount.hidden = archived === 0;
-    }
   }
 
   function render() {
@@ -269,13 +257,6 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
   showAllBtn?.addEventListener('click', () => {
     showAll = !showAll;
     renderHistory();
-  });
-  archiveBtn?.addEventListener('click', () => {
-    archiveView = !archiveView;
-    showAll = false;
-    openMenuChatId = null;
-    haptic(5);
-    render();
   });
   document.addEventListener('click', (event) => {
     if (openMenuChatId && !event.target.closest('.history-actions')) {
