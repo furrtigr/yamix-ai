@@ -230,7 +230,7 @@ summary:focus-visible {
   height: var(--app-height);
   display: flex;
   flex-direction: column;
-  background: var(--bg-outer);
+  background: var(--bg-stage);
   overflow: hidden;
   position: relative;
 }
@@ -384,10 +384,7 @@ mark.chat-hit.is-current {
   position: relative;
   display: flex;
   flex-direction: column;
-  background: var(--bg-stage);
-  border-top-left-radius: 30px;
-  border-top-right-radius: 30px;
-  border-top: 1px solid var(--stage-hairline);
+  background: transparent;
   overflow: hidden;
 }
 
@@ -2835,7 +2832,7 @@ html:not([data-theme="light"]) .chip-audio audio {
 /* ---------------------------------------------------------------------------
  * Top bar: sidebar toggle (v1.5.8) + chat title with Rename / Delete menu
  * ------------------------------------------------------------------------- */
-.menu-toggle-btn { width: 46px; height: 46px; }
+.menu-toggle-btn { width: 40px; height: 40px; }
 .topbar-title-wrap {
   position: relative;
   flex: 1 1 auto;

@@ -11,7 +11,7 @@ export function createChatSearch({ getHasMessages, onEnsureChatView }) {
   const prevBtn = $('#chatSearchPrev');
   const nextBtn = $('#chatSearchNext');
   const closeBtn = $('#chatSearchClose');
-  const triggerBtn = $('#chatSearchBtn');
+  const triggerBtn = null; // header search button removed in v1.5.9
   const thread = $('#thread');
 
   let open = false;

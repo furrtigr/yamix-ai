@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.5.8, original shell + focused additions)
+// Yamix AI — Thin Orchestrator (UI v1.5.9, original shell + focused additions)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.5.8';
+window.__YAMIX_UI__ = 'yamix-ui-v1.5.9';
 
 import { $, uid, estimateTokens, formatBytes, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -15,7 +15,6 @@ import { createSettings } from './ui/settings.js';
 
 const els = {
   app: $('#app'),
-  newChatTopBtn: $('#newChatTopBtn'),
   chatView: $('#chatView'),
   usageView: $('#usageView'),
   hero: $('#hero'),
@@ -39,7 +38,6 @@ const els = {
   voicePauseBtn: $('#voicePauseBtn'),
   voiceDoneBtn: $('#voiceDoneBtn'),
 
-  chatSearchBtn: $('#chatSearchBtn'),
   chatTitleBtn: $('#chatTitleBtn'),
   chatTitleText: $('#chatTitleText'),
   chatMenu: $('#chatMenu'),
@@ -167,12 +165,6 @@ function syncHeaderAndHero() {
   const chat = store.getChat();
   const hasThread = Boolean(chat && chat.messages?.length);
 
-  if (els.newChatTopBtn) {
-    els.newChatTopBtn.hidden = activeView !== 'chat' || !hasThread;
-  }
-  if (els.chatSearchBtn) {
-    els.chatSearchBtn.hidden = activeView !== 'chat' || !hasThread;
-  }
   if (els.chatTitleBtn) {
     els.chatTitleBtn.hidden = activeView !== 'chat' || !hasThread;
     if (els.chatTitleText) els.chatTitleText.textContent = hasThread ? chat.title || 'Новый чат' : '';
@@ -589,11 +581,6 @@ els.voiceDoneBtn.addEventListener('click', () => voice.stop({ action: 'insert' }
 // ---------------------------------------------------------------------------
 // Global UI Events & Mobile Viewport Sync
 // ---------------------------------------------------------------------------
-els.newChatTopBtn?.addEventListener('click', () => {
-  haptic(6);
-  startNewChat();
-});
-
 // The time-aware greeting is informational; tapping it does not change it.
 
 for (const card of document.querySelectorAll('[data-prompt]')) {
