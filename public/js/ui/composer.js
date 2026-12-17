@@ -21,7 +21,6 @@ export function createComposer({
   const dropOverlay = $('#composerDropOverlay');
 
   const addBtn = $('#addBtn');
-  const toolsBtn = $('#toolsBtn');
   const primaryBtn = $('#primaryBtn');
 
   const popoverBackdrop = $('#popoverBackdrop');
@@ -153,7 +152,6 @@ export function createComposer({
     moreMenu.hidden = true;
     popoverBackdrop.hidden = true;
     addBtn.setAttribute('aria-expanded', 'false');
-    toolsBtn?.setAttribute('aria-expanded', 'false');
     syncState();
   }
 
@@ -166,7 +164,6 @@ export function createComposer({
     attachMenu.hidden = true;
     moreMenu.hidden = true;
     addBtn.setAttribute('aria-expanded', 'false');
-    toolsBtn?.setAttribute('aria-expanded', 'false');
 
     haptic(6);
     openPopover = name;
@@ -178,7 +175,6 @@ export function createComposer({
       syncToolToggles();
       moreMenu.hidden = false;
       addBtn.setAttribute('aria-expanded', 'true');
-      toolsBtn?.setAttribute('aria-expanded', 'true');
     }
     syncState();
   }
@@ -379,7 +375,6 @@ export function createComposer({
 
   // Events
   addBtn.addEventListener('click', () => togglePopover('attach'));
-  toolsBtn?.addEventListener('click', () => togglePopover('more'));
   popoverBackdrop.addEventListener('click', closePopovers);
 
   attachMenu.addEventListener('click', (e) => {

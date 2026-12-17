@@ -11,28 +11,21 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }
   const searchInput = $('#sidebarSearch');
   const historyBox = $('#sidebarHistory');
   const storageLabel = $('#sidebarStorage');
-  const chatCount = $('#sidebarChatCount');
   const settingsBtn = $('#sidebarSettingsBtn');
   const brandLogo = $('#sidebarLogo');
 
   let open = false;
-  const desktopQuery = window.matchMedia('(min-width: 1024px)');
   let searchQuery = '';
   let renamingChatId = null;
   let confirmDeleteId = null;
-
-  function syncAccessibility() {
-    const visible = open || desktopQuery.matches;
-    sidebar.setAttribute('aria-hidden', String(!visible));
-    menuBtn?.setAttribute('aria-expanded', String(open));
-    if (backdrop) backdrop.hidden = !open || desktopQuery.matches;
-  }
 
   function setOpen(next) {
     open = Boolean(next);
     haptic(6);
     sidebar.classList.toggle('is-open', open);
-    syncAccessibility();
+    sidebar.setAttribute('aria-hidden', String(!open));
+    menuBtn.setAttribute('aria-expanded', String(open));
+    backdrop.hidden = !open;
     if (open) {
       render();
     } else {
@@ -213,7 +206,6 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }
   function renderStorage() {
     if (!storageLabel) return;
     const stats = store.getStats();
-    if (chatCount) chatCount.textContent = String(stats.chats).padStart(2, '0');
     storageLabel.textContent = stats.chats
       ? `${stats.chats} чат. · ${formatBytes(stats.storageBytes)}`
       : 'Локально · 0 Б';
@@ -232,9 +224,6 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }
     renderStorage();
     updateLogo();
   }
-
-  desktopQuery.addEventListener?.('change', syncAccessibility);
-  syncAccessibility();
 
   // Events
   menuBtn?.addEventListener('click', () => setOpen(!open));
@@ -282,7 +271,7 @@ export function createSidebar({ store, onSelectChat, onNewChat, onOpenSettings }
 
   return {
     setOpen,
-    isOpen: () => open || desktopQuery.matches,
+    isOpen: () => open,
     render,
     updateLogo,
   };

@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.5.0, quiet intelligence, self-healing SW)
+// Yamix AI — Thin Orchestrator (UI v1.5.1, original shell + focused additions)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.5.0';
+window.__YAMIX_UI__ = 'yamix-ui-v1.5.1';
 
 import { $, uid, estimateTokens, formatBytes, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -14,9 +14,9 @@ import { createSettings } from './ui/settings.js';
 import { createTerminal } from './ui/terminal.js';
 
 const THEME_COLORS = {
-  graphite: '#101412',
+  graphite: '#0b0b0b',
   oled: '#000000',
-  light: '#e9ede5',
+  light: '#eeede9',
 };
 
 const els = {
@@ -31,8 +31,6 @@ const els = {
   themeMeta: document.querySelector('meta[name="theme-color"]'),
   schemeMeta: document.querySelector('meta[name="color-scheme"]'),
   navTabs: Array.from(document.querySelectorAll('.nav-tab')),
-  sidebarNavTabs: Array.from(document.querySelectorAll('[data-sidebar-tab]')),
-  topbarContext: $('#topbarContext'),
   usageChats: $('#usageChats'),
   usageMessages: $('#usageMessages'),
   usageStorage: $('#usageStorage'),
@@ -71,7 +69,6 @@ function applyTheme(theme = store.getPrefs().theme) {
   if (els.schemeMeta) els.schemeMeta.setAttribute('content', clean === 'light' ? 'light' : 'dark');
   const logoSrc = clean === 'light' ? '/assets/yamix-logo-dark.webp' : '/assets/yamix-logo.webp';
   if (els.heroLogo) els.heroLogo.src = logoSrc;
-  for (const img of document.querySelectorAll('.brand-mark img, .sidebar-brand-mark img')) img.src = logoSrc;
   sidebar?.updateLogo();
   thread?.updateLogos();
 }
@@ -134,12 +131,6 @@ function syncHeaderAndHero() {
   if (els.chatSearchBtn) {
     els.chatSearchBtn.hidden = activeView !== 'chat' || !hasThread;
   }
-  if (els.topbarContext) {
-    const labels = { chat: 'Новый диалог', usage: 'Обзор ресурсов', terminal: 'Локальный терминал' };
-    els.topbarContext.textContent = activeView === 'chat' && hasThread
-      ? (chat.title || 'Диалог')
-      : labels[activeView] || 'Новый диалог';
-  }
 }
 
 function renderUsage() {
@@ -154,9 +145,8 @@ function renderUsage() {
 // Navigation Views (Chat <-> Terminal)
 // ---------------------------------------------------------------------------
 function syncNavTabs(activeTab = activeView) {
-  for (const btn of [...els.navTabs, ...els.sidebarNavTabs]) {
-    const tab = btn.dataset.tab || btn.dataset.sidebarTab;
-    const active = tab === activeTab;
+  for (const btn of els.navTabs) {
+    const active = btn.dataset.tab === activeTab;
     btn.classList.toggle('is-active', active);
     if (active) btn.setAttribute('aria-current', 'page');
     else btn.removeAttribute('aria-current');
@@ -534,12 +524,6 @@ for (const card of document.querySelectorAll('[data-prompt]')) {
 
 for (const tab of els.navTabs) {
   tab.addEventListener('click', () => switchTab(tab.dataset.tab));
-}
-for (const tab of els.sidebarNavTabs) {
-  tab.addEventListener('click', () => {
-    switchTab(tab.dataset.sidebarTab);
-    if (window.matchMedia('(max-width: 1023px)').matches) sidebar.setOpen(false);
-  });
 }
 
 function updateViewportHeight() {
