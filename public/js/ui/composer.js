@@ -132,9 +132,8 @@ export function createComposer({
     // focused. Keep that dismissed state latched until the field is focused again.
     const mobile = window.matchMedia('(max-width: 767px)').matches;
     const focused = document.activeElement === input;
-    const keyboardOpen = document.documentElement.dataset.keyboardOpen === 'true';
     const expanded = modelPickerOpen || hasAttachments || recording || (mobile
-      ? (focused ? keyboardOpen : hasText && !mobileKeyboardDismissed)
+      ? (focused || hasText) && !mobileKeyboardDismissed
       : focused || hasText);
     const wasExpanded = composer.dataset.expanded === 'true';
     composer.dataset.expanded = expanded ? 'true' : 'false';
