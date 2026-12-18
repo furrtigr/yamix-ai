@@ -228,6 +228,10 @@ export async function onRequest(context) {
       ok: true,
       service: 'yamix-ai /api/chat',
       cascade: ['workers-ai-binding', 'workers-ai-rest', 'pollinations'],
+      capabilities: {
+        workersAiBinding: Boolean(env.AI?.run),
+        workersAiRest: Boolean((env.CF_AI_TOKEN || env.CLOUDFLARE_API_TOKEN) && (env.CF_ACCOUNT_ID || env.CLOUDFLARE_ACCOUNT_ID)),
+      },
       models: { text: TEXT_MODEL, vision: VISION_MODEL },
     });
   }
