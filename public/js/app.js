@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.12)
+// Yamix AI — Thin Orchestrator (UI v1.0.13)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.12';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.13';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -538,6 +538,16 @@ const composer = createComposer({
     if (activeView !== 'chat') switchTab('chat');
     voice.start('inline');
   },
+});
+
+$('#dockSettingsBtn')?.addEventListener('click', () => {
+  haptic(6);
+  if (settings.isOpen()) settings.setOpen(false);
+  else openSettingsSheet();
+});
+$('#dockNewChatBtn')?.addEventListener('click', () => {
+  haptic(7);
+  startNewChat();
 });
 
 // ---------------------------------------------------------------------------

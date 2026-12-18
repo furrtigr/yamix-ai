@@ -481,11 +481,6 @@ export function createComposer({
     else if (primaryBtn.dataset.mode === 'send') triggerSend();
   });
 
-  $('#agentPicker')?.addEventListener('click', (event) => {
-    event.preventDefault();
-    showToast('Agent — скоро');
-  });
-
   modelPicker?.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
