@@ -199,7 +199,7 @@ export function createComposer({
       });
 
       if (item.kind === 'image') {
-        const img = el('img', { src: item.url, alt: item.name });
+        const img = el('img', { src: item.url, alt: '', title: 'Открыть изображение' });
         img.addEventListener('click', () => {
           lightbox.openImage({
             url: item.url,
@@ -210,7 +210,15 @@ export function createComposer({
             height: item.height,
           });
         });
-        chip.appendChild(img);
+        chip.append(
+          img,
+          el(
+            'div',
+            { class: 'chip-meta' },
+            el('span', { class: 'chip-name', text: item.name }),
+            el('span', { class: 'chip-size', text: formatBytes(item.size) })
+          )
+        );
         const pct = savingsPercent(item.originalSize, item.size);
         if (pct >= 10) chip.appendChild(el('span', { class: 'chip-badge', text: `−${pct}%` }));
       } else if (item.kind === 'audio') {

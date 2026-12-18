@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.7)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.8)
  * Graphite — единственная тема.
  */
 
@@ -1308,9 +1308,13 @@ mark.chat-hit.is-current {
   display: flex;
   flex-wrap: nowrap;
   gap: 8px;
+  min-width: 0;
   overflow-x: auto;
   padding: 2px 4px 6px;
   scrollbar-width: none;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  touch-action: pan-x;
 }
 
 .attachments::-webkit-scrollbar {
@@ -1322,29 +1326,36 @@ mark.chat-hit.is-current {
 }
 
 .chip {
-  flex-shrink: 0;
+  box-sizing: border-box;
+  flex: 0 0 min(100%, 480px);
+  max-width: 100%;
+  min-width: 0;
+  height: 52px;
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding: 5px 38px 5px 7px;
   border-radius: var(--r-md);
   background: var(--surface-elevated);
   border: 1px solid var(--border);
   overflow: hidden;
+  scroll-snap-align: start;
   animation: chip-in 190ms var(--ease) both;
 }
 
 .chip-img {
-  width: 58px;
-  height: 58px;
-  cursor: zoom-in;
+  cursor: default;
 }
 
 .chip-img img {
-  width: 100%;
-  height: 100%;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
   object-fit: cover;
   display: block;
+  border-radius: 6px;
+  cursor: zoom-in;
 }
 
 .chip-badge {
@@ -1360,9 +1371,6 @@ mark.chat-hit.is-current {
 }
 
 .chip-file {
-  height: 46px;
-  padding: 0 30px 0 10px;
-  max-width: 196px;
   color: var(--text-secondary);
 }
 
@@ -1371,19 +1379,20 @@ mark.chat-hit.is-current {
 }
 
 .chip-audio {
-  height: 46px;
-  padding: 0 32px 0 8px;
+  padding-left: 8px;
 }
 
 .chip-audio audio {
   height: 28px;
-  width: 142px;
+  width: min(240px, 100%);
 }
 
 .chip-meta {
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
 }
 
 .chip-name {
@@ -1401,17 +1410,24 @@ mark.chat-hit.is-current {
 
 .chip-remove {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--r-pill);
-  background: rgba(17, 17, 18, 0.82);
-  color: var(--text);
+  top: 50%;
+  right: 7px;
+  width: 26px;
+  height: 30px;
+  transform: translateY(-50%);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-muted);
   display: grid;
   place-items: center;
-  font-size: 13px;
+  font-size: 20px;
   line-height: 1;
+  transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+
+.chip-remove:active {
+  color: var(--text);
+  background: var(--surface-hover);
 }
 
 /* Textarea */
