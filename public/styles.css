@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.14)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.15)
  * Graphite — единственная тема.
  */
 
@@ -1590,18 +1590,18 @@ mark.chat-hit.is-current {
   z-index: 80;
   right: 0;
   bottom: calc(100% + 12px);
-  min-width: 164px;
-  height: 52px;
+  min-width: 136px;
+  height: 42px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 0 16px;
-  border-radius: 14px;
+  gap: 7px;
+  padding: 0 12px;
+  border-radius: 12px;
   background: #f7f7f7;
   color: #252525;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
-  font-size: 15px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
+  font-size: 13px;
   white-space: nowrap;
   animation: model-tooltip-in 150ms var(--motion-snap) both;
 }
@@ -1610,15 +1610,19 @@ mark.chat-hit.is-current {
 .coming-soon-tooltip::after {
   content: '';
   position: absolute;
-  right: 26px;
-  bottom: -8px;
-  width: 16px;
-  height: 16px;
+  right: 22px;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
   background: #f7f7f7;
   transform: rotate(45deg);
   border-radius: 2px;
 }
-.coming-soon-tooltip svg,
+.coming-soon-tooltip svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
 .coming-soon-tooltip span {
   position: relative;
   z-index: 1;
