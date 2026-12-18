@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.15)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.16)
  * Graphite — единственная тема.
  */
 
@@ -587,6 +587,66 @@ mark.chat-hit.is-current {
   background: var(--chip-bg-soft);
 }
 
+/* Waiting for the first token: quiet typing dots (01.5 — ожидание) */
+.msg-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 2px;
+}
+
+.msg-pending span {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--text-secondary);
+  opacity: 0.35;
+  animation: yamix-pending-dot 1.15s ease-in-out infinite;
+}
+
+.msg-pending span:nth-child(2) { animation-delay: 0.18s; }
+.msg-pending span:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes yamix-pending-dot {
+  0%, 100% { opacity: 0.28; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2.5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-pending span {
+    animation: none;
+    opacity: 0.55;
+    transform: none;
+  }
+}
+
+/* Failed request: quiet danger accent + retry affordance (01.5 — ошибка, повтор) */
+.msg-assistant.is-error .msg-head-badge {
+  color: var(--danger);
+  border-color: var(--danger-soft);
+  background: var(--danger-soft);
+}
+
+.msg-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  margin-right: 4px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--chip-bg);
+  font-size: 11.5px;
+  color: var(--text);
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.msg-retry-btn:active {
+  background: var(--surface-active);
+  border-color: var(--border-focus);
+}
+
 /* Local-only status card */
 .local-status-card {
   background: var(--surface);
@@ -870,13 +930,17 @@ mark.chat-hit.is-current {
   overflow-x: auto;
   border-radius: var(--r-sm);
   border: 1px solid var(--border);
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
 }
 
 .md-table {
-  width: 100%;
+  /* Let the table keep natural column widths and scroll inside the wrap
+     instead of squeezing cells until words break mid-letter. */
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   font-size: 13px;
-  min-width: 280px;
 }
 
 .md-table th,
@@ -884,6 +948,9 @@ mark.chat-hit.is-current {
   padding: 8px 11px;
   text-align: left;
   border-bottom: 1px solid var(--border);
+  word-break: normal;
+  overflow-wrap: break-word;
+  vertical-align: top;
 }
 
 .md-table th {

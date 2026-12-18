@@ -9,7 +9,7 @@ function currentLogoSrc() {
   return '/assets/yamix-logo.webp';
 }
 
-export function createThread({ store, lightbox, onEditUser, onDeleteMessage }) {
+export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onRetry }) {
   const scrollWrap = $('#chatView');
   const hero = $('#hero');
   const thread = $('#thread');
@@ -296,29 +296,78 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage }) {
       ], 14)
     );
 
-    const body = el('div', { class: 'msg-md' });
-    body.appendChild(renderMarkdown(msg.text || ''));
+    const textEmpty = !String(msg.text || '').trim();
+    const isError = Boolean(msg.meta?.error) && !textEmpty;
+
+    // Waiting for the first token: quiet typing dots instead of an empty bubble.
+    const body = textEmpty
+      ? el(
+          'div',
+          { class: 'msg-pending', role: 'status', 'aria-label': 'Yamix печатает ответ' },
+          el('span'),
+          el('span'),
+          el('span')
+        )
+      : (() => {
+          const box = el('div', { class: 'msg-md' });
+          box.appendChild(renderMarkdown(msg.text || ''));
+          return box;
+        })();
 
     const metaParts = [];
     if (msg.durationMs) metaParts.push(`${(msg.durationMs / 1000).toFixed(1)} с`);
     if (msg.tokens) metaParts.push(`~${msg.tokens} ток.`);
 
+    const headTail = isError
+      ? el('span', { class: 'msg-head-badge is-error', text: 'Ошибка' })
+      : metaParts.length
+        ? el('span', { class: 'msg-head-meta', text: metaParts.join(' · ') })
+        : null;
+
+    // One-tap retry straight from the failed message (01.5 — повтор).
+    const retryBtn =
+      isError && onRetry
+        ? el(
+            'button',
+            {
+              type: 'button',
+              class: 'msg-retry-btn',
+              onclick: () => {
+                haptic(6);
+                onRetry(msg.id);
+              },
+            },
+            svg(
+              '0 0 24 24',
+              [
+                { tag: 'polyline', points: '23 4 23 10 17 10' },
+                { d: 'M20.49 15a9 9 0 1 1-2.12-9.36L23 10' },
+              ],
+              13
+            ),
+            el('span', { text: 'Повторить' })
+          )
+        : null;
+
     const article = el(
       'article',
-      { class: 'msg msg-assistant', dataset: { id: msg.id } },
+      { class: `msg msg-assistant${isError ? ' is-error' : ''}`, dataset: { id: msg.id } },
       el(
         'div',
         { class: 'msg-assistant-head' },
         el('img', { class: 'msg-head-logo', src: currentLogoSrc(), alt: '', width: 24, height: 11 }),
         el('span', { class: 'msg-head-name', text: msg.modelLabel || 'Yamix' }),
-        metaParts.length ? el('span', { class: 'msg-head-meta', text: metaParts.join(' · ') }) : null
+        headTail
       ),
-      renderThinkingBlock(msg.thinking),
-      renderToolsRow(msg.tools),
+      textEmpty ? null : renderThinkingBlock(msg.thinking),
+      textEmpty ? null : renderToolsRow(msg.tools),
       body,
-      el(
+      textEmpty
+        ? null
+        : el(
         'div',
         { class: 'msg-actions' },
+        retryBtn,
         el(
           'button',
           {

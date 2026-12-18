@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.15)
+// Yamix AI — Thin Orchestrator (UI v1.0.16)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.15';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.16';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -307,38 +307,35 @@ function wait(ms, signal) {
   });
 }
 
-async function handleSend({ text, attachments }) {
-  haptic(10);
-  const chat = await store.ensureActiveChat(text || attachments[0]?.name || 'Новый чат');
+// Human, Russian-first failure text: never leak raw "Failed to fetch" / HTTP codes.
+function describeFailure(err) {
+  const raw = String(err?.message || err || '').slice(0, 200).trim();
+  if (/[А-Яа-яЁё]/.test(raw)) return raw; // gateway errors are already human
+  if (/failed to fetch|networkerror|load failed|fetch failed/i.test(raw)) {
+    return 'Нет связи с сервером. Проверьте соединение и повторите запрос.';
+  }
+  if (/^HTTP 429$/.test(raw)) {
+    return 'Слишком много запросов. Подождите немного и повторите запрос.';
+  }
+  if (/^HTTP 5\d\d$/.test(raw)) {
+    return 'Сервис временно недоступен. Повторите запрос через минуту.';
+  }
+  if (/^HTTP 4\d\d$/.test(raw)) {
+    return 'Запрос отклонён провайдером. Повторите его позже.';
+  }
+  return 'Не удалось получить ответ. Повторите запрос.';
+}
+
+// Shared generation path for a fresh send and for "Повторить" after a failure.
+async function generateForUser(chat, userMsg, storedAttachments) {
+  const current = store.getChat(chat.id);
   let savedBytes = 0;
-  let mediaTokens = 0;
-  const storedAttachments = [];
-  for (const att of attachments) {
-    const blobId = att.blob ? uid('blob') : null;
-    if (blobId) await store.putBlob(blobId, att.blob);
+  for (const att of storedAttachments) {
     savedBytes += Math.max(0, (att.originalSize || 0) - (att.size || 0));
-    mediaTokens += att.kind === 'image' ? 260 : att.textSnippet ? Math.min(2500, estimateTokens(att.textSnippet)) : 80;
-    storedAttachments.push({
-      id: att.id, kind: att.kind, blobId, name: att.name, mimeType: att.mimeType,
-      size: att.size, originalSize: att.originalSize, width: att.width, height: att.height,
-      compressed: att.compressed, textSnippet: att.textSnippet, truncated: att.truncated,
-    });
   }
 
-  const userMsg = {
-    id: uid('msg'), role: 'user', text,
-    tokens: estimateTokens(text) + mediaTokens,
-    attachments: storedAttachments, ts: Date.now(),
-  };
-  await store.addMessage(chat.id, userMsg);
-  const current = store.getChat(chat.id);
-  await thread.renderChat(current);
-  chatSearch.refresh();
-  thread.scrollToBottom(true);
-  syncHeaderAndHero();
-
   // Cheap, deterministic tasks never leave the device.
-  const localAnswer = tryLocal(text);
+  const localAnswer = tryLocal(userMsg.text);
   const assistantMsg = {
     id: uid('msg'), role: 'assistant', text: localAnswer || '', tokens: 0,
     ts: Date.now(), modelLabel: 'Yamix', durationMs: 0,
@@ -358,6 +355,9 @@ async function handleSend({ text, attachments }) {
   const controller = new AbortController();
   generationController = controller;
   composer.setGenerating(true);
+  // Quiet typing dots while we wait for the first token (01.5 — ожидание).
+  await thread.renderChat(store.getChat(chat.id));
+  thread.scrollToBottom(true);
   const startedAt = Date.now();
   let lastPaint = 0;
   let finalMeta = null;
@@ -372,7 +372,7 @@ async function handleSend({ text, attachments }) {
         }
         return { role: m.role, content };
       });
-    let userContent = text || '';
+    let userContent = userMsg.text || '';
     for (const a of storedAttachments) {
       if (a.kind === 'file') {
         userContent += `\n\n[Вложение: ${a.name}]${a.textSnippet ? `\n${a.textSnippet.slice(0, 5000)}` : ' (содержимое этого формата не извлечено)'}`;
@@ -433,13 +433,18 @@ async function handleSend({ text, attachments }) {
     } else if (answer.trim()) {
       assistantMsg.text = `${answer.trim()}\n\n_Соединение прервано. Отправьте запрос ещё раз, чтобы продолжить._`;
       assistantMsg.tokens = estimateTokens(assistantMsg.text);
+      assistantMsg.meta.error = true;
     } else {
-      assistantMsg.text = `Не удалось получить ответ после нескольких попыток. Проверьте соединение и отправьте запрос ещё раз.\n\n_${String(lastError?.message || 'Провайдер временно недоступен').slice(0, 180)}_`;
+      assistantMsg.text = describeFailure(lastError);
+      assistantMsg.tokens = estimateTokens(assistantMsg.text);
+      assistantMsg.meta.error = true;
     }
     await store.updateMessage(chat.id, assistantMsg.id, assistantMsg);
   } catch (err) {
     if (err?.name !== 'AbortError') {
-      assistantMsg.text = `Не удалось выполнить запрос: ${String(err?.message || err).slice(0, 180)}.\n\nПопробуйте отправить его ещё раз.`;
+      assistantMsg.text = describeFailure(err);
+      assistantMsg.tokens = estimateTokens(assistantMsg.text);
+      assistantMsg.meta.error = true;
       await store.updateMessage(chat.id, assistantMsg.id, assistantMsg);
     } else if (assistantMsg.text.trim()) {
       assistantMsg.text = `${assistantMsg.text}\n\n_Генерация остановлена._`;
@@ -457,6 +462,56 @@ async function handleSend({ text, attachments }) {
     }
     chatSearch.refresh();
   }
+}
+
+// Save the user's message locally, then run the shared generation path.
+async function handleSend({ text, attachments }) {
+  haptic(10);
+  const chat = await store.ensureActiveChat(text || attachments[0]?.name || 'Новый чат');
+  let mediaTokens = 0;
+  const storedAttachments = [];
+  for (const att of attachments) {
+    const blobId = att.blob ? uid('blob') : null;
+    if (blobId) await store.putBlob(blobId, att.blob);
+    mediaTokens += att.kind === 'image' ? 260 : att.textSnippet ? Math.min(2500, estimateTokens(att.textSnippet)) : 80;
+    storedAttachments.push({
+      id: att.id, kind: att.kind, blobId, name: att.name, mimeType: att.mimeType,
+      size: att.size, originalSize: att.originalSize, width: att.width, height: att.height,
+      compressed: att.compressed, textSnippet: att.textSnippet, truncated: att.truncated,
+    });
+  }
+
+  const userMsg = {
+    id: uid('msg'), role: 'user', text,
+    tokens: estimateTokens(text) + mediaTokens,
+    attachments: storedAttachments, ts: Date.now(),
+  };
+  await store.addMessage(chat.id, userMsg);
+  await thread.renderChat(store.getChat(chat.id));
+  chatSearch.refresh();
+  thread.scrollToBottom(true);
+  syncHeaderAndHero();
+
+  await generateForUser(chat, userMsg, storedAttachments);
+}
+
+// "Повторить" on a failed assistant message: drop it and regenerate from history.
+async function retryFailed(msgId) {
+  if (generationController) return;
+  const chat = store.getChat();
+  if (!chat) return;
+  const msgs = chat.messages || [];
+  const idx = msgs.findIndex((m) => m.id === msgId);
+  if (idx < 0 || msgs[idx].role !== 'assistant') return;
+  let uIdx = idx - 1;
+  while (uIdx >= 0 && msgs[uIdx].role !== 'user') uIdx--;
+  if (uIdx < 0) return;
+  const userMsg = msgs[uIdx];
+  haptic(8);
+  await store.deleteMessageFrom(chat.id, msgId);
+  await thread.renderChat(store.getChat(chat.id));
+  chatSearch.refresh();
+  await generateForUser(chat, userMsg, userMsg.attachments || []);
 }
 
 async function startNewChat() {
@@ -505,6 +560,7 @@ const thread = createThread({
     composer.setValue(text, true);
     showToast('Текст возвращён в поле ввода');
   },
+  onRetry: retryFailed,
   onDeleteMessage: async (msgId) => {
     const cid = store.getActiveChatId();
     if (!cid) return;
