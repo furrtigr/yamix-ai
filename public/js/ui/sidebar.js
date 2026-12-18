@@ -34,7 +34,7 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
       return Promise.resolve(false);
     }
     const closing = setAnimatedVisibility(menu, false, {
-      duration: 230,
+      duration: 150,
       animationName: 'yamix-popover-exit',
     });
     menuClosePromise = Promise.all([menuClosePromise, closing]).then(() => true);
@@ -73,12 +73,12 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
     menuBtn.setAttribute('aria-expanded', String(open));
     setAnimatedVisibility(sidebar, open, {
       hide: false,
-      duration: 360,
+      duration: 240,
       animationName: 'yamix-drawer-exit',
       closedInert: true,
     });
     setAnimatedVisibility(backdrop, open, {
-      duration: 280,
+      duration: 180,
       animationName: 'yamix-backdrop-exit',
       inertWhileClosing: false,
     });

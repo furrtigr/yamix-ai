@@ -135,11 +135,11 @@ export function createComposer({
     if (!openPopover) return;
     openPopover = null;
     setAnimatedVisibility(attachMenu, false, {
-      duration: 230,
+      duration: 150,
       animationName: 'yamix-popover-exit',
     });
     setAnimatedVisibility(popoverBackdrop, false, {
-      duration: 280,
+      duration: 180,
       animationName: 'yamix-backdrop-exit',
       inertWhileClosing: false,
     });
@@ -154,11 +154,11 @@ export function createComposer({
     }
     openPopover = null;
     setAnimatedVisibility(attachMenu, false, {
-      duration: 230,
+      duration: 150,
       animationName: 'yamix-popover-exit',
     });
     setAnimatedVisibility(popoverBackdrop, false, {
-      duration: 280,
+      duration: 180,
       animationName: 'yamix-backdrop-exit',
       inertWhileClosing: false,
     });

@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.6)
+// Yamix AI — Thin Orchestrator (UI v1.0.7)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.6';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.7';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -182,7 +182,7 @@ function setChatMenu(next) {
   if (!els.chatMenu || !els.chatTitleBtn) return;
   chatMenuOpen = Boolean(next);
   setAnimatedVisibility(els.chatMenu, chatMenuOpen, {
-    duration: 240,
+    duration: 150,
     animationName: 'yamix-chat-menu-exit',
   });
   els.chatTitleBtn.setAttribute('aria-expanded', String(chatMenuOpen));

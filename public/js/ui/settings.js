@@ -35,11 +35,11 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     }
     haptic(6);
     setAnimatedVisibility(modal, open, {
-      duration: 380,
+      duration: 280,
       animationName: 'yamix-sheet-exit',
     });
     setAnimatedVisibility(backdrop, open, {
-      duration: 280,
+      duration: 180,
       animationName: 'yamix-backdrop-exit',
       inertWhileClosing: false,
     });
