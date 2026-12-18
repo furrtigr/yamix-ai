@@ -146,4 +146,4 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
-          command: pages deploy --config=wrangler.jsonc --project-name=yamix-ai --branch=${{ steps.meta.outputs.branch }}
+          command: pages deploy --project-name=yamix-ai --branch=${{ steps.meta.outputs.branch }}
