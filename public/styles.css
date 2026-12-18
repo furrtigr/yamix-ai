@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.13)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.14)
  * Graphite — единственная тема.
  */
 
@@ -3433,7 +3433,6 @@ button:active:not(:disabled) {
 }
 @media (prefers-reduced-motion: reduce) {
   .app { transition-duration: 0.01ms !important; }
-  .dock-actions { transition-duration: 0.01ms !important; }
 }
 
 /* UI v1.5.13 refinements requested after the phone preview. */
@@ -3873,48 +3872,43 @@ button:active:not(:disabled) {
 .composer[data-has-draft="true"] .mic-btn { right: 0; }
 
 
-/* Two reference-matched actions sit opposite each other beneath the composer. */
-.dock-actions {
+
+
+/* Settings and new-chat shortcuts live together at the foot of the sidebar. */
+.sidebar-foot {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 2px 2px;
+}
+.sidebar-storage { align-self: flex-start; }
+.sidebar-actions {
   width: 100%;
-  max-width: 680px;
-  min-height: 60px;
-  margin: 0 auto;
-  padding: 4px 4px 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  transition: min-height 180ms var(--motion-snap), opacity 160ms ease, transform 180ms var(--motion-snap), padding 180ms var(--motion-snap);
 }
-.dock-action-btn {
-  width: 48px;
-  height: 48px;
+.sidebar-action-btn {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
   display: grid;
   place-items: center;
-  flex: 0 0 48px;
   border-radius: 50%;
   transition: transform 180ms var(--motion-spring), background-color 160ms ease, color 160ms ease;
 }
-.dock-action-btn:active { transform: scale(.92); }
-.dock-settings-btn {
+.sidebar-action-btn:active { transform: scale(.92); }
+.sidebar-settings-icon {
   background: var(--surface-control);
   color: var(--text);
   border: 1px solid var(--border-strong);
 }
-.dock-new-chat-btn {
+.sidebar-compose-btn {
   background: var(--text);
   color: var(--ink-inverse);
-}
-.app[data-keyboard-open="true"] .dock-actions {
-  min-height: 0;
-  margin-top: -6px;
-  padding-top: 0;
-  padding-bottom: 0;
-  opacity: 0;
-  transform: translateY(8px);
-  overflow: hidden;
-  pointer-events: none;
+  box-shadow: 0 8px 24px rgba(0,0,0,.22);
 }
 @media (max-width: 350px) {
-  .dock-actions { min-height: 56px; padding-right: 2px; padding-left: 2px; }
-  .dock-action-btn { width: 44px; height: 44px; flex-basis: 44px; }
+  .sidebar-action-btn { width: 48px; height: 48px; flex-basis: 48px; }
 }

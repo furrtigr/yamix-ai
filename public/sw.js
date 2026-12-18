@@ -1,4 +1,4 @@
-// Yamix AI — Offline-First Service Worker (UI v1.0.13)
+// Yamix AI — Offline-First Service Worker (UI v1.0.14)
 // Guarantees a coherent app shell:
 //   1. Precache is fetched with cache: 'reload' — never from the HTTP cache,
 //      so an old CSS/JS pair can never leak into a new version.
@@ -7,7 +7,7 @@
 //   3. Old 'yamix-*' caches are removed on activate.
 // Never caches /api/*.
 
-const CACHE_NAME = 'yamix-ui-v1.0.13';
+const CACHE_NAME = 'yamix-ui-v1.0.14';
 
 const APP_SHELL = [
   '/',
