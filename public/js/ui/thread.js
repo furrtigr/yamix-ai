@@ -1,42 +1,15 @@
-// Yamix AI — Rich Chat Thread Renderer (XSS-safe Markdown, Thinking trace, Tool pills, TTS, Edit/Copy/Delete)
+// Yamix AI — Chat thread renderer (safe Markdown, attachments, local status, TTS, message actions)
 
 import { $, el, svg, formatBytes, formatTime, copyToClipboard, haptic, showToast } from '../utils/dom.js';
 import { renderMarkdown } from '../utils/markdown.js';
 import { savingsPercent } from '../utils/media.js';
 import { speakText, stopSpeaking, getSpeakingId } from '../voice.js';
 
-export const DEMO_RESPONSE = {
-  thinking:
-    'Анализирую запрос с точки зрения скорости на смартфоне и нулевого бюджета.\n' +
-    '1. Выбираю архитектуру ES-модулей без сборщика — старт за < 1 RTT.\n' +
-    '2. Сверяю лимиты бесплатных провайдеров (Workers AI, Gemini, Groq, OpenRouter :free).\n' +
-    '3. Формирую компактный ответ с таблицей и рабочим примером.',
-  tools: [
-    { name: 'web_search', label: 'Cloudflare Pages Free limits', status: 'ok', detail: 'Статика безлимитна · 100k Functions req/день · D1 5M чтений/день' },
-    { name: 'router_plan', label: 'Выбор каскада моделей', status: 'ok', detail: 'Fast → Groq/Workers AI · Deep → Gemini/OpenRouter :free' },
-  ],
-  text:
-    '### Превью интерфейса ответа Yamix\n\n' +
-    'Так будут отображаться реальные стриминг-ответы после подключения `/api/chat` — с **чистой типографикой**, таблицами, блоками кода и сворачиваемыми *размышлениями*.\n\n' +
-    '| Слой | Бесплатное решение | Зачем |\n' +
-    '| --- | --- | --- |\n' +
-    '| Хостинг | Cloudflare Pages | Безлимитный трафик, edge | \n' +
-    '| Память | IndexedDB + SW | Офлайн-старт за миллисекунды |\n' +
-    '| Фото | Клиентский WebP | Экономия до **80%** трафика |\n\n' +
-    '> Все ключи и токены на этапе 2 хранятся **только** в зашифрованных секретах Cloudflare.\n\n' +
-    '```js\n// Пример контракта SSE-событий для /api/chat\nfor await (const ev of streamChat({ model: "auto", messages })) {\n  if (ev.type === "thought") appendThought(ev.delta);\n  if (ev.type === "tool") renderToolBadge(ev.name, ev.status);\n  if (ev.type === "token") appendMarkdown(ev.delta);\n}\n```\n\n' +
-    '- [x] Графитовый мобильный каркас и 3 темы\n' +
-    '- [x] Умное поле ввода, сжатие фото и голос\n' +
-    '- [ ] Подключение `/api/chat` и живых моделей (этап 2)',
-};
-
 function currentLogoSrc() {
-  return document.documentElement.dataset.theme === 'light'
-    ? '/assets/yamix-logo-dark.webp'
-    : '/assets/yamix-logo.webp';
+  return '/assets/yamix-logo.webp';
 }
 
-export function createThread({ store, lightbox, onEditUser, onRequestDemo, onOpenSettings, onDeleteMessage }) {
+export function createThread({ store, lightbox, onEditUser, onDeleteMessage }) {
   const scrollWrap = $('#chatView');
   const hero = $('#hero');
   const thread = $('#thread');
@@ -250,50 +223,29 @@ export function createThread({ store, lightbox, onEditUser, onRequestDemo, onOpe
     return list;
   }
 
-  function renderAssistantPreview(msg) {
-    // Honest Stage-1 UI placeholder (no fake AI pretense)
+  function renderLocalStatus(msg) {
     const meta = msg.meta || {};
+    const legacyDemo = Boolean(msg.isDemo);
     const pills = [];
-    if (meta.tools?.length) pills.push(meta.tools.join(' + '));
-    if (meta.estTokens) pills.push(`~${meta.estTokens} ток.`);
+    if (meta.estTokens) pills.push(`Оценка ввода · ~${meta.estTokens} ток.`);
     if (meta.savedBytes >= 1024) pills.push(`сжато −${formatBytes(meta.savedBytes)}`);
 
     const card = el(
       'div',
-      { class: 'preview-card' },
+      { class: 'local-status-card' },
       el('p', {
-        class: 'preview-card-text',
-        text: 'Режим интерфейса: сообщение сохранено локально в IndexedDB. Шлюз /api/chat подключим на следующем этапе.',
+        class: 'local-status-text',
+        text: legacyDemo
+          ? 'Старый демо-текст скрыт: он не был сгенерирован AI-моделью.'
+          : 'Сообщение сохранено только на этом устройстве. AI-модель не подключена — текст не отправлялся в сеть.',
       }),
       pills.length
         ? el(
             'div',
-            { class: 'preview-pills' },
-            pills.map((p) => el('span', { class: 'preview-pill', text: p }))
+            { class: 'local-status-meta' },
+            pills.map((p) => el('span', { class: 'local-status-meta-pill', text: p }))
           )
-        : null,
-      el(
-        'div',
-        { class: 'preview-actions' },
-        el('button', {
-          type: 'button',
-          class: 'preview-btn is-primary',
-          text: 'Демо-ответ UI',
-          onclick: () => {
-            haptic(6);
-            onRequestDemo?.();
-          },
-        }),
-        el('button', {
-          type: 'button',
-          class: 'preview-btn',
-          text: 'Настройки',
-          onclick: () => {
-            haptic(6);
-            onOpenSettings?.();
-          },
-        })
-      )
+        : null
     );
 
     return el(
@@ -304,13 +256,13 @@ export function createThread({ store, lightbox, onEditUser, onRequestDemo, onOpe
         { class: 'msg-assistant-head' },
         el('img', { class: 'msg-head-logo', src: currentLogoSrc(), alt: '', width: 24, height: 11 }),
         el('span', { class: 'msg-head-name', text: 'Yamix' }),
-        el('span', { class: 'msg-head-badge', text: 'UI preview' })
+        el('span', { class: 'msg-head-badge', text: legacyDemo ? 'Скрыто' : 'Локально' })
       ),
       card
     );
   }
 
-  function renderAssistantRich(msg, isStreaming = false) {
+  function renderAssistantRich(msg) {
     const speakBtn = el(
       'button',
       {
@@ -338,11 +290,10 @@ export function createThread({ store, lightbox, onEditUser, onRequestDemo, onOpe
       ], 14)
     );
 
-    const body = el('div', { class: `msg-md${isStreaming ? ' is-streaming' : ''}` });
+    const body = el('div', { class: 'msg-md' });
     body.appendChild(renderMarkdown(msg.text || ''));
 
     const metaParts = [];
-    if (msg.isDemo) metaParts.push('Демо UI');
     if (msg.durationMs) metaParts.push(`${(msg.durationMs / 1000).toFixed(1)} с`);
     if (msg.tokens) metaParts.push(`~${msg.tokens} ток.`);
 
@@ -359,44 +310,42 @@ export function createThread({ store, lightbox, onEditUser, onRequestDemo, onOpe
       renderThinkingBlock(msg.thinking),
       renderToolsRow(msg.tools),
       body,
-      !isStreaming
-        ? el(
-            'div',
-            { class: 'msg-actions' },
-            el(
-              'button',
-              {
-                type: 'button',
-                class: 'msg-action-btn',
-                'aria-label': 'Копировать Markdown',
-                title: 'Копировать',
-                onclick: async () => {
-                  haptic(5);
-                  const ok = await copyToClipboard(msg.text || '');
-                  if (ok) showToast('Markdown скопирован');
-                },
-              },
-              svg('0 0 24 24', [{ tag: 'rect', x: 9, y: 9, width: 11, height: 11, rx: 2 }, { d: 'M5 15V6a2 2 0 0 1 2-2h9' }], 14)
-            ),
-            speakBtn,
-            el(
-              'button',
-              {
-                type: 'button',
-                class: 'msg-action-btn',
-                'aria-label': 'Удалить',
-                title: 'Удалить',
-                onclick: () => {
-                  haptic(6);
-                  stopSpeaking();
-                  onDeleteMessage?.(msg.id);
-                },
-              },
-              svg('0 0 24 24', [{ d: 'M4 7h16' }, { d: 'M10 11v6M14 11v6' }, { d: 'M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12' }], 14)
-            ),
-            el('span', { class: 'msg-time', text: formatTime(msg.ts) })
-          )
-        : null
+      el(
+        'div',
+        { class: 'msg-actions' },
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'msg-action-btn',
+            'aria-label': 'Копировать Markdown',
+            title: 'Копировать',
+            onclick: async () => {
+              haptic(5);
+              const ok = await copyToClipboard(msg.text || '');
+              if (ok) showToast('Markdown скопирован');
+            },
+          },
+          svg('0 0 24 24', [{ tag: 'rect', x: 9, y: 9, width: 11, height: 11, rx: 2 }, { d: 'M5 15V6a2 2 0 0 1 2-2h9' }], 14)
+        ),
+        speakBtn,
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'msg-action-btn',
+            'aria-label': 'Удалить',
+            title: 'Удалить',
+            onclick: () => {
+              haptic(6);
+              stopSpeaking();
+              onDeleteMessage?.(msg.id);
+            },
+          },
+          svg('0 0 24 24', [{ d: 'M4 7h16' }, { d: 'M10 11v6M14 11v6' }, { d: 'M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12' }], 14)
+        ),
+        el('span', { class: 'msg-time', text: formatTime(msg.ts) })
+      )
     );
 
     return article;
@@ -425,10 +374,10 @@ export function createThread({ store, lightbox, onEditUser, onRequestDemo, onOpe
       if (token !== renderToken) return;
       if (msg.role === 'user') {
         nodes.push(await renderUserMessage(msg));
-      } else if (msg.kind === 'preview') {
-        nodes.push(renderAssistantPreview(msg));
+      } else if (msg.kind === 'local_status' || msg.kind === 'preview' || msg.isDemo) {
+        nodes.push(renderLocalStatus(msg));
       } else {
-        nodes.push(renderAssistantRich(msg, false));
+        nodes.push(renderAssistantRich(msg));
       }
     }
 
@@ -439,33 +388,8 @@ export function createThread({ store, lightbox, onEditUser, onRequestDemo, onOpe
     syncScrollBtn();
   }
 
-  async function appendStreamingMessage(msg) {
-    hero.hidden = true;
-    thread.hidden = false;
-    const node = renderAssistantRich(msg, true);
-    thread.appendChild(node);
-    scrollToBottom(true);
-    return {
-      update(nextText) {
-        const mdBox = node.querySelector('.msg-md');
-        if (mdBox) {
-          mdBox.textContent = '';
-          mdBox.appendChild(renderMarkdown(nextText));
-        }
-        scrollToBottom(false);
-        syncScrollBtn();
-      },
-      finish(finalMsg) {
-        const fresh = renderAssistantRich(finalMsg, false);
-        node.replaceWith(fresh);
-        syncScrollBtn();
-      },
-    };
-  }
-
   return {
     renderChat,
-    appendStreamingMessage,
     scrollToBottom,
     updateLogos,
   };

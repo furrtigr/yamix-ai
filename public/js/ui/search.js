@@ -2,7 +2,7 @@
 
 import { $, haptic, showToast } from '../utils/dom.js';
 
-const SKIP_SELECTOR = '.msg-actions, .code-copy-btn, .preview-actions, .msg-time, .msg-head-badge, script, style, button';
+const SKIP_SELECTOR = '.msg-actions, .code-copy-btn, .msg-time, .msg-head-badge, script, style, button';
 
 export function createChatSearch({ getHasMessages, onEnsureChatView }) {
   const bar = $('#chatSearchBar');
@@ -54,7 +54,7 @@ export function createChatSearch({ getHasMessages, onEnsureChatView }) {
     const target = hits[activeIdx];
     target.classList.add('is-current');
 
-    // Auto-expand any collapsed <details> (Thinking trace / Tool output) containing the hit
+    // Auto-expand collapsed message details containing the search hit
     let p = target.parentElement;
     while (p && p !== thread) {
       if (p.tagName === 'DETAILS' && !p.open) p.open = true;
@@ -146,7 +146,7 @@ export function createChatSearch({ getHasMessages, onEnsureChatView }) {
   triggerBtn?.addEventListener('click', () => {
     haptic(6);
     if (!getHasMessages?.() && !open) {
-      showToast('Чат пока пуст — введите сообщение или /demo');
+      showToast('Чат пока пуст — введите сообщение, чтобы начать поиск.');
     }
     setOpen(!open);
   });

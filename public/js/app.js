@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.3, original shell + focused additions)
+// Yamix AI — Thin Orchestrator (UI v1.0.4)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.3';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.4';
 
 import { $, uid, estimateTokens, formatBytes, haptic, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -8,7 +8,7 @@ import { askConfirm, askPrompt } from './utils/dialog.js';
 import { createVoiceController, stopSpeaking } from './voice.js';
 import { createLightbox } from './ui/lightbox.js';
 import { createComposer } from './ui/composer.js';
-import { createThread, DEMO_RESPONSE } from './ui/thread.js';
+import { createThread } from './ui/thread.js';
 import { createChatSearch } from './ui/search.js';
 import { createSidebar } from './ui/sidebar.js';
 import { createSettings } from './ui/settings.js';
@@ -49,12 +49,9 @@ const lightbox = createLightbox();
 let activeView = 'chat';
 let lastGreeting = '';
 let lastDisplayName = '';
-let streamTimer = null;
-let stopStreamResolve = null;
-let streamAbortedByNav = false;
 
 // ---------------------------------------------------------------------------
-// Theme: Graphite is the only theme (switcher removed in v1.5.6)
+// Theme: graphite is the single supported theme.
 // ---------------------------------------------------------------------------
 function applyTheme() {
   document.documentElement.dataset.theme = 'graphite';
@@ -297,88 +294,11 @@ function switchTab(tab) {
 }
 
 // ---------------------------------------------------------------------------
-// Send Message & UI Demo Stream
+// Save each message locally and show an explicit local-only notice.
 // ---------------------------------------------------------------------------
-function stopActiveStream(fromNavigation = false) {
-  streamAbortedByNav = fromNavigation;
-  if (streamTimer) {
-    clearInterval(streamTimer);
-    streamTimer = null;
-  }
-  if (stopStreamResolve) {
-    const r = stopStreamResolve;
-    stopStreamResolve = null;
-    r(true);
-  }
-  composer.setStreaming(false);
-}
-
-async function runDemoReply() {
-  stopActiveStream(true);
-  streamAbortedByNav = false;
-  switchTab('chat');
-  const chat = await store.ensureActiveChat('Демо интерфейса Yamix');
-
-  const startedAt = performance.now();
-  const msg = {
-    id: uid('msg'),
-    role: 'assistant',
-    kind: 'rich',
-    isDemo: true,
-    modelLabel: 'Yamix',
-    thinking: DEMO_RESPONSE.thinking,
-    tools: DEMO_RESPONSE.tools,
-    text: '',
-    tokens: 0,
-    durationMs: 0,
-    ts: Date.now(),
-  };
-
-  composer.setStreaming(true);
-  const handle = await thread.appendStreamingMessage(msg);
-  const full = DEMO_RESPONSE.text;
-  let cursor = 0;
-
-  const aborted = await new Promise((resolve) => {
-    stopStreamResolve = resolve;
-    streamTimer = setInterval(() => {
-      cursor = Math.min(full.length, cursor + 16);
-      handle.update(full.slice(0, cursor));
-      if (cursor >= full.length) {
-        clearInterval(streamTimer);
-        streamTimer = null;
-        stopStreamResolve = null;
-        resolve(false);
-      }
-    }, 28);
-  });
-
-  composer.setStreaming(false);
-  if (streamAbortedByNav) {
-    streamAbortedByNav = false;
-    return;
-  }
-  msg.text = aborted ? `${full.slice(0, cursor)}\n\n*(остановлено)*` : full;
-  msg.tokens = estimateTokens(msg.text);
-  msg.durationMs = Math.round(performance.now() - startedAt);
-  if (store.getChat(chat.id)) await store.addMessage(chat.id, msg);
-  if (store.getActiveChatId() === chat.id) {
-    handle.finish(msg);
-    chatSearch.refresh();
-  }
-  syncHeaderAndHero();
-}
-
 async function handleSend({ text, attachments }) {
-  if (text.trim().toLowerCase() === '/demo' && !attachments.length) {
-    await runDemoReply();
-    return;
-  }
-
   haptic(10);
   const chat = await store.ensureActiveChat(text || attachments[0]?.name || 'Новый чат');
-  const prefs = store.getPrefs();
-
   let savedBytes = 0;
   let mediaTokens = 0;
   const storedAttachments = [];
@@ -415,24 +335,19 @@ async function handleSend({ text, attachments }) {
 
   await store.addMessage(chat.id, userMsg);
 
-  const activeTools = [];
-  if (prefs.tools.search) activeTools.push('Веб-поиск');
-  if (prefs.tools.think) activeTools.push('Глубокий анализ');
-
-  const previewMsg = {
+  const localStatusMsg = {
     id: uid('msg'),
-    role: 'assistant',
-    kind: 'preview',
+    role: 'local',
+    kind: 'local_status',
     tokens: 0,
     ts: Date.now(),
     meta: {
-      tools: activeTools,
       estTokens: userMsg.tokens,
       savedBytes,
     },
   };
 
-  await store.addMessage(chat.id, previewMsg);
+  await store.addMessage(chat.id, localStatusMsg);
   await thread.renderChat(store.getChat());
   chatSearch.refresh();
   thread.scrollToBottom(true);
@@ -440,7 +355,6 @@ async function handleSend({ text, attachments }) {
 }
 
 async function startNewChat() {
-  stopActiveStream(true);
   stopSpeaking();
   chatSearch.reset();
   store.setActiveChat(null);
@@ -485,7 +399,6 @@ const thread = createThread({
     composer.setValue(text, true);
     showToast('Текст возвращён в поле ввода');
   },
-  onRequestDemo: () => runDemoReply(),
   onDeleteMessage: async (msgId) => {
     const cid = store.getActiveChatId();
     if (!cid) return;
@@ -499,7 +412,6 @@ const thread = createThread({
 const sidebar = createSidebar({
   store,
   onSelectChat: async (chatId) => {
-    stopActiveStream(true);
     chatSearch.reset();
     store.setActiveChat(chatId);
     switchTab('chat');
@@ -513,12 +425,10 @@ const composer = createComposer({
   store,
   lightbox,
   onSend: handleSend,
-  onStop: () => stopActiveStream(),
   onStartVoice: () => {
     if (activeView !== 'chat') switchTab('chat');
     voice.start('inline');
   },
-  onOpenDemo: () => runDemoReply(),
 });
 
 // ---------------------------------------------------------------------------

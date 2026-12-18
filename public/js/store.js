@@ -10,8 +10,7 @@ const STORE_BLOBS = 'blobs';
 const PREFS_KEY = 'yamix_prefs_v1';
 
 const DEFAULT_PREFS = {
-  theme: 'graphite', // 'graphite' | 'oled' | 'light'
-  tools: { search: false, think: false },
+  theme: 'graphite',
   haptics: true,
   compressImages: true,
   autoScroll: true,
@@ -30,10 +29,10 @@ function loadPrefs() {
     const merged = {
       ...DEFAULT_PREFS,
       ...parsed,
-      tools: { ...DEFAULT_PREFS.tools, ...(parsed.tools || {}) },
     };
-    // Legacy cleanup: agent modes were an unused UI stub (v1.0–v1.3);
-    // enterToSend was removed (Enter always adds a newline since v1.4.2)
+    // Legacy cleanup: unused model-tool toggles and agent modes were UI stubs;
+    // Enter always inserts a newline, so the old enterToSend preference is obsolete.
+    delete merged.tools;
     delete merged.agent;
     delete merged.enterToSend;
     return merged;
@@ -131,7 +130,6 @@ export function createStore() {
 
   function updatePrefs(patch) {
     Object.assign(prefs, patch);
-    if (patch.tools) prefs.tools = { ...prefs.tools, ...patch.tools };
     if ('haptics' in patch) setHapticsEnabled(prefs.haptics);
     persistPrefs(prefs);
     emit('prefs');
@@ -259,8 +257,11 @@ export function createStore() {
         await idbOp(db, STORE_BLOBS, 'readwrite', (s) => s.delete(att.blobId));
       }
     }
-    // If removing a user message immediately followed by a preview/assistant reply, drop both cleanly
-    if (removed.role === 'user' && chat.messages[idx] && chat.messages[idx].role === 'assistant') {
+    // Keep locally generated status rows paired with their user message on deletion.
+    const following = chat.messages[idx];
+    if (removed.role === 'user' && following && (
+      following.role === 'assistant' || following.kind === 'local_status' || following.kind === 'preview'
+    )) {
       chat.messages.splice(idx, 1);
     }
     chat.updatedAt = Date.now();
@@ -332,7 +333,7 @@ export function createStore() {
     let estTokens = 0;
     for (const c of chats) {
       for (const m of c.messages || []) {
-        messages++;
+        if (m.kind !== 'local_status' && m.kind !== 'preview' && !m.isDemo) messages++;
         estTokens += m.tokens || 0;
         for (const a of m.attachments || []) {
           attachments++;

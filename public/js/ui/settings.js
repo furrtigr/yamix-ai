@@ -1,6 +1,6 @@
-// Yamix AI — Settings Bottom Sheet (UX, Local Memory, Stage-2 Router Preview, Export/Import, Storage Meter)
+// Yamix AI — Settings Bottom Sheet (preferences, local notes, export/import, storage meter)
 
-import { $, formatBytes, estimateTokens, downloadTextFile, haptic, showToast } from '../utils/dom.js';
+import { $, formatBytes, downloadTextFile, haptic, showToast } from '../utils/dom.js';
 import { savingsPercent } from '../utils/media.js';
 
 export function createSettings({ store, onAfterClear, onAfterImport, onClose }) {
@@ -14,7 +14,6 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
 
   const displayNameInput = $('#displayNameInput');
   const memoryInput = $('#memoryInput');
-  const memoryTokens = $('#memoryTokens');
   const statsBox = $('#settingsStats');
 
   const exportBtn = $('#exportBtn');
@@ -54,17 +53,13 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     if (memoryInput && document.activeElement !== memoryInput) {
       memoryInput.value = prefs.memory || '';
     }
-    if (memoryTokens) {
-      const tok = estimateTokens(prefs.memory || '');
-      memoryTokens.textContent = tok ? `~${tok} ток.` : '0 ток.';
-    }
 
     if (statsBox) {
       const s = store.getStats();
       const pct = savingsPercent(s.originalBytes, s.finalBytes);
       statsBox.textContent =
-        `${s.chats} чат. · ${s.messages} сообщ. · ${formatBytes(s.storageBytes)}` +
-        (pct > 0 ? ` · сжато −${pct}%` : '');
+        `${s.chats} ч. · ${s.messages} сообщ. · ${formatBytes(s.storageBytes)}` +
+        (pct > 0 ? ` · −${pct}%` : '');
     }
 
   }
@@ -82,10 +77,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   });
 
   memoryInput?.addEventListener('input', () => {
-    const val = memoryInput.value;
-    store.updatePrefs({ memory: val });
-    const tok = estimateTokens(val);
-    if (memoryTokens) memoryTokens.textContent = tok ? `~${tok} ток.` : '0 ток.';
+    store.updatePrefs({ memory: memoryInput.value });
   });
 
   exportBtn?.addEventListener('click', () => {

@@ -1,4 +1,4 @@
-// Yamix AI — Minimalist Smart Composer (Zero model selector, unified ChatGPT+ voice orb, tool chips, compression)
+// Yamix AI — Minimalist local-first composer (voice input and attachments)
 
 import { $, el, svg, uid, formatBytes, estimateTokens, haptic, showToast } from '../utils/dom.js';
 import { processImageFile, readTextSnippet, savingsPercent } from '../utils/media.js';
@@ -8,9 +8,7 @@ export function createComposer({
   store,
   lightbox,
   onSend,
-  onStop,
   onStartVoice,
-  onOpenDemo,
 }) {
   const composer = $('#composer');
   const input = $('#promptInput');
@@ -21,34 +19,18 @@ export function createComposer({
 
   const addBtn = $('#addBtn');
   const primaryBtn = $('#primaryBtn');
-  const modelPickerBtn = $('#modelPickerBtn');
-  const modelPickerWrap = $('#modelPickerWrap');
-  const modelPickerMenu = $('#modelPickerMenu');
-  const modelPickerLabel = $('#modelPickerLabel');
-
   const popoverBackdrop = $('#popoverBackdrop');
   const attachMenu = $('#attachMenu');
-  const moreMenu = $('#moreMenu');
 
   const cameraInput = $('#cameraInput');
   const photoInput = $('#photoInput');
   const fileInput = $('#fileInput');
 
-  let openPopover = null; // 'attach' | 'more' | null
-  let streaming = false;
+  let openPopover = null; // 'attach' | null
   let recording = false;
   let attachments = [];
-  let modelPickerOpen = false;
   let mobileKeyboardDismissed = false;
   let expansionTimer = 0;
-
-  function syncToolToggles() {
-    const { tools } = store.getPrefs();
-    for (const btn of moreMenu.querySelectorAll('[data-tool]')) {
-      const key = btn.dataset.tool;
-      btn.setAttribute('aria-checked', String(Boolean(tools[key])));
-    }
-  }
 
   function renderStatusStrip() {
     statusStrip.textContent = '';
@@ -56,46 +38,7 @@ export function createComposer({
       statusStrip.hidden = true;
       return;
     }
-    const prefs = store.getPrefs();
     const chips = [];
-
-    if (prefs.tools.search) {
-      chips.push(
-        el(
-          'button',
-          {
-            type: 'button',
-            class: 'meta-pill is-accent',
-            onclick: () => {
-              haptic(5);
-              store.updatePrefs({ tools: { search: false } });
-            },
-          },
-          svg('0 0 24 24', [{ tag: 'circle', cx: 11, cy: 11, r: 6.5 }, { d: 'm20 20-4.2-4.2' }], 12),
-          el('span', { text: 'Поиск' }),
-          el('span', { class: 'meta-pill-x', 'aria-hidden': 'true', text: '×' })
-        )
-      );
-    }
-
-    if (prefs.tools.think) {
-      chips.push(
-        el(
-          'button',
-          {
-            type: 'button',
-            class: 'meta-pill is-accent',
-            onclick: () => {
-              haptic(5);
-              store.updatePrefs({ tools: { think: false } });
-            },
-          },
-          svg('0 0 24 24', [{ d: 'M12 3a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.7V17h6v-.5c0-.7.3-1.3.8-1.7A6.5 6.5 0 0 0 12 3Z' }], 12),
-          el('span', { text: 'Анализ' }),
-          el('span', { class: 'meta-pill-x', 'aria-hidden': 'true', text: '×' })
-        )
-      );
-    }
 
     const tok = estimateTokens(input.value);
     if (tok >= 25 || attachments.length > 0) {
@@ -105,7 +48,7 @@ export function createComposer({
         else if (a.textSnippet) mediaTok += Math.min(2500, estimateTokens(a.textSnippet));
         else mediaTok += 80;
       }
-      chips.push(el('span', { class: 'meta-pill meta-pill-muted', text: `~${tok + mediaTok} ток.` }));
+      chips.push(el('span', { class: 'meta-pill meta-pill-muted', text: `Оценка ввода · ~${tok + mediaTok} ток.` }));
     }
 
     if (!chips.length) {
@@ -114,13 +57,6 @@ export function createComposer({
     }
     statusStrip.hidden = false;
     chips.forEach((c) => statusStrip.appendChild(c));
-  }
-
-  function setModelPickerOpen(open, sync = true) {
-    modelPickerOpen = Boolean(open);
-    modelPickerMenu.hidden = !modelPickerOpen;
-    modelPickerBtn.setAttribute('aria-expanded', String(modelPickerOpen));
-    if (sync) syncState();
   }
 
   function syncState() {
@@ -132,7 +68,7 @@ export function createComposer({
     // focused. Keep that dismissed state latched until the field is focused again.
     const mobile = window.matchMedia('(max-width: 767px)').matches;
     const focused = document.activeElement === input;
-    const expanded = modelPickerOpen || hasAttachments || recording || (mobile
+    const expanded = hasAttachments || recording || (mobile
       ? (focused || hasText) && !mobileKeyboardDismissed
       : focused || hasText);
     const wasExpanded = composer.dataset.expanded === 'true';
@@ -148,10 +84,7 @@ export function createComposer({
     }
     composer.dataset.motionReady = 'true';
 
-    if (streaming) {
-      primaryBtn.dataset.mode = 'stop';
-      primaryBtn.setAttribute('aria-label', 'Остановить генерацию');
-    } else if (hasText || hasAttachments) {
+    if (hasText || hasAttachments) {
       primaryBtn.dataset.mode = 'send';
       primaryBtn.setAttribute('aria-label', 'Отправить сообщение');
     } else {
@@ -164,20 +97,16 @@ export function createComposer({
 
   function resizeTextarea() {
     input.style.height = 'auto';
-    const next = Math.min(input.scrollHeight, 156);
+    const next = Math.min(input.scrollHeight, 180);
     input.style.height = `${Math.max(30, next)}px`;
     input.scrollTop = input.scrollHeight;
     syncState();
   }
 
   function closePopovers() {
-    if (!openPopover && !modelPickerOpen) return;
+    if (!openPopover) return;
     openPopover = null;
-    modelPickerOpen = false;
     attachMenu.hidden = true;
-    moreMenu.hidden = true;
-    modelPickerMenu.hidden = true;
-    modelPickerBtn.setAttribute('aria-expanded', 'false');
     popoverBackdrop.hidden = true;
     addBtn.setAttribute('aria-expanded', 'false');
     syncState();
@@ -189,11 +118,7 @@ export function createComposer({
       return;
     }
     openPopover = null;
-    modelPickerOpen = false;
-    modelPickerMenu.hidden = true;
-    modelPickerBtn.setAttribute('aria-expanded', 'false');
     attachMenu.hidden = true;
-    moreMenu.hidden = true;
     addBtn.setAttribute('aria-expanded', 'false');
 
     haptic(6);
@@ -201,10 +126,6 @@ export function createComposer({
     popoverBackdrop.hidden = false;
     if (name === 'attach') {
       attachMenu.hidden = false;
-      addBtn.setAttribute('aria-expanded', 'true');
-    } else if (name === 'more') {
-      syncToolToggles();
-      moreMenu.hidden = false;
       addBtn.setAttribute('aria-expanded', 'true');
     }
     syncState();
@@ -391,10 +312,6 @@ export function createComposer({
   }
 
   function triggerSend() {
-    if (streaming) {
-      onStop?.();
-      return;
-    }
     const text = input.value.trim();
     if (!text && !attachments.length) return;
     const pending = [...attachments];
@@ -403,35 +320,6 @@ export function createComposer({
     resizeTextarea();
     onSend?.({ text, attachments: pending });
   }
-
-  // Model selector is an interface-only prototype; changing its label does not
-  // route requests until a real model backend is added.
-  modelPickerBtn.addEventListener('click', (event) => {
-    event.stopPropagation();
-    haptic(5);
-    setModelPickerOpen(!modelPickerOpen);
-  });
-  modelPickerMenu.addEventListener('click', (event) => {
-    const option = event.target.closest('[data-model-choice]');
-    if (!option) return;
-    modelPickerLabel.textContent = option.dataset.modelChoice;
-    for (const item of modelPickerMenu.querySelectorAll('[data-model-choice]')) {
-      const selected = item === option;
-      item.classList.toggle('is-selected', selected);
-      item.setAttribute('aria-checked', String(selected));
-    }
-    setModelPickerOpen(false);
-    haptic(5);
-  });
-  document.addEventListener('click', (event) => {
-    if (modelPickerOpen && !event.target.closest('#modelPickerWrap')) setModelPickerOpen(false);
-  });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && modelPickerOpen) {
-      setModelPickerOpen(false);
-      modelPickerBtn.focus();
-    }
-  });
 
   // Events
   addBtn.addEventListener('click', () => togglePopover('attach'));
@@ -453,34 +341,6 @@ export function createComposer({
       closePopovers();
       fileInput.value = '';
       fileInput.click();
-    } else if (act === 'more') {
-      togglePopover('more');
-    }
-  });
-
-  moreMenu.addEventListener('click', (e) => {
-    if (e.target.closest('[data-action="back-attach"]')) {
-      togglePopover('attach');
-      return;
-    }
-    const toggle = e.target.closest('[data-tool]');
-    if (toggle) {
-      const key = toggle.dataset.tool;
-      const cur = store.getPrefs().tools[key];
-      store.updatePrefs({ tools: { [key]: !cur } });
-      syncToolToggles();
-      haptic(6);
-      showToast(
-        key === 'search'
-          ? !cur ? 'Веб-поиск включён (этап 2)' : 'Веб-поиск выключен'
-          : !cur ? 'Глубокий анализ включён' : 'Глубокий анализ выключен'
-      );
-      return;
-    }
-    const act = e.target.closest('[data-action]')?.dataset.action;
-    if (act === 'demo-reply') {
-      closePopovers();
-      onOpenDemo?.();
     }
   });
 
@@ -518,19 +378,11 @@ export function createComposer({
     }
   });
 
-  // Unified primary orb:
-  //   Tap (empty)     -> plain voice dictation inside composer
-  //   Tap (filled)    -> send message
-  //   Tap (streaming) -> stop stream
+  // Tap (empty) starts dictation; tap (filled) saves the message locally.
   primaryBtn.addEventListener('click', () => {
     closePopovers();
-    if (primaryBtn.dataset.mode === 'stop') {
-      onStop?.();
-    } else if (primaryBtn.dataset.mode === 'send') {
-      triggerSend();
-    } else {
-      onStartVoice?.();
-    }
+    if (primaryBtn.dataset.mode === 'send') triggerSend();
+    else onStartVoice?.();
   });
 
   // Drag & Drop support
@@ -561,7 +413,6 @@ export function createComposer({
     if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
   });
 
-  syncToolToggles();
   syncState();
 
   return {
@@ -577,10 +428,6 @@ export function createComposer({
       composerHint.hidden = !text;
       composerHint.textContent = text || '';
     },
-    setStreaming: (on) => {
-      streaming = Boolean(on);
-      syncState();
-    },
     setRecording: (on) => {
       recording = Boolean(on);
       composer.dataset.recording = String(recording);
@@ -591,10 +438,9 @@ export function createComposer({
     addFiles,
     clearAttachments,
     closePopovers,
-    hasOpenPopover: () => Boolean(openPopover || modelPickerOpen),
+    hasOpenPopover: () => Boolean(openPopover),
     syncFromStore: () => {
-      syncToolToggles();
-      syncState();
+          syncState();
     },
     syncState,
   };

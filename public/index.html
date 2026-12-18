@@ -163,15 +163,21 @@
           <div class="usage-metrics">
             <div class="usage-metric"><span>Диалоги</span><strong id="usageChats">0</strong><small>на устройстве</small></div>
             <div class="usage-metric"><span>Сообщения</span><strong id="usageMessages">0</strong><small>в истории</small></div>
-            <div class="usage-metric"><span>Хранилище</span><strong id="usageStorage">0 Б</strong><small>IndexedDB + вложения</small></div>
-            <div class="usage-metric"><span>Экономия на фото</span><strong id="usageSaved">0 Б</strong><small>после WebP-сжатия</small></div>
+            <div class="usage-metric"><span>Хранилище</span><strong id="usageStorage">0 Б</strong><small>чаты и вложения</small></div>
+            <div class="usage-metric"><span>Экономия на фото</span><strong id="usageSaved">0 Б</strong><small>при сжатии фотографий</small></div>
           </div>
-          <div class="usage-info-card">
-            <div class="usage-info-row"><span>Хостинг</span><strong>Cloudflare Pages · Free</strong></div>
-            <div class="usage-info-row"><span>История</span><strong>Только на этом устройстве</strong></div>
-            <div class="usage-info-row"><span>Модели</span><strong>Подключатся на этапе 2</strong></div>
+          <div class="usage-info-card" role="note">
+            <span class="usage-info-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="5.5" y="10" width="13" height="10" rx="2.5" />
+                <path d="M8 10V7.5a4 4 0 0 1 8 0V10M12 14v2" />
+              </svg>
+            </span>
+            <span class="usage-info-copy">
+              <strong>Данные остаются на устройстве</strong>
+              <span>Чаты и вложения доступны только здесь.</span>
+            </span>
           </div>
-          <p class="usage-footnote">Серверные лимиты появятся вместе с API. Сейчас здесь только честная локальная статистика.</p>
         </div>
       </section>
 
@@ -210,52 +216,6 @@
               <path d="M17 19.1v-4.2M15.2 16.4 17 14.6l1.8 1.8" stroke="var(--surface-glass)" stroke-width="1.7" />
             </svg>
             <span>Файлы</span>
-          </button>
-
-          <div class="menu-divider" role="separator"></div>
-
-          <button type="button" class="menu-item" role="menuitem" data-action="more">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-              <circle cx="6" cy="12" r="1.5" />
-              <circle cx="12" cy="12" r="1.5" />
-              <circle cx="18" cy="12" r="1.5" />
-            </svg>
-            <span>Ещё</span>
-          </button>
-        </div>
-
-        <!-- Compact sub-popover for "Ещё" -->
-        <div class="more-menu" id="moreMenu" role="menu" aria-label="Дополнительно" hidden>
-          <button type="button" class="menu-item menu-back" role="menuitem" data-action="back-attach">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m15 6-6 6 6 6" />
-            </svg>
-            <span>Назад</span>
-          </button>
-          <div class="menu-divider" role="separator"></div>
-
-          <button type="button" class="menu-item menu-toggle" role="menuitemcheckbox" aria-checked="false" data-tool="search">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round">
-              <circle cx="11" cy="11" r="6.5" />
-              <path d="m20 20-4.2-4.2" />
-            </svg>
-            <span>Веб-поиск</span>
-            <span class="toggle-pill" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="menu-item menu-toggle" role="menuitemcheckbox" aria-checked="false" data-tool="think">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.7V17h6v-.5c0-.7.3-1.3.8-1.7A6.5 6.5 0 0 0 12 3Z" />
-              <path d="M9.5 20.5h5" />
-            </svg>
-            <span>Глубокий анализ</span>
-            <span class="toggle-pill" aria-hidden="true"></span>
-          </button>
-          <div class="menu-divider" role="separator"></div>
-          <button type="button" class="menu-item" role="menuitem" data-action="demo-reply">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3v3M12 18v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M3 12h3M18 12h3M4.9 19.1 7 17M17 7l2.1-2.1" />
-            </svg>
-            <span>Демо ответа UI</span>
           </button>
         </div>
 
@@ -302,12 +262,12 @@
               id="promptInput"
               class="composer-input"
               rows="1"
-              placeholder="Спросите Yamix"
-              aria-label="Спросите Yamix"
+              placeholder="Напишите…"
+              aria-label="Напишите сообщение"
             ></textarea>
           </div>
 
-          <!-- Active tool chips + token estimate (shown only when relevant) -->
+          <!-- Local input estimate (shown only when relevant) -->
           <div class="composer-status-strip" id="composerStatusStrip" hidden></div>
 
           <div class="composer-controls" id="composerControls">
@@ -324,28 +284,6 @@
                   <path d="M12 3.8v16.4M3.8 12h16.4" />
                 </svg>
               </button>
-              <div class="model-picker-wrap" id="modelPickerWrap">
-                <button
-                  type="button"
-                  class="model-picker-btn"
-                  id="modelPickerBtn"
-                  aria-label="Выбрать модель — интерфейсный макет"
-                  aria-haspopup="menu"
-                  aria-expanded="false"
-                  aria-controls="modelPickerMenu"
-                >
-                  <span id="modelPickerLabel">Yamix · Авто</span>
-                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="m7 10 5 5 5-5" />
-                  </svg>
-                </button>
-                <div class="model-picker-menu" id="modelPickerMenu" role="menu" aria-label="Вариант модели" hidden>
-                  <button type="button" class="model-picker-option is-selected" role="menuitemradio" aria-checked="true" data-model-choice="Yamix · Авто">Yamix · Авто</button>
-                  <button type="button" class="model-picker-option" role="menuitemradio" aria-checked="false" data-model-choice="Быстрая">Быстрая</button>
-                  <button type="button" class="model-picker-option" role="menuitemradio" aria-checked="false" data-model-choice="Рассуждение">Рассуждение</button>
-                  <p class="model-picker-note">Только макет — модели подключим позже</p>
-                </div>
-              </div>
             </div>
 
             <div class="controls-right">
@@ -365,9 +303,6 @@
                 <svg class="icon-send" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 19V5" />
                   <path d="m6.5 10.5 5.5-5.5 5.5 5.5" />
-                </svg>
-                <svg class="icon-stop" viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
-                  <rect x="6" y="6" width="12" height="12" rx="2.5" />
                 </svg>
               </button>
             </div>
@@ -413,7 +348,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small>1.0.3</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small>1.0.4</small></div>
       <button type="button" class="icon-btn" id="closeDrawerBtn" aria-label="Закрыть меню">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
           <path d="M6 6l12 12M18 6 6 18" />
@@ -513,34 +448,14 @@
       </div>
 
       <div class="sheet-group">
-        <div class="sheet-label-row">
-          <p class="sheet-label">Память и контекст</p>
-          <span class="sheet-meta" id="memoryTokens">0 ток.</span>
-        </div>
+        <p class="sheet-label">Локальные заметки</p>
         <textarea
           id="memoryInput"
           class="sheet-textarea"
           rows="3"
-          placeholder="Коротко о себе, стиле ответов и предпочтениях. Сохраняется локально, подключится к промпту на этапе 2."
+          aria-label="Локальные заметки"
+          placeholder="Заметки остаются на этом устройстве. Не отправляются в сеть и не используются в ответах."
         ></textarea>
-      </div>
-
-      <div class="sheet-group">
-        <p class="sheet-label">Маршрутизатор моделей · этап 2</p>
-        <div class="router-card">
-          <div class="router-chain">
-            <span class="router-node">Workers AI</span>
-            <span class="router-arrow">→</span>
-            <span class="router-node">Gemini</span>
-            <span class="router-arrow">→</span>
-            <span class="router-node">Groq</span>
-            <span class="router-arrow">→</span>
-            <span class="router-node">OpenRouter :free</span>
-          </div>
-          <p class="router-note">
-            Каскад бесплатных провайдеров с авто-фолбэком. Ключи хранятся только в Cloudflare Secrets — никогда в коде репозитория.
-          </p>
-        </div>
       </div>
 
       <div class="sheet-group">
@@ -556,9 +471,6 @@
         <input type="file" id="importInput" accept="application/json,.json" hidden />
       </div>
 
-      <div class="sheet-foot-meta">
-        <span>Yamix UI v1.0.3 · Zero-Dep PWA</span>
-      </div>
     </div>
   </section>
 
