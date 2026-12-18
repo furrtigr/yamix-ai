@@ -3,13 +3,12 @@
 import { $, el, svg, formatBytes, formatRelativeDay, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { askConfirm, askPrompt } from '../utils/dialog.js';
 
-export function createSidebar({ store, onSelectChat, onNewChat, onUsage, onSettings }) {
+export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
   const sidebar = $('#sidebar');
   const backdrop = $('#drawerBackdrop');
   const menuBtn = $('#menuBtn');
   const closeBtn = $('#closeDrawerBtn');
   const newChatBtn = $('#newChatBtn');
-  const usageBtn = $('#sidebarUsageBtn');
   const settingsBtn = $('#sidebarSettingsBtn');
   const searchInput = $('#sidebarSearch');
   const historyBox = $('#sidebarHistory');
@@ -336,11 +335,6 @@ export function createSidebar({ store, onSelectChat, onNewChat, onUsage, onSetti
   newChatBtn?.addEventListener('click', () => {
     haptic(7);
     onNewChat?.();
-    setOpen(false);
-  });
-  usageBtn?.addEventListener('click', () => {
-    haptic(5);
-    onUsage?.();
     setOpen(false);
   });
   settingsBtn?.addEventListener('click', () => {

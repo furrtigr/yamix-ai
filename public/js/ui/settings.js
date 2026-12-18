@@ -67,8 +67,14 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
       memoryInput.value = prefs.memory || '';
     }
 
+    const usage = store.getStats();
+    $('#usageChats')?.replaceChildren(document.createTextNode(String(usage.chats)));
+    $('#usageMessages')?.replaceChildren(document.createTextNode(String(usage.messages)));
+    $('#usageStorage')?.replaceChildren(document.createTextNode(formatBytes(usage.storageBytes)));
+    $('#usageSaved')?.replaceChildren(document.createTextNode(formatBytes(usage.savedBytes)));
+
     if (statsBox) {
-      const s = store.getStats();
+      const s = usage;
       const pct = savingsPercent(s.originalBytes, s.finalBytes);
       statsBox.textContent =
         `${s.chats} ч. · ${s.messages} сообщ. · ${formatBytes(s.storageBytes)}` +

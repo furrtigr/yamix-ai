@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.11)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.12)
  * Graphite — единственная тема.
  */
 
@@ -1221,39 +1221,6 @@ mark.chat-hit.is-current {
   position: relative;
   width: 100%;
   max-width: 680px;
-}
-
-/* Bottom-corner shortcuts replace the old tab strip. */
-.dock-actions {
-  width: 100%;
-  max-width: 680px;
-  min-height: 64px;
-  margin: 0 auto;
-  padding: 4px 4px 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  transition: min-height 180ms var(--motion-snap), opacity 160ms ease, transform 180ms var(--motion-snap), padding 180ms var(--motion-snap);
-}
-
-.dock-action-btn {
-  width: 52px;
-  height: 52px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 52px;
-  border-radius: 50%;
-  transition: transform 180ms var(--motion-spring), background-color 160ms ease, color 160ms ease;
-}
-.dock-action-btn:active { transform: scale(.92); }
-.dock-settings-btn {
-  background: var(--surface-control);
-  color: var(--text);
-  border: 1px solid var(--border-strong);
-}
-.dock-new-chat-btn {
-  background: var(--text);
-  color: var(--ink-inverse);
 }
 
 .composer {
@@ -3210,17 +3177,6 @@ button:active:not(:disabled) {
   transition: height 250ms var(--motion-snap), transform 250ms var(--motion-snap);
 }
 
-/* Mobile keyboard: yield the bottom corners to the composer while typing. */
-.app[data-keyboard-open="true"] .dock-actions {
-  min-height: 0;
-  margin-top: -6px;
-  padding-top: 0;
-  padding-bottom: 0;
-  opacity: 0;
-  transform: translateY(8px);
-  overflow: hidden;
-  pointer-events: none;
-}
 .app[data-keyboard-open="true"] .dock {
   gap: 4px;
   padding-bottom: calc(var(--safe-bottom) + 6px);
@@ -3798,3 +3754,132 @@ button:active:not(:disabled) {
   from { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
   to { opacity: 0; transform: translateY(9px) scale(.995); filter: blur(2px); }
 }
+
+/* Composer refresh: compact two-row card, following the supplied reference. */
+.composer {
+  border-radius: 25px;
+  padding: 8px 14px 0;
+  overflow: visible;
+}
+.composer[data-expanded="true"] {
+  padding: 8px 14px 0;
+  border-radius: 25px;
+}
+.composer-input-wrap,
+.composer[data-expanded="true"] .composer-input-wrap {
+  min-height: 48px;
+  align-items: center;
+  padding: 0 94px 0 12px;
+}
+.composer[data-expanded="true"] .composer-input { min-height: 40px; }
+.composer-input {
+  min-height: 40px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.composer-controls {
+  min-height: 44px;
+  margin: 0 -14px;
+  padding: 3px 15px 5px;
+  border-top-color: var(--border);
+}
+.controls-left { gap: 12px; }
+.agent-picker {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 5px;
+  border-radius: var(--r-sm);
+  color: var(--text-secondary);
+  font-size: 14px;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.agent-picker:active { background: var(--surface-hover); color: var(--text); }
+.model-picker { min-height: 36px; }
+.add-btn { width: 32px; height: 32px; background: transparent; }
+.add-btn svg { width: 21px; height: 21px; }
+
+/* Mic remains visible beside the send arrow; while streaming, a white stop
+   square takes its place and aborts the active request when tapped. */
+.composer-input-wrap { position: relative; }
+.mic-btn,
+.primary-btn {
+  position: absolute;
+  top: 50%;
+  bottom: auto;
+  z-index: 3;
+  width: 32px;
+  height: 32px;
+  transform: translateY(-50%);
+  transition: right 180ms var(--motion-spring), transform 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+.mic-btn {
+  right: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.mic-btn:active { transform: translateY(-50%) scale(.92); }
+.primary-btn { right: 44px; }
+.primary-btn[data-mode="send"],
+.primary-btn[data-mode="stop"] {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  background: #f5f4f1;
+  color: #171717;
+}
+.primary-btn[data-mode="send"] .icon-send { display: block; }
+.primary-btn[data-mode="stop"] { right: 4px; }
+.primary-btn[data-mode="stop"] .icon-stop { display: block; width: 18px; height: 18px; }
+.primary-btn[data-mode="voice"],
+.primary-btn[hidden],
+.mic-btn[hidden] { display: none !important; }
+.composer[data-recording="true"] .mic-btn { display: none !important; }
+
+/* The sidebar keeps a settings glyph only; usage lives in the Settings sheet. */
+.sidebar-more { align-items: flex-start; }
+.sidebar-settings-icon {
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface-control);
+  border: 1px solid var(--border);
+}
+.sidebar-settings-icon svg { width: 22px; height: 22px; }
+
+.settings-usage-group { padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.settings-usage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.settings-usage-card {
+  min-width: 0;
+  min-height: 64px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-elevated);
+}
+.settings-usage-card span { color: var(--text-secondary); font-size: 12px; }
+.settings-usage-card strong { color: var(--text); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.settings-usage-note { margin: 9px 0 0; color: var(--text-muted); font-size: 11.5px; }
+
+@media (max-width: 360px) {
+  .composer { padding-right: 10px; padding-left: 10px; }
+  .composer[data-expanded="true"] { padding-right: 10px; padding-left: 10px; }
+  .composer-controls { margin-right: -10px; margin-left: -10px; padding-right: 11px; padding-left: 11px; }
+  .controls-left { gap: 8px; }
+}
+.composer[data-has-draft="true"] .mic-btn { right: 0; }

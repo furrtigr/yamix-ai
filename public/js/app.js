@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.11)
+// Yamix AI — Thin Orchestrator (UI v1.0.12)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.11';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.12';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -18,16 +18,11 @@ import { streamChat, blobToDataUrl } from './chat-api.js';
 const els = {
   app: $('#app'),
   chatView: $('#chatView'),
-  usageView: $('#usageView'),
   hero: $('#hero'),
   heroLogo: $('#heroLogo'),
   greetingText: $('#greetingText'),
   themeMeta: document.querySelector('meta[name="theme-color"]'),
   schemeMeta: document.querySelector('meta[name="color-scheme"]'),
-  usageChats: $('#usageChats'),
-  usageMessages: $('#usageMessages'),
-  usageStorage: $('#usageStorage'),
-  usageSaved: $('#usageSaved'),
 
   // Inline ChatGPT+ Voice Dictation Card
   voiceBar: $('#voiceBar'),
@@ -230,24 +225,20 @@ els.chatMenu?.addEventListener('click', (e) => {
   }
 });
 
+// ---------------------------------------------------------------------------
+// Usage counters are displayed inside the Settings sheet.
 function renderUsage() {
   const stats = store.getStats();
-  if (els.usageChats) els.usageChats.textContent = String(stats.chats);
-  if (els.usageMessages) els.usageMessages.textContent = String(stats.messages);
-  if (els.usageStorage) els.usageStorage.textContent = formatBytes(stats.storageBytes);
-  if (els.usageSaved) els.usageSaved.textContent = formatBytes(stats.savedBytes);
+  $('#usageChats')?.replaceChildren(document.createTextNode(String(stats.chats)));
+  $('#usageMessages')?.replaceChildren(document.createTextNode(String(stats.messages)));
+  $('#usageStorage')?.replaceChildren(document.createTextNode(formatBytes(stats.storageBytes)));
+  $('#usageSaved')?.replaceChildren(document.createTextNode(formatBytes(stats.savedBytes)));
 }
 
-// ---------------------------------------------------------------------------
-// Navigation Views (Chat <-> Usage)
+// Navigation Views (Chat <-> Settings)
 // ---------------------------------------------------------------------------
 function syncSectionLinks(activeSection = activeView) {
-  const sidebarUsage = $('#sidebarUsageBtn');
   const sidebarSettings = $('#sidebarSettingsBtn');
-  if (sidebarUsage) {
-    if (activeSection === 'usage') sidebarUsage.setAttribute('aria-current', 'page');
-    else sidebarUsage.removeAttribute('aria-current');
-  }
   if (sidebarSettings) {
     if (activeSection === 'settings') sidebarSettings.setAttribute('aria-current', 'page');
     else sidebarSettings.removeAttribute('aria-current');
@@ -261,7 +252,7 @@ function openSettingsSheet() {
 }
 
 function switchTab(tab) {
-  if (!['chat', 'usage', 'settings'].includes(tab)) return;
+  if (!['chat', 'settings'].includes(tab)) return;
   if (tab === 'settings') {
     haptic(6);
     if (settings.isOpen()) {
@@ -274,7 +265,6 @@ function switchTab(tab) {
   if (settings.isOpen()) settings.setOpen(false);
   if (activeView === tab) {
     syncSectionLinks(tab);
-    if (tab === 'usage') renderUsage();
     return;
   }
   activeView = tab;
@@ -284,22 +274,15 @@ function switchTab(tab) {
   stopSpeaking();
 
   const isChat = tab === 'chat';
-  const isUsage = tab === 'usage';
   setAnimatedVisibility(els.chatView, isChat, {
     duration: 280,
     animationName: 'yamix-view-exit',
   });
   els.chatView.classList.toggle('is-active', isChat);
-  setAnimatedVisibility(els.usageView, isUsage, {
-    duration: 280,
-    animationName: 'yamix-view-exit',
-  });
-  els.usageView.classList.toggle('is-active', isUsage);
   if (!isChat && chatSearch?.isOpen()) chatSearch.setOpen(false);
 
   syncSectionLinks(tab);
   syncHeaderAndHero();
-  if (isUsage) renderUsage();
 }
 
 // ---------------------------------------------------------------------------
@@ -543,7 +526,6 @@ const sidebar = createSidebar({
     syncHeaderAndHero();
   },
   onNewChat: () => startNewChat(),
-  onUsage: () => switchTab('usage'),
   onSettings: () => openSettingsSheet(),
 });
 
@@ -556,16 +538,6 @@ const composer = createComposer({
     if (activeView !== 'chat') switchTab('chat');
     voice.start('inline');
   },
-});
-
-$('#dockSettingsBtn')?.addEventListener('click', () => {
-  haptic(6);
-  if (settings.isOpen()) settings.setOpen(false);
-  else openSettingsSheet();
-});
-$('#dockNewChatBtn')?.addEventListener('click', () => {
-  haptic(7);
-  startNewChat();
 });
 
 // ---------------------------------------------------------------------------

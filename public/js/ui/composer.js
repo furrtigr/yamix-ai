@@ -20,6 +20,7 @@ export function createComposer({
 
   const addBtn = $('#addBtn');
   const primaryBtn = $('#primaryBtn');
+  const micBtn = $('#micBtn');
   const modelPicker = $('#modelPicker');
   const modelTooltip = $('#modelComingSoon');
   const popoverBackdrop = $('#popoverBackdrop');
@@ -80,6 +81,7 @@ export function createComposer({
   function syncState() {
     const hasText = input.value.trim().length > 0;
     const hasAttachments = attachments.length > 0;
+    composer.dataset.hasDraft = String(hasText || hasAttachments);
 
     // On phones, expansion follows the actual virtual keyboard rather than
     // focus alone: Android can dismiss the keyboard while leaving the textarea
@@ -105,15 +107,21 @@ export function createComposer({
     if (generating) {
       primaryBtn.dataset.mode = 'stop';
       primaryBtn.setAttribute('aria-label', 'Остановить генерацию');
-      primaryBtn.title = 'Остановить';
+      primaryBtn.title = 'Остановить генерацию';
+      primaryBtn.hidden = false;
+      micBtn.hidden = true;
     } else if (hasText || hasAttachments) {
       primaryBtn.dataset.mode = 'send';
       primaryBtn.setAttribute('aria-label', 'Отправить сообщение');
       primaryBtn.title = 'Отправить';
+      primaryBtn.hidden = false;
+      micBtn.hidden = false;
     } else {
       primaryBtn.dataset.mode = 'voice';
-      primaryBtn.setAttribute('aria-label', 'Голосовой ввод');
-      primaryBtn.title = 'Голосовой ввод';
+      primaryBtn.setAttribute('aria-label', 'Отправить сообщение');
+      primaryBtn.title = 'Отправить';
+      primaryBtn.hidden = true;
+      micBtn.hidden = false;
     }
 
     renderStatusStrip();
@@ -462,12 +470,20 @@ export function createComposer({
     }
   });
 
-  // Tap (empty) starts dictation; tap (filled) saves the message locally.
+  // Keep microphone independent from the send/stop action.
+  micBtn.addEventListener('click', () => {
+    closePopovers();
+    onStartVoice?.();
+  });
   primaryBtn.addEventListener('click', () => {
     closePopovers();
-    if (primaryBtn.dataset.mode === 'stop') { onStop?.(); return; }
-    if (primaryBtn.dataset.mode === 'send') triggerSend();
-    else onStartVoice?.();
+    if (primaryBtn.dataset.mode === 'stop') onStop?.();
+    else if (primaryBtn.dataset.mode === 'send') triggerSend();
+  });
+
+  $('#agentPicker')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    showToast('Agent — скоро');
   });
 
   modelPicker?.addEventListener('click', (event) => {
