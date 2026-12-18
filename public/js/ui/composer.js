@@ -1,6 +1,6 @@
 // Yamix AI — Minimalist local-first composer (voice input and attachments)
 
-import { $, el, svg, uid, formatBytes, estimateTokens, haptic, showToast } from '../utils/dom.js';
+import { $, el, svg, uid, formatBytes, estimateTokens, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { processImageFile, readTextSnippet, savingsPercent } from '../utils/media.js';
 import { formatDuration } from '../voice.js';
 
@@ -29,13 +29,25 @@ export function createComposer({
   let openPopover = null; // 'attach' | null
   let recording = false;
   let attachments = [];
+  let attachmentsRenderToken = 0;
   let mobileKeyboardDismissed = false;
   let expansionTimer = 0;
 
+  function hideStatusStrip() {
+    if (statusStrip.hidden) {
+      statusStrip.textContent = '';
+      return;
+    }
+    setAnimatedVisibility(statusStrip, false, {
+      duration: 190,
+      animationName: 'yamix-status-strip-exit',
+      onClosed: () => { statusStrip.textContent = ''; },
+    });
+  }
+
   function renderStatusStrip() {
-    statusStrip.textContent = '';
     if (recording) {
-      statusStrip.hidden = true;
+      hideStatusStrip();
       return;
     }
     const chips = [];
@@ -52,10 +64,11 @@ export function createComposer({
     }
 
     if (!chips.length) {
-      statusStrip.hidden = true;
+      hideStatusStrip();
       return;
     }
-    statusStrip.hidden = false;
+    setAnimatedVisibility(statusStrip, true);
+    statusStrip.textContent = '';
     chips.forEach((c) => statusStrip.appendChild(c));
   }
 
@@ -103,11 +116,25 @@ export function createComposer({
     syncState();
   }
 
+  function setDropOverlay(visible) {
+    setAnimatedVisibility(dropOverlay, visible, {
+      duration: 180,
+      animationName: 'yamix-drop-exit',
+    });
+  }
+
   function closePopovers() {
     if (!openPopover) return;
     openPopover = null;
-    attachMenu.hidden = true;
-    popoverBackdrop.hidden = true;
+    setAnimatedVisibility(attachMenu, false, {
+      duration: 230,
+      animationName: 'yamix-popover-exit',
+    });
+    setAnimatedVisibility(popoverBackdrop, false, {
+      duration: 280,
+      animationName: 'yamix-backdrop-exit',
+      inertWhileClosing: false,
+    });
     addBtn.setAttribute('aria-expanded', 'false');
     syncState();
   }
@@ -118,26 +145,45 @@ export function createComposer({
       return;
     }
     openPopover = null;
-    attachMenu.hidden = true;
+    setAnimatedVisibility(attachMenu, false, {
+      duration: 230,
+      animationName: 'yamix-popover-exit',
+    });
+    setAnimatedVisibility(popoverBackdrop, false, {
+      duration: 280,
+      animationName: 'yamix-backdrop-exit',
+      inertWhileClosing: false,
+    });
     addBtn.setAttribute('aria-expanded', 'false');
 
     haptic(6);
     openPopover = name;
-    popoverBackdrop.hidden = false;
+    setAnimatedVisibility(popoverBackdrop, true);
     if (name === 'attach') {
-      attachMenu.hidden = false;
+      setAnimatedVisibility(attachMenu, true);
       addBtn.setAttribute('aria-expanded', 'true');
     }
     syncState();
   }
 
   function renderAttachments() {
-    attachmentsEl.textContent = '';
+    const token = ++attachmentsRenderToken;
     if (!attachments.length) {
-      attachmentsEl.hidden = true;
+      if (attachmentsEl.hidden) {
+        attachmentsEl.textContent = '';
+        return;
+      }
+      setAnimatedVisibility(attachmentsEl, false, {
+        duration: 220,
+        animationName: 'yamix-attachments-exit',
+        onClosed: () => {
+          if (token === attachmentsRenderToken && !attachments.length) attachmentsEl.textContent = '';
+        },
+      });
       return;
     }
-    attachmentsEl.hidden = false;
+    setAnimatedVisibility(attachmentsEl, true);
+    attachmentsEl.textContent = '';
 
     for (const item of attachments) {
       const chip = el('div', {
@@ -391,7 +437,7 @@ export function createComposer({
     if (!e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault();
     dragDepth++;
-    if (dropOverlay) dropOverlay.hidden = false;
+    setDropOverlay(true);
     composer.classList.add('is-dragover');
   });
   composer.addEventListener('dragover', (e) => {
@@ -401,14 +447,14 @@ export function createComposer({
   composer.addEventListener('dragleave', () => {
     dragDepth = Math.max(0, dragDepth - 1);
     if (!dragDepth) {
-      if (dropOverlay) dropOverlay.hidden = true;
+      setDropOverlay(false);
       composer.classList.remove('is-dragover');
     }
   });
   composer.addEventListener('drop', (e) => {
     e.preventDefault();
     dragDepth = 0;
-    if (dropOverlay) dropOverlay.hidden = true;
+    setDropOverlay(false);
     composer.classList.remove('is-dragover');
     if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
   });
@@ -425,8 +471,18 @@ export function createComposer({
     sendNow: () => triggerSend(),
     focus: () => input.focus(),
     setHint: (text) => {
-      composerHint.hidden = !text;
-      composerHint.textContent = text || '';
+      if (!composerHint) return;
+      const value = text || '';
+      if (value) {
+        composerHint.textContent = value;
+        setAnimatedVisibility(composerHint, true);
+      } else {
+        setAnimatedVisibility(composerHint, false, {
+          duration: 180,
+          animationName: 'yamix-hint-exit',
+          onClosed: () => { composerHint.textContent = ''; },
+        });
+      }
     },
     setRecording: (on) => {
       recording = Boolean(on);

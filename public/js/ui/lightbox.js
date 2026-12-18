@@ -1,6 +1,6 @@
 // Yamix AI — Fullscreen Attachment Lightbox (Images + Text/Code Preview)
 
-import { $, el, formatBytes, copyToClipboard, showToast, haptic } from '../utils/dom.js';
+import { $, el, formatBytes, copyToClipboard, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { savingsPercent } from '../utils/media.js';
 
 export function createLightbox() {
@@ -12,12 +12,30 @@ export function createLightbox() {
   const actionBtn = $('#lightboxActionBtn');
 
   let activeAction = null;
+  let open = false;
+  let returnFocus = null;
+
+  function reveal() {
+    if (!open) returnFocus = document.activeElement;
+    open = true;
+    setAnimatedVisibility(modal, true);
+    requestAnimationFrame(() => { if (open) closeBtn?.focus(); });
+  }
 
   function close() {
-    if (!modal || modal.hidden) return;
-    modal.hidden = true;
-    bodyEl.textContent = '';
+    if (!modal || !open) return;
+    open = false;
     activeAction = null;
+    setAnimatedVisibility(modal, false, {
+      duration: 270,
+      animationName: 'yamix-lightbox-exit',
+      onClosed: () => {
+        bodyEl.textContent = '';
+        const target = returnFocus;
+        returnFocus = null;
+        if (target?.isConnected && !target.closest('[hidden]')) target.focus({ preventScroll: true });
+      },
+    });
   }
 
   function openImage({ url, name, size, originalSize, width, height }) {
@@ -52,7 +70,7 @@ export function createLightbox() {
       a.remove();
     };
 
-    modal.hidden = false;
+    reveal();
   }
 
   function openText({ name, size, text, truncated }) {
@@ -75,7 +93,7 @@ export function createLightbox() {
       showToast(ok ? 'Содержимое скопировано' : 'Не удалось скопировать');
     };
 
-    modal.hidden = false;
+    reveal();
   }
 
   closeBtn?.addEventListener('click', close);
@@ -88,6 +106,6 @@ export function createLightbox() {
     openImage,
     openText,
     close,
-    isOpen: () => Boolean(modal && !modal.hidden),
+    isOpen: () => open,
   };
 }

@@ -1,8 +1,8 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.4)
+// Yamix AI — Thin Orchestrator (UI v1.0.5)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.4';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.5';
 
-import { $, uid, estimateTokens, formatBytes, haptic, showToast } from './utils/dom.js';
+import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
 import { askConfirm, askPrompt } from './utils/dialog.js';
 import { createVoiceController, stopSpeaking } from './voice.js';
@@ -49,6 +49,7 @@ const lightbox = createLightbox();
 let activeView = 'chat';
 let lastGreeting = '';
 let lastDisplayName = '';
+let chatMenuOpen = false;
 
 // ---------------------------------------------------------------------------
 // Theme: graphite is the single supported theme.
@@ -162,29 +163,37 @@ function syncHeaderAndHero() {
   const hasThread = Boolean(chat && chat.messages?.length);
 
   if (els.chatTitleBtn) {
-    els.chatTitleBtn.hidden = activeView !== 'chat' || !hasThread;
+    const showTitle = activeView === 'chat' && hasThread;
+    setAnimatedVisibility(els.chatTitleBtn, showTitle, {
+      duration: 190,
+      animationName: 'yamix-title-exit',
+    });
     if (els.chatTitleText) els.chatTitleText.textContent = hasThread ? chat.title || 'Новый чат' : '';
-    if (!hasThread || activeView !== 'chat') setChatMenu(false);
+    if (!showTitle) setChatMenu(false);
   }
 }
 
 // ---------------------------------------------------------------------------
 // Chat header menu: title tap -> Rename / Delete
 // ---------------------------------------------------------------------------
-function setChatMenu(open) {
+function setChatMenu(next) {
   if (!els.chatMenu || !els.chatTitleBtn) return;
-  els.chatMenu.hidden = !open;
-  els.chatTitleBtn.setAttribute('aria-expanded', String(open));
+  chatMenuOpen = Boolean(next);
+  setAnimatedVisibility(els.chatMenu, chatMenuOpen, {
+    duration: 240,
+    animationName: 'yamix-chat-menu-exit',
+  });
+  els.chatTitleBtn.setAttribute('aria-expanded', String(chatMenuOpen));
 }
 
 els.chatTitleBtn?.addEventListener('click', (e) => {
   e.stopPropagation();
   haptic(5);
-  setChatMenu(els.chatMenu.hidden);
+  setChatMenu(!chatMenuOpen);
 });
 
 document.addEventListener('click', (e) => {
-  if (els.chatMenu && !els.chatMenu.hidden && !e.target.closest('#chatTitleWrap')) setChatMenu(false);
+  if (els.chatMenu && chatMenuOpen && !e.target.closest('#chatTitleWrap')) setChatMenu(false);
 });
 
 els.chatMenu?.addEventListener('click', (e) => {
@@ -282,9 +291,15 @@ function switchTab(tab) {
 
   const isChat = tab === 'chat';
   const isUsage = tab === 'usage';
-  els.chatView.hidden = !isChat;
+  setAnimatedVisibility(els.chatView, isChat, {
+    duration: 280,
+    animationName: 'yamix-view-exit',
+  });
   els.chatView.classList.toggle('is-active', isChat);
-  els.usageView.hidden = !isUsage;
+  setAnimatedVisibility(els.usageView, isUsage, {
+    duration: 280,
+    animationName: 'yamix-view-exit',
+  });
   els.usageView.classList.toggle('is-active', isUsage);
   if (!isChat && chatSearch?.isOpen()) chatSearch.setOpen(false);
 
@@ -470,8 +485,22 @@ const voice = createVoiceController({
     els.voiceTimer.textContent = formattedTime;
 
     const inlineOn = active && mode === 'inline';
-    composer.setRecording(inlineOn);
-    els.voiceBar.hidden = !inlineOn;
+    if (inlineOn) {
+      composer.setRecording(true);
+      setAnimatedVisibility(els.voiceBar, true);
+    } else if (composer.isRecording()) {
+      setAnimatedVisibility(els.voiceBar, false, {
+        duration: 240,
+        animationName: 'yamix-voice-exit',
+        onClosed: () => composer.setRecording(false),
+      });
+    } else {
+      composer.setRecording(false);
+      setAnimatedVisibility(els.voiceBar, false, {
+        duration: 240,
+        animationName: 'yamix-voice-exit',
+      });
+    }
 
     const stateLabel = paused
       ? 'Пауза'

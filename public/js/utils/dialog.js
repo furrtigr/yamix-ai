@@ -1,10 +1,12 @@
 // Yamix AI — Shared confirm / prompt dialog (one DOM node, reused everywhere)
 
-import { haptic } from './dom.js';
+import { haptic, setAnimatedVisibility } from './dom.js';
 
 let box, titleEl, textEl, field, label, input, error, okBtn, cancelBtn, closeBtn;
 let pending = null;
 let inited = false;
+let open = false;
+let returnFocus = null;
 
 function init() {
   if (inited) return;
@@ -35,12 +37,22 @@ function init() {
 }
 
 function isOpen() {
-  return Boolean(box) && !box.hidden;
+  return Boolean(box) && open;
 }
 
 function close() {
+  if (!box || !open) return;
+  open = false;
   pending = null;
-  if (box) box.hidden = true;
+  const target = returnFocus;
+  setAnimatedVisibility(box, false, {
+    duration: 260,
+    animationName: 'yamix-dialog-exit',
+    onClosed: () => {
+      if (returnFocus === target) returnFocus = null;
+      if (target?.isConnected && !target.closest('[hidden]')) target.focus({ preventScroll: true });
+    },
+  });
 }
 
 // Prompt mode: empty name shows the hint and disables the primary button.
@@ -75,13 +87,17 @@ function show({ title, text, okLabel, danger, prompt, value = '', labelText = ''
   okBtn.className = `confirm-btn ${danger ? 'is-danger' : 'is-primary'}`;
   okBtn.disabled = false;
   field.hidden = !prompt;
+  if (!open && !returnFocus) returnFocus = document.activeElement;
   if (prompt) {
     label.textContent = labelText;
     input.value = value;
     syncPrompt();
   }
-  box.hidden = false;
-  requestAnimationFrame(() => (prompt ? input.focus() : cancelBtn.focus()));
+  open = true;
+  setAnimatedVisibility(box, true);
+  requestAnimationFrame(() => {
+    if (open) (prompt ? input.focus() : cancelBtn.focus());
+  });
   return true;
 }
 

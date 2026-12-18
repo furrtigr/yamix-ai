@@ -1,6 +1,6 @@
 // Yamix AI — Mobile-first history drawer with archive, search, and chat actions
 
-import { $, el, svg, formatBytes, formatRelativeDay, haptic, showToast } from '../utils/dom.js';
+import { $, el, svg, formatBytes, formatRelativeDay, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { askConfirm, askPrompt } from '../utils/dialog.js';
 
 export function createSidebar({ store, onSelectChat, onNewChat }) {
@@ -16,22 +16,76 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
   const storageLabel = $('#sidebarStorage');
 
   let open = false;
+  if (sidebar) sidebar.inert = true;
   let searchQuery = '';
   let renamingChatId = null;
   let openMenuChatId = null;
   let showAll = false;
+  let menuClosePromise = Promise.resolve();
+  let renderAfterMenuClose = false;
+
+  function closeHistoryMenu(menu) {
+    if (!menu) return Promise.resolve(false);
+    const trigger = menu.closest('.history-actions')?.querySelector('.history-menu-trigger');
+    trigger?.classList.remove('is-open');
+    trigger?.setAttribute('aria-expanded', 'false');
+    if (menu.hidden) {
+      if (trigger) trigger.inert = false;
+      return Promise.resolve(false);
+    }
+    const closing = setAnimatedVisibility(menu, false, {
+      duration: 230,
+      animationName: 'yamix-popover-exit',
+    });
+    menuClosePromise = Promise.all([menuClosePromise, closing]).then(() => true);
+    return closing;
+  }
+
+  function closeOpenHistoryMenu() {
+    const chatId = openMenuChatId;
+    openMenuChatId = null;
+    if (!chatId || !historyBox) return Promise.resolve(false);
+    const row = Array.from(historyBox.querySelectorAll('.history-item'))
+      .find((item) => item.dataset.chatId === chatId);
+    return closeHistoryMenu(row?.querySelector('.history-context-menu'));
+  }
+
+  function queueHistoryRender() {
+    if (renderAfterMenuClose) return;
+    renderAfterMenuClose = true;
+    menuClosePromise.finally(() => {
+      if (!renderAfterMenuClose) return;
+      renderAfterMenuClose = false;
+      renderHistory();
+    });
+  }
 
   function setOpen(next) {
+    const wasOpen = open;
     open = Boolean(next);
+    if (wasOpen === open) {
+      if (open) render();
+      return;
+    }
     haptic(6);
     sidebar.classList.toggle('is-open', open);
     sidebar.setAttribute('aria-hidden', String(!open));
     menuBtn.setAttribute('aria-expanded', String(open));
-    backdrop.hidden = !open;
+    setAnimatedVisibility(sidebar, open, {
+      hide: false,
+      duration: 360,
+      animationName: 'yamix-drawer-exit',
+      closedInert: true,
+    });
+    setAnimatedVisibility(backdrop, open, {
+      duration: 280,
+      animationName: 'yamix-backdrop-exit',
+      inertWhileClosing: false,
+    });
     if (open) render();
     else {
       renamingChatId = null;
-      openMenuChatId = null;
+      closeOpenHistoryMenu();
     }
   }
 
@@ -87,7 +141,10 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
     const messageCount = (chat.messages || []).filter(
       (message) => message.kind !== 'local_status' && message.kind !== 'preview' && !message.isDemo
     ).length;
-    const row = el('div', { class: `history-item${current ? ' is-active' : ''}${archived ? ' is-archived' : ''}` });
+    const row = el('div', {
+      class: `history-item${current ? ' is-active' : ''}${archived ? ' is-archived' : ''}`,
+      dataset: { chatId: chat.id },
+    });
     const main = el(
       'button',
       {
@@ -104,11 +161,14 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
     );
 
     const menu = el('div', { class: 'history-context-menu', role: 'menu', 'aria-label': `Действия: ${chat.title || 'чат'}`, hidden: !menuOpen });
-    const closeMenu = () => { openMenuChatId = null; };
+    const closeMenu = () => {
+      openMenuChatId = null;
+      return closeHistoryMenu(menu);
+    };
     const renameBtn = el(
       'button',
-      { type: 'button', class: 'history-context-item', role: 'menuitem', onclick: () => {
-        closeMenu();
+      { type: 'button', class: 'history-context-item', role: 'menuitem', onclick: async () => {
+        if (!(await closeMenu())) return;
         askPrompt({
           title: 'Переименовать чат',
           text: 'Название должно содержать от 1 до 100 символов.',
@@ -127,7 +187,7 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
     const pinBtn = el(
       'button',
       { type: 'button', class: 'history-context-item', role: 'menuitem', onclick: async () => {
-        closeMenu();
+        if (!(await closeMenu())) return;
         haptic(5);
         await store.togglePinChat(chat.id);
       } },
@@ -136,8 +196,8 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
     );
     const deleteBtn = el(
       'button',
-      { type: 'button', class: 'history-context-item is-danger', role: 'menuitem', onclick: () => {
-        closeMenu();
+      { type: 'button', class: 'history-context-item is-danger', role: 'menuitem', onclick: async () => {
+        if (!(await closeMenu())) return;
         haptic(7);
         askConfirm({
           title: 'Удалить чат навсегда?',
@@ -171,8 +231,16 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
           onclick: (event) => {
             event.stopPropagation();
             haptic(4);
-            openMenuChatId = menuOpen ? null : chat.id;
-            renderHistory();
+            if (openMenuChatId === chat.id) {
+              closeMenu();
+              return;
+            }
+            closeOpenHistoryMenu();
+            openMenuChatId = chat.id;
+            event.currentTarget.inert = false;
+            event.currentTarget.classList.add('is-open');
+            event.currentTarget.setAttribute('aria-expanded', 'true');
+            setAnimatedVisibility(menu, true);
           },
         },
         svg('0 0 24 24', [
@@ -189,6 +257,19 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
 
   function renderHistory() {
     if (!historyBox) return;
+    const menus = Array.from(historyBox.querySelectorAll('.history-context-menu:not([hidden])'));
+    if (menus.length || historyBox.querySelector('.history-context-menu.is-closing')) {
+      openMenuChatId = null;
+      for (const menu of menus) closeHistoryMenu(menu);
+      queueHistoryRender();
+      return;
+    }
+    if (renderAfterMenuClose) return;
+    renderHistoryNow();
+  }
+
+  function renderHistoryNow() {
+    if (!historyBox) return;
     historyBox.textContent = '';
     const query = searchQuery.trim().toLowerCase();
     const activeId = store.getActiveChatId();
@@ -201,7 +282,10 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
 
     if (historyTitle) historyTitle.textContent = 'Недавние';
     if (showAllBtn) {
-      showAllBtn.hidden = Boolean(query) || chats.length <= 6;
+      setAnimatedVisibility(showAllBtn, !query && chats.length > 6, {
+        duration: 180,
+        animationName: 'yamix-show-all-exit',
+      });
       showAllBtn.setAttribute('aria-expanded', String(showAll));
       showAllBtn.querySelector('span').textContent = showAll ? 'Свернуть' : 'Показать все';
       showAllBtn.classList.toggle('is-expanded', showAll);
@@ -263,8 +347,7 @@ export function createSidebar({ store, onSelectChat, onNewChat }) {
   });
   document.addEventListener('click', (event) => {
     if (openMenuChatId && !event.target.closest('.history-actions')) {
-      openMenuChatId = null;
-      renderHistory();
+      closeOpenHistoryMenu();
     }
   });
 

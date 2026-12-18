@@ -1,6 +1,6 @@
 // Yamix AI — Settings Bottom Sheet (preferences, local notes, export/import, storage meter)
 
-import { $, formatBytes, downloadTextFile, haptic, showToast } from '../utils/dom.js';
+import { $, formatBytes, downloadTextFile, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { savingsPercent } from '../utils/media.js';
 
 export function createSettings({ store, onAfterClear, onAfterImport, onClose }) {
@@ -23,13 +23,26 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
 
   let clearArmed = false;
   let clearTimer = null;
+  let open = false;
 
-  function setOpen(open) {
+  function setOpen(next) {
     if (!modal || !backdrop) return;
-    const wasOpen = !modal.hidden;
+    const wasOpen = open;
+    open = Boolean(next);
+    if (wasOpen === open) {
+      if (open) syncUI();
+      return;
+    }
     haptic(6);
-    modal.hidden = !open;
-    backdrop.hidden = !open;
+    setAnimatedVisibility(modal, open, {
+      duration: 380,
+      animationName: 'yamix-sheet-exit',
+    });
+    setAnimatedVisibility(backdrop, open, {
+      duration: 280,
+      animationName: 'yamix-backdrop-exit',
+      inertWhileClosing: false,
+    });
     clearArmed = false;
     clearTimeout(clearTimer);
     if (clearBtn) {
@@ -133,7 +146,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
 
   return {
     setOpen,
-    isOpen: () => Boolean(modal && !modal.hidden),
+    isOpen: () => open,
     syncUI,
   };
 }

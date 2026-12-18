@@ -1,6 +1,6 @@
 // Yamix AI — Chat thread renderer (safe Markdown, attachments, local status, TTS, message actions)
 
-import { $, el, svg, formatBytes, formatTime, copyToClipboard, haptic, showToast } from '../utils/dom.js';
+import { $, el, svg, formatBytes, formatTime, copyToClipboard, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { renderMarkdown } from '../utils/markdown.js';
 import { savingsPercent } from '../utils/media.js';
 import { speakText, stopSpeaking, getSpeakingId } from '../voice.js';
@@ -18,12 +18,18 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage }) {
   let activeSpeakBtn = null;
 
   function syncScrollBtn() {
-    if (!scrollBtn || thread.hidden) {
-      if (scrollBtn) scrollBtn.hidden = true;
+    if (!scrollBtn || thread.hidden || thread.classList.contains('is-closing')) {
+      setAnimatedVisibility(scrollBtn, false, {
+        duration: 200,
+        animationName: 'yamix-float-exit',
+      });
       return;
     }
     const dist = scrollWrap.scrollHeight - scrollWrap.scrollTop - scrollWrap.clientHeight;
-    scrollBtn.hidden = dist < 160;
+    setAnimatedVisibility(scrollBtn, dist >= 160, {
+      duration: 200,
+      animationName: 'yamix-float-exit',
+    });
   }
 
   function scrollToBottom(smooth = true) {
@@ -359,15 +365,25 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage }) {
     activeSpeakBtn = null;
 
     if (!chat || !chat.messages?.length) {
-      thread.textContent = '';
-      thread.hidden = true;
-      hero.hidden = false;
+      if (thread.hidden) {
+        thread.textContent = '';
+      } else {
+        setAnimatedVisibility(thread, false, {
+          duration: 260,
+          animationName: 'yamix-thread-exit',
+          onClosed: () => { thread.textContent = ''; },
+        });
+      }
+      setAnimatedVisibility(hero, true);
       syncScrollBtn();
       return;
     }
 
-    hero.hidden = true;
-    thread.hidden = false;
+    setAnimatedVisibility(hero, false, {
+      duration: 300,
+      animationName: 'yamix-hero-exit',
+    });
+    setAnimatedVisibility(thread, true);
 
     const nodes = [];
     for (const msg of chat.messages) {

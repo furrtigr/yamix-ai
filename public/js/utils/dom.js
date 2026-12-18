@@ -116,18 +116,104 @@ export function haptic(ms = 8) {
   }
 }
 
+const animatedClosures = new WeakMap();
+
+/** Show an element immediately, or let its named CSS exit animation finish before hiding it. */
+export function setAnimatedVisibility(element, visible, options = {}) {
+  if (!element) return Promise.resolve(false);
+
+  const {
+    className = 'is-closing',
+    duration = 300,
+    animationName = '',
+    hide = true,
+    inertWhileClosing = true,
+    closedInert = false,
+    onClosed,
+  } = options;
+
+  const pending = animatedClosures.get(element);
+  if (pending) {
+    if (!visible && !pending.visible) return pending.promise;
+    clearTimeout(pending.timer);
+    element.removeEventListener('animationend', pending.onAnimationEnd);
+    animatedClosures.delete(element);
+    element.classList.remove(pending.className);
+    element.inert = false;
+    pending.resolve(false);
+  }
+
+  if (visible) {
+    if (hide) element.hidden = false;
+    element.classList.remove(className);
+    element.inert = false;
+    return Promise.resolve(true);
+  }
+
+  if (hide && element.hidden) return Promise.resolve(false);
+  if (hide) element.hidden = false;
+
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const finishImmediately = reducedMotion || duration <= 0;
+  if (finishImmediately) {
+    element.classList.remove(className);
+    if (hide) element.hidden = true;
+    element.inert = closedInert;
+    onClosed?.();
+    return Promise.resolve(true);
+  }
+
+  let resolvePromise;
+  const promise = new Promise((resolve) => { resolvePromise = resolve; });
+  const task = {
+    className,
+    visible: false,
+    promise,
+    resolve: resolvePromise,
+    timer: 0,
+    onAnimationEnd: null,
+  };
+  const finish = () => {
+    if (animatedClosures.get(element) !== task) return;
+    clearTimeout(task.timer);
+    element.removeEventListener('animationend', task.onAnimationEnd);
+    animatedClosures.delete(element);
+    element.classList.remove(className);
+    if (hide) element.hidden = true;
+    element.inert = closedInert;
+    try {
+      onClosed?.();
+    } finally {
+      task.resolve(true);
+    }
+  };
+  task.onAnimationEnd = (event) => {
+    if (event.target !== element) return;
+    if (animationName && event.animationName !== animationName) return;
+    finish();
+  };
+
+  element.inert = inertWhileClosing;
+  element.classList.add(className);
+  animatedClosures.set(element, task);
+  element.addEventListener('animationend', task.onAnimationEnd);
+  // Fallback for browsers that skip animationend (e.g. interrupted rendering).
+  task.timer = window.setTimeout(finish, duration + 120);
+  return promise;
+}
+
 let toastTimer = null;
 export function showToast(msg, duration = 2200) {
   const box = $('#toast');
   if (!box) return;
   clearTimeout(toastTimer);
   box.textContent = msg;
-  box.hidden = false;
+  setAnimatedVisibility(box, true);
   box.style.animation = 'none';
   void box.offsetHeight;
   box.style.animation = '';
   toastTimer = setTimeout(() => {
-    box.hidden = true;
+    setAnimatedVisibility(box, false, { duration: 280, animationName: 'yamix-toast-exit' });
   }, duration);
 }
 

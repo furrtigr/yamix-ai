@@ -1,6 +1,6 @@
 // Yamix AI — Safe, Zero-Dep In-Chat Word Search (DOM TextNode highlighter, zero innerHTML)
 
-import { $, haptic, showToast } from '../utils/dom.js';
+import { $, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 
 const SKIP_SELECTOR = '.msg-actions, .code-copy-btn, .msg-time, .msg-head-badge, script, style, button';
 
@@ -15,6 +15,7 @@ export function createChatSearch({ getHasMessages, onEnsureChatView }) {
   const thread = $('#thread');
 
   let open = false;
+  let openToken = 0;
   let hits = [];
   let activeIdx = -1;
 
@@ -124,9 +125,14 @@ export function createChatSearch({ getHasMessages, onEnsureChatView }) {
   }
 
   function setOpen(next) {
+    const wasOpen = open;
     open = Boolean(next);
-    if (!bar) return;
-    bar.hidden = !open;
+    if (!bar || wasOpen === open) return;
+    const token = ++openToken;
+    setAnimatedVisibility(bar, open, {
+      duration: 240,
+      animationName: 'yamix-search-exit',
+    });
     triggerBtn?.setAttribute('aria-expanded', String(open));
     if (open) {
       onEnsureChatView?.();
@@ -135,9 +141,12 @@ export function createChatSearch({ getHasMessages, onEnsureChatView }) {
       } else {
         input.placeholder = 'Найти слово в чате…';
       }
-      requestAnimationFrame(() => input.focus());
+      requestAnimationFrame(() => {
+        if (open && token === openToken) input.focus();
+      });
       if (input.value.trim()) runSearch();
     } else {
+      if (document.activeElement === input) input.blur();
       input.value = '';
       clearHighlights();
     }
