@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.9)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.10)
  * Graphite — единственная тема.
  */
 
@@ -1223,6 +1223,39 @@ mark.chat-hit.is-current {
   max-width: 680px;
 }
 
+/* Bottom-corner shortcuts replace the old tab strip. */
+.dock-actions {
+  width: 100%;
+  max-width: 680px;
+  min-height: 64px;
+  margin: 0 auto;
+  padding: 4px 4px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: min-height 180ms var(--motion-snap), opacity 160ms ease, transform 180ms var(--motion-snap), padding 180ms var(--motion-snap);
+}
+
+.dock-action-btn {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 52px;
+  border-radius: 50%;
+  transition: transform 180ms var(--motion-spring), background-color 160ms ease, color 160ms ease;
+}
+.dock-action-btn:active { transform: scale(.92); }
+.dock-settings-btn {
+  background: var(--surface-control);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+}
+.dock-new-chat-btn {
+  background: var(--text);
+  color: var(--ink-inverse);
+}
+
 .composer {
   width: 100%;
   position: relative;
@@ -1935,50 +1968,6 @@ mark.chat-hit.is-current {
   display: none;
 }
 
-/* Bottom Navigation Tabs */
-.bottom-nav {
-  width: 100%;
-  max-width: 340px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 4px 12px 4px;
-}
-
-.nav-tab {
-  min-width: 68px;
-  height: 40px;
-  border-radius: var(--r-pill);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-secondary);
-  transition:
-    background-color var(--dur-med) var(--ease),
-    color var(--dur-fast) var(--ease),
-    transform var(--dur-fast) var(--ease);
-}
-
-.nav-tab.is-active {
-  background: var(--surface-elevated);
-  color: var(--text);
-  box-shadow: none;
-}
-
-.nav-tab:active {
-  transform: scale(0.93);
-}
-
-.nav-tab.is-locked {
-  cursor: default;
-}
-
-.nav-tab.is-locked:active {
-  transform: none;
-}
-
 /* =========================================================================
  * Slide-out History Sidebar Drawer
  * ========================================================================= */
@@ -2582,10 +2571,6 @@ mark.chat-hit.is-current {
     background: var(--chip-bg);
     color: var(--text);
   }
-  .nav-tab:not(.is-active):hover {
-    color: var(--text-secondary);
-    background: var(--chip-bg-soft);
-  }
   .hero:hover .hero-logo {
     opacity: 1;
     transform: translateY(-1px);
@@ -2699,11 +2684,6 @@ mark.chat-hit.is-current {
 
 /* Narrow phone ergonomics (320px) */
 @media (max-width: 350px) {
-  .bottom-nav {
-    padding: 4px 6px;
-    gap: 6px;
-  }
-  .nav-tab { min-width: 58px; }
   .view {
     padding-left: calc(var(--safe-left) + var(--space-3));
     padding-right: calc(var(--safe-right) + var(--space-3));
@@ -2972,7 +2952,6 @@ mark.chat-hit.is-current {
 }
 
 .topbar,
-.bottom-nav,
 .dock {
   transition: background-color var(--motion-settle) var(--motion-snap),
     border-color var(--motion-settle) var(--motion-snap);
@@ -2981,7 +2960,6 @@ mark.chat-hit.is-current {
 /* Every interactive surface gets consistent, restrained feedback. */
 .icon-btn,
 .chat-search-nav,
-.nav-tab,
 .hero-prompt,
 .sheet-btn,
 .confirm-btn,
@@ -3146,10 +3124,6 @@ button:active:not(:disabled) {
 .usage-metric:nth-child(3) { animation-delay: 90ms; }
 .usage-metric:nth-child(4) { animation-delay: 135ms; }
 
-.nav-tab.is-active {
-  box-shadow: inset 0 0 0 1px var(--border);
-  animation: nav-select 240ms var(--motion-spring) both;
-}
 .toast {
   animation: yamix-toast-arrive 300ms var(--motion-spring) both;
 }
@@ -3236,69 +3210,20 @@ button:active:not(:disabled) {
   transition: height 250ms var(--motion-snap), transform 250ms var(--motion-snap);
 }
 
-/* Mobile keyboard: collapse the tab strip and let the composer ride the
-   visual viewport instead of leaving dead space below the focused field. */
-.app[data-keyboard-open="true"] .bottom-nav {
+/* Mobile keyboard: yield the bottom corners to the composer while typing. */
+.app[data-keyboard-open="true"] .dock-actions {
   min-height: 0;
-  max-height: 0;
-  margin-top: -5px;
+  margin-top: -6px;
   padding-top: 0;
   padding-bottom: 0;
   opacity: 0;
-  transform: translateY(10px) scale(0.98);
+  transform: translateY(8px);
   overflow: hidden;
   pointer-events: none;
 }
 .app[data-keyboard-open="true"] .dock {
   gap: 4px;
   padding-bottom: calc(var(--safe-bottom) + 6px);
-}
-.bottom-nav {
-  min-height: 48px;
-  max-height: 56px;
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  overflow: visible;
-  transition: min-height 240ms var(--motion-snap), max-height 240ms var(--motion-snap), opacity 180ms ease,
-    transform 240ms var(--motion-spring), padding 240ms var(--motion-snap), margin 240ms var(--motion-snap);
-}
-
-/* Animated active surface and icon feedback for every tab change. */
-.nav-tab {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background: transparent;
-}
-.nav-tab::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--surface-elevated);
-  opacity: 0;
-  transform: scale(0.76);
-  transition: opacity 240ms var(--motion-snap), transform 340ms var(--motion-spring);
-}
-.nav-tab.is-active {
-  background: transparent;
-  box-shadow: none;
-}
-.nav-tab.is-active::before {
-  opacity: 1;
-  transform: scale(1);
-}
-.nav-tab svg {
-  transition: transform 340ms var(--motion-spring), filter 250ms ease;
-}
-.nav-tab.is-entering svg {
-  animation: nav-icon-arrive 400ms var(--motion-spring) both;
-}
-@keyframes nav-icon-arrive {
-  0% { transform: scale(0.72) translateY(2px); }
-  68% { transform: scale(1.12) translateY(-1px); }
-  100% { transform: scale(1) translateY(0); }
 }
 
 /* Claude-inspired drawer hierarchy; content stays compact and thumb-friendly. */
@@ -3464,7 +3389,8 @@ button:active:not(:disabled) {
   transition: color 180ms ease, transform 220ms var(--motion-spring), opacity 180ms ease;
 }
 .sidebar-more-item:active { transform: translateX(3px) scale(.99); }
-.sidebar-more-item[aria-pressed="true"] { color: var(--accent); }
+.sidebar-more-item[aria-pressed="true"],
+.sidebar-more-item[aria-current="page"] { color: var(--accent); }
 .sidebar-more-item[aria-label*="скоро"] { opacity: .84; }
 .sidebar-soon {
   margin-left: auto;
@@ -3550,8 +3476,8 @@ button:active:not(:disabled) {
   .confirm-dialog { padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nav-tab.is-entering svg { animation: none !important; }
-  .app, .bottom-nav { transition-duration: 0.01ms !important; }
+  .app { transition-duration: 0.01ms !important; }
+  .dock-actions { transition-duration: 0.01ms !important; }
 }
 
 /* UI v1.5.13 refinements requested after the phone preview. */

@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.9)
+// Yamix AI — Thin Orchestrator (UI v1.0.10)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.9';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.10';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -24,7 +24,6 @@ const els = {
   greetingText: $('#greetingText'),
   themeMeta: document.querySelector('meta[name="theme-color"]'),
   schemeMeta: document.querySelector('meta[name="color-scheme"]'),
-  navTabs: Array.from(document.querySelectorAll('.nav-tab')),
   usageChats: $('#usageChats'),
   usageMessages: $('#usageMessages'),
   usageStorage: $('#usageStorage'),
@@ -242,29 +241,22 @@ function renderUsage() {
 // ---------------------------------------------------------------------------
 // Navigation Views (Chat <-> Usage)
 // ---------------------------------------------------------------------------
-function syncNavTabs(activeTab = activeView) {
-  for (const btn of els.navTabs) {
-    const active = btn.dataset.tab === activeTab;
-    const wasActive = btn.classList.contains('is-active');
-    btn.classList.toggle('is-active', active);
-    if (active) {
-      btn.setAttribute('aria-current', 'page');
-      if (!wasActive) {
-        btn.classList.remove('is-entering');
-        void btn.offsetWidth;
-        btn.classList.add('is-entering');
-        window.setTimeout(() => btn.classList.remove('is-entering'), 420);
-      }
-    } else {
-      btn.removeAttribute('aria-current');
-      btn.classList.remove('is-entering');
-    }
+function syncSectionLinks(activeSection = activeView) {
+  const sidebarUsage = $('#sidebarUsageBtn');
+  const sidebarSettings = $('#sidebarSettingsBtn');
+  if (sidebarUsage) {
+    if (activeSection === 'usage') sidebarUsage.setAttribute('aria-current', 'page');
+    else sidebarUsage.removeAttribute('aria-current');
+  }
+  if (sidebarSettings) {
+    if (activeSection === 'settings') sidebarSettings.setAttribute('aria-current', 'page');
+    else sidebarSettings.removeAttribute('aria-current');
   }
 }
 
 function openSettingsSheet() {
   composer.closePopovers();
-  syncNavTabs('settings');
+  syncSectionLinks('settings');
   settings.setOpen(true);
 }
 
@@ -281,7 +273,7 @@ function switchTab(tab) {
   }
   if (settings.isOpen()) settings.setOpen(false);
   if (activeView === tab) {
-    syncNavTabs(tab);
+    syncSectionLinks(tab);
     if (tab === 'usage') renderUsage();
     return;
   }
@@ -305,7 +297,7 @@ function switchTab(tab) {
   els.usageView.classList.toggle('is-active', isUsage);
   if (!isChat && chatSearch?.isOpen()) chatSearch.setOpen(false);
 
-  syncNavTabs(tab);
+  syncSectionLinks(tab);
   syncHeaderAndHero();
   if (isUsage) renderUsage();
 }
@@ -509,7 +501,7 @@ const chatSearch = createChatSearch({
 
 const settings = createSettings({
   store,
-  onClose: () => syncNavTabs(activeView),
+  onClose: () => syncSectionLinks(activeView),
   onAfterClear: () => startNewChat(),
   onAfterImport: async () => {
     sidebar.render();
@@ -551,6 +543,8 @@ const sidebar = createSidebar({
     syncHeaderAndHero();
   },
   onNewChat: () => startNewChat(),
+  onUsage: () => switchTab('usage'),
+  onSettings: () => openSettingsSheet(),
 });
 
 const composer = createComposer({
@@ -562,6 +556,16 @@ const composer = createComposer({
     if (activeView !== 'chat') switchTab('chat');
     voice.start('inline');
   },
+});
+
+$('#dockSettingsBtn')?.addEventListener('click', () => {
+  haptic(6);
+  if (settings.isOpen()) settings.setOpen(false);
+  else openSettingsSheet();
+});
+$('#dockNewChatBtn')?.addEventListener('click', () => {
+  haptic(7);
+  startNewChat();
 });
 
 // ---------------------------------------------------------------------------
@@ -649,9 +653,6 @@ els.voiceDoneBtn.addEventListener('click', () => voice.stop({ action: 'insert' }
 // ---------------------------------------------------------------------------
 // The time-aware greeting is informational; tapping it does not change it.
 
-for (const tab of els.navTabs) {
-  tab.addEventListener('click', () => switchTab(tab.dataset.tab));
-}
 
 let viewportBaseline = window.visualViewport?.height || window.innerHeight;
 let viewportUpdateFrame = 0;
