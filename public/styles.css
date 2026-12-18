@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.8)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.9)
  * Graphite — единственная тема.
  */
 
@@ -1231,12 +1231,17 @@ mark.chat-hit.is-current {
   border: 1px solid var(--composer-border);
   border-radius: var(--r-xl);
   box-shadow: var(--shadow-composer);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3) 0;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "left input right";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "attach"
+    "voice"
+    "input"
+    "controls"
+    "hint";
   align-items: center;
-  column-gap: var(--space-2);
+  column-gap: 0;
   row-gap: 0;
   transition:
     border-color var(--dur-fast) var(--ease),
@@ -1244,7 +1249,7 @@ mark.chat-hit.is-current {
     border-radius var(--dur-med) var(--ease);
 }
 
-/* Collapsed pill: only [+ input mic] — auxiliary rows stay out of the grid */
+/* Compact composer: attachments above input, utility buttons in the footer. */
 .composer[data-expanded="false"] .attachments,
 .composer[data-expanded="false"] .composer-status-strip,
 .composer[data-expanded="false"] .voice-bar,
@@ -1254,17 +1259,16 @@ mark.chat-hit.is-current {
 
 /* Expanded (focused / filled): Claude-style two-row card — input on top, controls below */
 .composer[data-expanded="true"] {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
-    "attach attach"
-    "voice voice"
-    "input input"
-    "strip strip"
-    "left right"
-    "hint hint";
-  column-gap: var(--space-2);
-  row-gap: var(--space-1);
-  padding: var(--space-3);
+    "attach"
+    "voice"
+    "input"
+    "controls"
+    "hint";
+  column-gap: 0;
+  row-gap: 0;
+  padding: var(--space-2) var(--space-3) 0;
   border-radius: var(--r-xl);
   border-color: var(--border-strong);
 }
@@ -1279,8 +1283,8 @@ mark.chat-hit.is-current {
 
 /* Recording state: compact dictation bar above the live input, controls hidden */
 .composer[data-recording="true"] .composer-status-strip,
-.composer[data-recording="true"] .controls-left,
-.composer[data-recording="true"] .controls-right {
+.composer[data-recording="true"] .composer-controls,
+.composer[data-recording="true"] .primary-btn {
   display: none;
 }
 
@@ -1310,7 +1314,7 @@ mark.chat-hit.is-current {
   gap: 8px;
   min-width: 0;
   overflow-x: auto;
-  padding: 2px 4px 6px;
+  padding: 2px 4px 1px;
   scrollbar-width: none;
   overscroll-behavior-inline: contain;
   scroll-snap-type: x proximity;
@@ -1433,15 +1437,17 @@ mark.chat-hit.is-current {
 /* Textarea */
 .composer-input-wrap {
   grid-area: input;
+  position: relative;
   min-width: 0;
+  min-height: 48px;
   display: flex;
   align-items: center;
-  padding: 0 4px;
+  padding: 0 44px 0 4px;
 }
 
 .composer[data-expanded="true"] .composer-input-wrap {
   align-items: flex-start;
-  padding: var(--space-3) var(--space-2) var(--space-1);
+  padding: 2px 44px 6px 2px;
 }
 
 .composer[data-expanded="true"] .composer-input {
@@ -1484,8 +1490,9 @@ mark.chat-hit.is-current {
   padding: 0 4px;
 }
 
+.composer-status-strip,
 .composer-status-strip[hidden] {
-  display: none;
+  display: none !important;
 }
 
 .composer[data-expanded="true"] .composer-status-strip {
@@ -1530,29 +1537,100 @@ mark.chat-hit.is-current {
   line-height: 1;
 }
 
-/* Controls */
+/* Composer footer: plus on the left, upcoming model picker on the right. */
 .composer-controls {
-  display: contents;
-}
-
-.controls-left {
-  grid-area: left;
+  grid-area: controls;
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 60px;
+  margin: 0 calc(-1 * var(--space-3));
+  padding: 8px var(--space-3) 10px;
+  border-top: 1px solid var(--border);
+}
+
+.controls-left,
+.controls-right {
+  display: flex;
+  align-items: center;
   min-width: 0;
 }
 
-.composer[data-expanded="true"] .controls-left,
-.composer[data-expanded="true"] .controls-right {
-  margin-top: var(--space-3);
+.controls-right {
+  justify-content: flex-end;
 }
 
-.controls-right {
-  grid-area: right;
+.model-picker-wrap {
+  position: relative;
   display: flex;
   align-items: center;
+}
+
+.model-picker {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 7px;
+  padding: 0 4px 0 12px;
+  border-radius: var(--r-sm);
+  color: var(--text-muted);
+  opacity: .76;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.model-picker:active {
+  background: var(--surface-hover);
+}
+
+.coming-soon-tooltip {
+  position: absolute;
+  z-index: 80;
+  right: 0;
+  bottom: calc(100% + 12px);
+  min-width: 164px;
+  height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: #f7f7f7;
+  color: #252525;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+  font-size: 15px;
+  white-space: nowrap;
+  animation: model-tooltip-in 150ms var(--motion-snap) both;
+}
+
+.coming-soon-tooltip[hidden] { display: none; }
+.coming-soon-tooltip::after {
+  content: '';
+  position: absolute;
+  right: 26px;
+  bottom: -8px;
+  width: 16px;
+  height: 16px;
+  background: #f7f7f7;
+  transform: rotate(45deg);
+  border-radius: 2px;
+}
+.coming-soon-tooltip svg,
+.coming-soon-tooltip span {
+  position: relative;
+  z-index: 1;
+}
+.coming-soon-tooltip.is-closing {
+  pointer-events: none;
+  animation: yamix-popover-exit 110ms cubic-bezier(.4, 0, .7, .25) both;
+}
+
+@keyframes model-tooltip-in {
+  from { opacity: 0; transform: translateY(5px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .circle-btn {
@@ -1592,21 +1670,29 @@ mark.chat-hit.is-current {
 
 /* Primary action orb: Voice <-> Send <-> Stop */
 .primary-btn {
-  background: var(--text);
-  color: var(--ink-inverse);
+  position: absolute;
+  right: 0;
+  bottom: 5px;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
 }
 
 /* Voice (dictation) orb: dark circle + light-gray contour mic (Claude reference) */
 .primary-btn[data-mode="voice"] {
-  background: var(--surface-control);
-  color: var(--voice-ink);
+  background: transparent;
+  color: var(--text-secondary);
 }
 
 .primary-btn[data-mode="voice"]:active {
   background: var(--surface-hover);
 }
 
-.primary-btn .icon-send {
+.primary-btn .icon-send,
+.primary-btn .icon-stop {
   display: none;
 }
 
@@ -1615,6 +1701,15 @@ mark.chat-hit.is-current {
 }
 
 .primary-btn[data-mode="send"] .icon-send {
+  display: block;
+}
+
+.primary-btn[data-mode="stop"] .icon-mic,
+.primary-btn[data-mode="stop"] .icon-send {
+  display: none;
+}
+
+.primary-btn[data-mode="stop"] .icon-stop {
   display: block;
 }
 
@@ -2974,8 +3069,9 @@ button:active:not(:disabled) {
   transition: transform 220ms var(--motion-spring), background-color 180ms var(--motion-snap), box-shadow 220ms var(--motion-snap);
 }
 .primary-btn:active {
-  transform: scale(0.9) rotate(-4deg);
-  box-shadow: 0 0 0 5px var(--accent-soft);
+  transform: scale(0.92);
+  box-shadow: none;
+  background: var(--surface-hover);
 }
 
 /* Staggered, short entrances make sheets and menus feel intentional. */

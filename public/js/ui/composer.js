@@ -20,6 +20,8 @@ export function createComposer({
 
   const addBtn = $('#addBtn');
   const primaryBtn = $('#primaryBtn');
+  const modelPicker = $('#modelPicker');
+  const modelTooltip = $('#modelComingSoon');
   const popoverBackdrop = $('#popoverBackdrop');
   const attachMenu = $('#attachMenu');
 
@@ -34,6 +36,7 @@ export function createComposer({
   let mobileKeyboardDismissed = false;
   let expansionTimer = 0;
   let generating = false;
+  let modelTooltipTimer = 0;
 
   function hideStatusStrip() {
     if (statusStrip.hidden) {
@@ -114,6 +117,24 @@ export function createComposer({
     }
 
     renderStatusStrip();
+  }
+
+  function hideModelTooltip() {
+    window.clearTimeout(modelTooltipTimer);
+    if (!modelTooltip || modelTooltip.hidden) return;
+    modelPicker?.setAttribute('aria-expanded', 'false');
+    setAnimatedVisibility(modelTooltip, false, {
+      duration: 110,
+      animationName: 'yamix-popover-exit',
+    });
+  }
+
+  function showModelTooltip() {
+    if (!modelTooltip) return;
+    window.clearTimeout(modelTooltipTimer);
+    modelPicker?.setAttribute('aria-expanded', 'true');
+    setAnimatedVisibility(modelTooltip, true);
+    modelTooltipTimer = window.setTimeout(hideModelTooltip, 2000);
   }
 
   function resizeTextarea() {
@@ -447,6 +468,20 @@ export function createComposer({
     if (primaryBtn.dataset.mode === 'stop') { onStop?.(); return; }
     if (primaryBtn.dataset.mode === 'send') triggerSend();
     else onStartVoice?.();
+  });
+
+  modelPicker?.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    showModelTooltip();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (modelTooltip?.hidden) return;
+    if (modelTooltip?.contains(event.target) || modelPicker?.contains(event.target)) return;
+    hideModelTooltip();
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') hideModelTooltip();
   });
 
   // Drag & Drop support
