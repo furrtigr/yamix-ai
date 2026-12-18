@@ -9,6 +9,7 @@ export function createComposer({
   lightbox,
   onSend,
   onStartVoice,
+  onStop,
 }) {
   const composer = $('#composer');
   const input = $('#promptInput');
@@ -32,6 +33,7 @@ export function createComposer({
   let attachmentsRenderToken = 0;
   let mobileKeyboardDismissed = false;
   let expansionTimer = 0;
+  let generating = false;
 
   function hideStatusStrip() {
     if (statusStrip.hidden) {
@@ -97,12 +99,18 @@ export function createComposer({
     }
     composer.dataset.motionReady = 'true';
 
-    if (hasText || hasAttachments) {
+    if (generating) {
+      primaryBtn.dataset.mode = 'stop';
+      primaryBtn.setAttribute('aria-label', 'Остановить генерацию');
+      primaryBtn.title = 'Остановить';
+    } else if (hasText || hasAttachments) {
       primaryBtn.dataset.mode = 'send';
       primaryBtn.setAttribute('aria-label', 'Отправить сообщение');
+      primaryBtn.title = 'Отправить';
     } else {
       primaryBtn.dataset.mode = 'voice';
       primaryBtn.setAttribute('aria-label', 'Голосовой ввод');
+      primaryBtn.title = 'Голосовой ввод';
     }
 
     renderStatusStrip();
@@ -358,6 +366,7 @@ export function createComposer({
   }
 
   function triggerSend() {
+    if (generating) return;
     const text = input.value.trim();
     if (!text && !attachments.length) return;
     const pending = [...attachments];
@@ -427,6 +436,7 @@ export function createComposer({
   // Tap (empty) starts dictation; tap (filled) saves the message locally.
   primaryBtn.addEventListener('click', () => {
     closePopovers();
+    if (primaryBtn.dataset.mode === 'stop') { onStop?.(); return; }
     if (primaryBtn.dataset.mode === 'send') triggerSend();
     else onStartVoice?.();
   });
@@ -495,6 +505,8 @@ export function createComposer({
     clearAttachments,
     closePopovers,
     hasOpenPopover: () => Boolean(openPopover),
+    setGenerating: (on) => { generating = Boolean(on); syncState(); },
+    isGenerating: () => generating,
     syncFromStore: () => {
           syncState();
     },

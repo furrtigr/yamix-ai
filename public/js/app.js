@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.5)
+// Yamix AI — Thin Orchestrator (UI v1.0.6)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.5';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.6';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -12,6 +12,8 @@ import { createThread } from './ui/thread.js';
 import { createChatSearch } from './ui/search.js';
 import { createSidebar } from './ui/sidebar.js';
 import { createSettings } from './ui/settings.js';
+import { tryLocal } from './local-engine.js';
+import { streamChat, blobToDataUrl } from './chat-api.js';
 
 const els = {
   app: $('#app'),
@@ -309,67 +311,181 @@ function switchTab(tab) {
 }
 
 // ---------------------------------------------------------------------------
-// Save each message locally and show an explicit local-only notice.
+// Local-first chat: deterministic commands stay on-device; everything else
+// uses the same-origin streaming edge gateway with bounded sequential retries.
 // ---------------------------------------------------------------------------
+let generationController = null;
+let generationChatId = null;
+
+function stopGeneration() {
+  if (!generationController) return;
+  generationController.abort();
+}
+
+function wait(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const id = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(id);
+      reject(new DOMException('Aborted', 'AbortError'));
+    }, { once: true });
+  });
+}
+
 async function handleSend({ text, attachments }) {
   haptic(10);
   const chat = await store.ensureActiveChat(text || attachments[0]?.name || 'Новый чат');
   let savedBytes = 0;
   let mediaTokens = 0;
   const storedAttachments = [];
-
   for (const att of attachments) {
     const blobId = att.blob ? uid('blob') : null;
     if (blobId) await store.putBlob(blobId, att.blob);
     savedBytes += Math.max(0, (att.originalSize || 0) - (att.size || 0));
     mediaTokens += att.kind === 'image' ? 260 : att.textSnippet ? Math.min(2500, estimateTokens(att.textSnippet)) : 80;
     storedAttachments.push({
-      id: att.id,
-      kind: att.kind,
-      blobId,
-      name: att.name,
-      mimeType: att.mimeType,
-      size: att.size,
-      originalSize: att.originalSize,
-      width: att.width,
-      height: att.height,
-      compressed: att.compressed,
-      textSnippet: att.textSnippet,
-      truncated: att.truncated,
+      id: att.id, kind: att.kind, blobId, name: att.name, mimeType: att.mimeType,
+      size: att.size, originalSize: att.originalSize, width: att.width, height: att.height,
+      compressed: att.compressed, textSnippet: att.textSnippet, truncated: att.truncated,
     });
   }
 
   const userMsg = {
-    id: uid('msg'),
-    role: 'user',
-    text,
+    id: uid('msg'), role: 'user', text,
     tokens: estimateTokens(text) + mediaTokens,
-    attachments: storedAttachments,
-    ts: Date.now(),
+    attachments: storedAttachments, ts: Date.now(),
   };
-
   await store.addMessage(chat.id, userMsg);
-
-  const localStatusMsg = {
-    id: uid('msg'),
-    role: 'local',
-    kind: 'local_status',
-    tokens: 0,
-    ts: Date.now(),
-    meta: {
-      estTokens: userMsg.tokens,
-      savedBytes,
-    },
-  };
-
-  await store.addMessage(chat.id, localStatusMsg);
-  await thread.renderChat(store.getChat());
+  const current = store.getChat(chat.id);
+  await thread.renderChat(current);
   chatSearch.refresh();
   thread.scrollToBottom(true);
   syncHeaderAndHero();
+
+  // Cheap, deterministic tasks never leave the device.
+  const localAnswer = tryLocal(text);
+  const assistantMsg = {
+    id: uid('msg'), role: 'assistant', text: localAnswer || '', tokens: 0,
+    ts: Date.now(), modelLabel: 'Yamix', durationMs: 0,
+    meta: { savedBytes, local: Boolean(localAnswer) },
+  };
+  await store.addMessage(chat.id, assistantMsg);
+  generationChatId = chat.id;
+  if (localAnswer) {
+    assistantMsg.durationMs = Math.max(1, Date.now() - userMsg.ts);
+    assistantMsg.tokens = estimateTokens(localAnswer);
+    await store.updateMessage(chat.id, assistantMsg.id, assistantMsg);
+    await thread.renderChat(store.getChat(chat.id));
+    thread.scrollToBottom(true);
+    return;
+  }
+
+  const controller = new AbortController();
+  generationController = controller;
+  composer.setGenerating(true);
+  const startedAt = Date.now();
+  let lastPaint = 0;
+  let finalMeta = null;
+  try {
+    const prior = current.messages
+      .filter((m) => m.id !== userMsg.id && (m.role === 'user' || m.role === 'assistant'))
+      .slice(-18)
+      .map((m) => {
+        let content = m.text || '';
+        for (const a of m.attachments || []) {
+          if (a.textSnippet) content += `\n\n[Файл ${a.name}: ${a.textSnippet.slice(0, 5000)}]`;
+        }
+        return { role: m.role, content };
+      });
+    let userContent = text || '';
+    for (const a of storedAttachments) {
+      if (a.kind === 'file') {
+        userContent += `\n\n[Вложение: ${a.name}]${a.textSnippet ? `\n${a.textSnippet.slice(0, 5000)}` : ' (содержимое этого формата не извлечено)'}`;
+      }
+    }
+    const messages = [...prior, { role: 'user', content: userContent || (storedAttachments.some((a) => a.kind === 'image') ? 'Опиши загруженное изображение.' : 'Проанализируй вложение.') }];
+    const images = [];
+    for (const a of storedAttachments.filter((x) => x.kind === 'image').slice(0, 1)) {
+      if (!a.blobId) continue;
+      const url = await store.getBlobUrl(a.blobId);
+      if (!url) continue;
+      const blob = await fetch(url).then((r) => r.blob());
+      const dataUrl = await blobToDataUrl(blob);
+      if (dataUrl) images.push(dataUrl);
+    }
+
+    let answer = '';
+    let succeeded = false;
+    let lastError = null;
+    for (let attempt = 0; attempt <= 2; attempt++) {
+      if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      answer = '';
+      try {
+        finalMeta = await streamChat({
+          messages,
+          images,
+          memory: store.getPrefs().memory || '',
+          signal: controller.signal,
+          onDelta: (_delta, full) => {
+            answer = full;
+            const now = Date.now();
+            if (now - lastPaint >= 90) {
+              lastPaint = now;
+              assistantMsg.text = answer;
+              assistantMsg.durationMs = now - startedAt;
+              store.updateMessage(chat.id, assistantMsg.id, { text: answer, durationMs: assistantMsg.durationMs });
+              if (store.getActiveChatId() === chat.id) thread.renderChat(store.getChat(chat.id));
+            }
+          },
+        });
+        answer = finalMeta.text || answer;
+        succeeded = true;
+        break;
+      } catch (err) {
+        lastError = err;
+        if (controller.signal.aborted || err?.name === 'AbortError') throw err;
+        const retryable = !/^HTTP 4(?!08|29)/.test(err.message || '');
+        if (attempt >= 2 || !retryable) break;
+        await wait(attempt === 0 ? 350 : 900, controller.signal);
+      }
+    }
+
+    if (succeeded && answer.trim()) {
+      assistantMsg.text = answer.trim();
+      assistantMsg.tokens = estimateTokens(assistantMsg.text);
+      assistantMsg.durationMs = Date.now() - startedAt;
+      assistantMsg.provider = finalMeta?.provider || '';
+    } else if (answer.trim()) {
+      assistantMsg.text = `${answer.trim()}\n\n_Соединение прервано. Отправьте запрос ещё раз, чтобы продолжить._`;
+      assistantMsg.tokens = estimateTokens(assistantMsg.text);
+    } else {
+      assistantMsg.text = `Не удалось получить ответ после нескольких попыток. Проверьте соединение и отправьте запрос ещё раз.\n\n_${String(lastError?.message || 'Провайдер временно недоступен').slice(0, 180)}_`;
+    }
+    await store.updateMessage(chat.id, assistantMsg.id, assistantMsg);
+  } catch (err) {
+    if (err?.name !== 'AbortError') {
+      assistantMsg.text = `Не удалось выполнить запрос: ${String(err?.message || err).slice(0, 180)}.\n\nПопробуйте отправить его ещё раз.`;
+      await store.updateMessage(chat.id, assistantMsg.id, assistantMsg);
+    } else if (assistantMsg.text.trim()) {
+      assistantMsg.text = `${assistantMsg.text}\n\n_Генерация остановлена._`;
+      await store.updateMessage(chat.id, assistantMsg.id, assistantMsg);
+    } else {
+      await store.deleteMessageFrom(chat.id, assistantMsg.id);
+    }
+  } finally {
+    if (generationController === controller) generationController = null;
+    if (generationChatId === chat.id) generationChatId = null;
+    composer.setGenerating(false);
+    if (store.getActiveChatId() === chat.id) {
+      await thread.renderChat(store.getChat(chat.id));
+      thread.scrollToBottom(true);
+    }
+    chatSearch.refresh();
+  }
 }
 
 async function startNewChat() {
+  stopGeneration();
   stopSpeaking();
   chatSearch.reset();
   store.setActiveChat(null);
@@ -427,6 +543,7 @@ const thread = createThread({
 const sidebar = createSidebar({
   store,
   onSelectChat: async (chatId) => {
+    stopGeneration();
     chatSearch.reset();
     store.setActiveChat(chatId);
     switchTab('chat');
@@ -440,6 +557,7 @@ const composer = createComposer({
   store,
   lightbox,
   onSend: handleSend,
+  onStop: stopGeneration,
   onStartVoice: () => {
     if (activeView !== 'chat') switchTab('chat');
     voice.start('inline');
