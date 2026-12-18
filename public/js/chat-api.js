@@ -1,11 +1,11 @@
 // Yamix AI — Streaming client for /api/chat (SSE, abortable)
 
-export async function streamChat({ messages, images = [], memory = '', signal, onDelta }) {
+export async function streamChat({ messages, images = [], signal, onDelta }) {
   const res = await fetch('/api/chat', {
     method: 'POST',
     signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages, images, memory }),
+    body: JSON.stringify({ messages, images }),
   });
   if (!res.ok || !res.body) {
     let detail = '';

@@ -1,4 +1,4 @@
-// Yamix AI — Local-first State + IndexedDB persistence (chats, attachments, memory, settings)
+// Yamix AI — Local-first State + IndexedDB persistence (chats, attachments, settings)
 // Zero-cost, instant offline boot, private by default.
 
 import { uid, clampText, setHapticsEnabled } from './utils/dom.js';
@@ -15,7 +15,6 @@ const DEFAULT_PREFS = {
   compressImages: true,
   autoScroll: true,
   displayName: '',
-  memory: '',
   voiceLang: 0,
 };
 
@@ -371,7 +370,6 @@ export function createStore() {
         exportedAt: new Date().toISOString(),
         prefs: {
           theme: prefs.theme,
-          memory: prefs.memory,
         },
         chats: chats.map((c) => ({
           ...c,
@@ -399,9 +397,6 @@ export function createStore() {
       else chats.push(incoming);
       await saveChat(incoming);
       added++;
-    }
-    if (data.prefs?.memory && typeof data.prefs.memory === 'string' && !prefs.memory) {
-      updatePrefs({ memory: data.prefs.memory });
     }
     chats.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     emit('chats');

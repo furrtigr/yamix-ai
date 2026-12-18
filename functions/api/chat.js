@@ -119,9 +119,6 @@ function streamFromText(text, provider, model) {
 function buildMessages(input) {
   const raw = Array.isArray(input.messages) ? input.messages.slice(-MAX_MESSAGES) : [];
   const messages = [{ role: 'system', content: SYSTEM_PROMPT }];
-  if (typeof input.memory === 'string' && input.memory.trim()) {
-    messages.push({ role: 'system', content: `Память пользователя (кратко): ${input.memory.trim().slice(0, 1200)}` });
-  }
   for (const m of raw) {
     if (!m || (m.role !== 'user' && m.role !== 'assistant')) continue;
     const content = String(m.content || '').slice(0, MAX_CHARS_PER_MSG);

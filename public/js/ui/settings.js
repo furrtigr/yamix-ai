@@ -13,7 +13,6 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   const scrollToggle = $('#optAutoScroll');
 
   const displayNameInput = $('#displayNameInput');
-  const memoryInput = $('#memoryInput');
   const statsBox = $('#settingsStats');
 
   const exportBtn = $('#exportBtn');
@@ -63,9 +62,6 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     if (displayNameInput && document.activeElement !== displayNameInput) {
       displayNameInput.value = prefs.displayName || '';
     }
-    if (memoryInput && document.activeElement !== memoryInput) {
-      memoryInput.value = prefs.memory || '';
-    }
 
     const usage = store.getStats();
     $('#usageChats')?.replaceChildren(document.createTextNode(String(usage.chats)));
@@ -93,10 +89,6 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
 
   displayNameInput?.addEventListener('input', () => {
     store.updatePrefs({ displayName: displayNameInput.value.trim() });
-  });
-
-  memoryInput?.addEventListener('input', () => {
-    store.updatePrefs({ memory: memoryInput.value });
   });
 
   exportBtn?.addEventListener('click', () => {
