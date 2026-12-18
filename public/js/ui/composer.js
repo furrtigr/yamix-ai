@@ -39,6 +39,35 @@ export function createComposer({
   let generating = false;
   let modelTooltipTimer = 0;
 
+  // --- Drafts: composer text is persisted per chat and survives reloads -----
+  let draftChatId = null; // null -> '__global__' (chat not created yet)
+  let draftTimer = 0;
+  let draftReady = false; // no autosave until the first explicit context load
+
+  function flushDraft() {
+    window.clearTimeout(draftTimer);
+    draftTimer = 0;
+    if (!draftReady) return;
+    store.saveDraft(draftChatId, input.value);
+  }
+
+  function scheduleDraftSave() {
+    if (!draftReady) return;
+    window.clearTimeout(draftTimer);
+    draftTimer = window.setTimeout(flushDraft, 400);
+  }
+
+  function setDraftContext(chatId) {
+    if (draftReady) flushDraft(); // persist what was typed under the previous context
+    draftReady = true;
+    draftChatId = chatId || null;
+    const saved = store.loadDraft(draftChatId);
+    if (input.value !== saved) {
+      input.value = saved;
+      resizeTextarea();
+    }
+  }
+
   function hideStatusStrip() {
     if (statusStrip.hidden) {
       statusStrip.textContent = '';
@@ -103,6 +132,10 @@ export function createComposer({
       }, 380);
     }
     composer.dataset.motionReady = 'true';
+
+    // Persist typing as a draft (debounced) for every state change that
+    // touches the input — including programmatic setValue from voice/edit.
+    scheduleDraftSave();
 
     if (generating) {
       primaryBtn.dataset.mode = 'stop';
@@ -409,6 +442,7 @@ export function createComposer({
     const pending = [...attachments];
     input.value = '';
     clearAttachments(true);
+    store.clearDraft(draftChatId);
     resizeTextarea();
     onSend?.({ text, attachments: pending });
   }
@@ -559,6 +593,8 @@ export function createComposer({
     clearAttachments,
     closePopovers,
     hasOpenPopover: () => Boolean(openPopover),
+    setDraftContext,
+    flushDraft,
     setGenerating: (on) => { generating = Boolean(on); syncState(); },
     isGenerating: () => generating,
     syncFromStore: () => {

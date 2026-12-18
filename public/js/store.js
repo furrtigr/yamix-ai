@@ -8,6 +8,9 @@ const DB_VERSION = 1;
 const STORE_CHATS = 'chats';
 const STORE_BLOBS = 'blobs';
 const PREFS_KEY = 'yamix_prefs_v1';
+const DRAFTS_KEY = 'yamix_drafts_v1';
+const DRAFT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // drafts live 30 days
+const DRAFT_MAX_CHARS = 8000; // mirrors the gateway per-message cap
 
 const DEFAULT_PREFS = {
   theme: 'graphite',
@@ -46,6 +49,39 @@ function persistPrefs(prefs) {
   } catch {
     // ignore storage quota / private mode
   }
+}
+
+// --- Drafts (composer text per chat, survives reloads) ---------------------
+function loadDrafts() {
+  try {
+    const raw = localStorage.getItem(DRAFTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function persistDrafts(drafts) {
+  try {
+    localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts));
+    return true;
+  } catch {
+    return false; // quota / private mode — draft stays in memory for this session
+  }
+}
+
+function pruneDrafts(drafts) {
+  const now = Date.now();
+  let removed = 0;
+  for (const [key, entry] of Object.entries(drafts)) {
+    const stale = !entry || typeof entry.text !== 'string' || now - (entry.ts || 0) > DRAFT_MAX_AGE_MS;
+    if (stale) {
+      delete drafts[key];
+      removed++;
+    }
+  }
+  return removed;
 }
 
 function openDB() {
@@ -94,6 +130,9 @@ export function createStore() {
   const prefs = loadPrefs();
   persistPrefs(prefs); // normalise + strip legacy keys after migrations
   setHapticsEnabled(prefs.haptics);
+  const drafts = loadDrafts();
+  pruneDrafts(drafts);
+  persistDrafts(drafts);
 
   /** @type {Array<any>} */
   let chats = [];
@@ -116,11 +155,85 @@ export function createStore() {
     if (db) {
       const all = await idbOp(db, STORE_CHATS, 'readonly', (s) => s.getAll());
       if (Array.isArray(all)) {
-        chats = all.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        // Reliable storage: skip corrupted records instead of crashing boot.
+        chats = all
+          .filter((c) => c && typeof c.id === 'string' && Array.isArray(c.messages))
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       }
       storageReady = true;
     }
+    // Best-effort: ask the browser not to evict our data under storage pressure.
+    requestPersistence().then((ok) => {
+      persisted = Boolean(ok);
+      emit('quota');
+    });
     emit('init');
+  }
+
+  // --- Drafts ---------------------------------------------------------------
+  function saveDraft(chatId, text) {
+    const key = chatId || '__global__';
+    const clean = String(text || '').slice(0, DRAFT_MAX_CHARS);
+    try {
+      if (!clean.trim()) delete drafts[key];
+      else drafts[key] = { text: clean, ts: Date.now() };
+      pruneDrafts(drafts);
+      persistDrafts(drafts);
+    } catch {
+      // memory-only fallback
+    }
+  }
+
+  function loadDraft(chatId) {
+    const key = chatId || '__global__';
+    const entry = drafts[key];
+    return entry && typeof entry.text === 'string' ? entry.text : '';
+  }
+
+  function clearDraft(chatId) {
+    saveDraft(chatId, '');
+  }
+
+  // --- Storage quota (navigator.storage) -----------------------------------
+  let persisted = false;
+  let quotaCache = null;
+
+  async function requestPersistence() {
+    try {
+      if (!navigator.storage) return false;
+      if (navigator.storage.persisted && (await navigator.storage.persisted())) return true;
+      if (!navigator.storage.persist) return false;
+      return await navigator.storage.persist();
+    } catch {
+      return false;
+    }
+  }
+
+  async function getQuota() {
+    try {
+      if (!navigator.storage?.estimate) return quotaCache;
+      const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+      let isPersisted = persisted;
+      try {
+        if (navigator.storage.persisted) isPersisted = await navigator.storage.persisted();
+      } catch {
+        // keep last known flag
+      }
+      persisted = isPersisted;
+      quotaCache = {
+        usage,
+        quota,
+        percent: quota > 0 ? Math.min(100, Math.round((usage / quota) * 100)) : 0,
+        persisted: isPersisted,
+      };
+      return quotaCache;
+    } catch {
+      return quotaCache;
+    }
+  }
+
+  function isPersisted() {
+    return persisted;
   }
 
   function getPrefs() {
@@ -366,6 +479,7 @@ export function createStore() {
     return JSON.stringify(
       {
         app: 'yamix-ai',
+        kind: 'yamix-archive',
         schema: 1,
         exportedAt: new Date().toISOString(),
         prefs: {
@@ -427,5 +541,12 @@ export function createStore() {
     getStats,
     exportAll,
     importAll,
+    saveDraft,
+    loadDraft,
+    clearDraft,
+    getQuota,
+    requestPersistence,
+    isPersisted,
+    isStorageReady: () => storageReady,
   };
 }

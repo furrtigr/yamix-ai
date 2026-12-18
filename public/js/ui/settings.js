@@ -52,6 +52,38 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     else if (wasOpen) onClose?.();
   }
 
+  function renderQuota() {
+    const meter = $('#quotaMeter');
+    const fill = $('#quotaFill');
+    const text = $('#quotaText');
+    if (!meter || !fill || !text) return;
+
+    if (!store.isStorageReady()) {
+      meter.hidden = false;
+      meter.classList.add('is-warn');
+      fill.style.width = '100%';
+      fill.classList.add('is-high');
+      text.textContent = 'Локальное хранилище недоступно — история может не пережить перезагрузку.';
+      return;
+    }
+
+    store.getQuota().then((q) => {
+      if (!q || !q.quota) {
+        meter.hidden = true;
+        return;
+      }
+      meter.hidden = false;
+      meter.classList.remove('is-warn');
+      fill.style.width = `${Math.max(2, q.percent)}%`;
+      fill.classList.toggle('is-high', q.percent >= 80);
+      text.textContent =
+        `${formatBytes(q.usage)} из ${formatBytes(q.quota)} (${q.percent}%) · ` +
+        (q.persisted ? 'защищено от автоочистки' : 'может быть очищено браузером при нехватке места');
+    }).catch(() => {
+      meter.hidden = true;
+    });
+  }
+
   function syncUI() {
     const prefs = store.getPrefs();
 
@@ -77,6 +109,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
         (pct > 0 ? ` · −${pct}%` : '');
     }
 
+    renderQuota();
   }
 
   // Events
@@ -95,8 +128,8 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     haptic(6);
     const json = store.exportAll();
     const date = new Date().toISOString().slice(0, 10);
-    downloadTextFile(`yamix-backup-${date}.json`, json);
-    showToast('Резервная копия сохранена');
+    downloadTextFile(`yamix-archive-${date}.yamix`, json);
+    showToast('Архив .yamix сохранён');
   });
 
   importBtn?.addEventListener('click', () => {
@@ -114,7 +147,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
       syncUI();
       onAfterImport?.();
     } catch (err) {
-      showToast(err?.message || 'Ошибка чтения файла');
+      showToast(err?.message || 'Ошибка чтения файла .yamix');
     }
   });
 

@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.17)
+// Yamix AI — Thin Orchestrator (UI v1.0.18)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.17';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.18';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -467,6 +467,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
 async function handleSend({ text, attachments }) {
   haptic(10);
   const chat = await store.ensureActiveChat(text || attachments[0]?.name || 'Новый чат');
+  composer.setDraftContext(chat.id); // a real chat now owns the draft context
   let mediaTokens = 0;
   const storedAttachments = [];
   for (const att of attachments) {
@@ -519,7 +520,7 @@ async function startNewChat() {
   chatSearch.reset();
   store.setActiveChat(null);
   composer.clearAttachments(true);
-  composer.setValue('');
+  composer.setDraftContext(null); // keeps any global draft, restores it
   await thread.renderChat(null);
   setGreeting(pickGreeting(true), true);
   switchTab('chat');
@@ -545,6 +546,7 @@ const settings = createSettings({
     const chats = store.getChats();
     if (chats[0]) {
       store.setActiveChat(chats[0].id);
+      composer.setDraftContext(chats[0].id);
       await thread.renderChat(chats[0]);
       chatSearch.reset();
       syncHeaderAndHero();
@@ -576,6 +578,7 @@ const sidebar = createSidebar({
     stopGeneration();
     chatSearch.reset();
     store.setActiveChat(chatId);
+    composer.setDraftContext(chatId);
     switchTab('chat');
     await thread.renderChat(store.getChat(chatId));
     syncHeaderAndHero();
@@ -724,7 +727,13 @@ window.addEventListener('online', () => {
 });
 
 document.addEventListener('visibilitychange', handleGreetingVisibility);
-window.addEventListener('pagehide', persistVisit);
+window.addEventListener('pagehide', () => {
+  persistVisit();
+  composer.flushDraft(); // never lose the last keystrokes on tab close
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') composer.flushDraft();
+});
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
@@ -845,6 +854,7 @@ lastDisplayName = (store.getPrefs().displayName || '').trim();
 applyTheme();
 setGreeting(pickGreeting(false), false);
 store.init().then(() => {
+  composer.setDraftContext(store.getActiveChatId()); // restore typed-but-unsent text
   syncHeaderAndHero();
   renderUsage();
   sidebar.render();

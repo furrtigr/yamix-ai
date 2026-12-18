@@ -401,6 +401,10 @@
           <div class="settings-usage-card"><span>Хранилище</span><strong id="usageStorage">0 Б</strong></div>
           <div class="settings-usage-card"><span>Экономия на фото</span><strong id="usageSaved">0 Б</strong></div>
         </div>
+        <div class="quota-meter" id="quotaMeter" hidden>
+          <div class="quota-bar"><i id="quotaFill"></i></div>
+          <p class="settings-usage-note" id="quotaText"></p>
+        </div>
         <p class="settings-usage-note">Данные хранятся только на этом устройстве.</p>
       </div>
 
@@ -448,11 +452,11 @@
           <span class="sheet-meta" id="settingsStats">0 чат. · 0 Б</span>
         </div>
         <div class="sheet-btn-row">
-          <button type="button" class="sheet-btn" id="exportBtn">Экспорт JSON</button>
-          <button type="button" class="sheet-btn" id="importBtn">Импорт JSON</button>
+          <button type="button" class="sheet-btn" id="exportBtn">Экспорт .yamix</button>
+          <button type="button" class="sheet-btn" id="importBtn">Импорт .yamix</button>
           <button type="button" class="sheet-btn is-danger" id="clearAllBtn">Очистить чаты</button>
         </div>
-        <input type="file" id="importInput" accept="application/json,.json" hidden />
+        <input type="file" id="importInput" accept=".yamix,.json,application/json" hidden />
       </div>
 
     </div>
