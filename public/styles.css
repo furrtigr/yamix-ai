@@ -1024,6 +1024,17 @@ mark.chat-hit.is-current {
   margin-top: 2px;
 }
 
+.msg-foot-time {
+  margin-left: auto;
+  padding-left: 10px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--text-dim, #8f8f95);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
+}
+
 .msg-actions-user {
   justify-content: flex-end;
   opacity: 0;

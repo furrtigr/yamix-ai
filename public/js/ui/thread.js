@@ -31,6 +31,34 @@ function currentLogoSrc() {
   return '/assets/yamix-logo.webp';
 }
 
+function formatDurationCompact(ms, isEn) {
+  const totalSec = Math.max(0, Number(ms) / 1000);
+  if (!totalSec) return '';
+  if (totalSec < 60) return `${totalSec.toFixed(1)}${isEn ? 's' : 'с'}`;
+  const mins = Math.floor(totalSec / 60);
+  const secs = Math.round(totalSec % 60);
+  if (isEn) return `${mins}m ${secs}s`;
+  return `${mins}м ${secs}с`;
+}
+
+function formatRelativeAgo(ts, isEn) {
+  const diffSec = Math.max(0, Math.floor((Date.now() - Number(ts || 0)) / 1000));
+  if (diffSec < 45) return isEn ? 'just now' : 'только что';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return isEn ? `${mins} min ago` : `${mins} мин назад`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return isEn ? `${hrs}h ago` : `${hrs} ч назад`;
+  const days = Math.floor(hrs / 24);
+  return isEn ? `${days}d ago` : `${days} дн назад`;
+}
+
+function formatFootTime(ts, durationMs, isEn) {
+  const dur = formatDurationCompact(durationMs, isEn);
+  const ago = ts ? formatRelativeAgo(ts, isEn) : '';
+  if (dur && ago) return `${dur} | ${ago}`;
+  return dur || ago;
+}
+
 export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessage, onRetry, onContinue }) {
   const scrollWrap = $('#chatView');
   const hero = $('#hero');
@@ -312,7 +340,6 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
       el(
         'div',
         { class: 'msg-assistant-head' },
-        el('img', { class: 'msg-head-logo', src: currentLogoSrc(), alt: '', width: 24, height: 11 }),
         el('span', { class: 'msg-head-name', text: 'Yamix' }),
         el('span', { class: 'msg-head-badge', text: legacyDemo ? 'Скрыто' : 'Локально' })
       ),
@@ -368,8 +395,10 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
         })();
 
     const metaParts = [];
-    if (msg.durationMs) metaParts.push(`${(msg.durationMs / 1000).toFixed(1)} с`);
     if (msg.tokens) metaParts.push(`~${msg.tokens} ток.`);
+
+    const isEn = store.getPrefs().lang === 'en';
+    const footTimeText = formatFootTime(msg.ts, msg.durationMs, isEn);
 
     const headTail = isError
       ? el('span', { class: 'msg-head-badge is-error', text: 'Ошибка' })
@@ -441,7 +470,6 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
       el(
         'div',
         { class: 'msg-assistant-head' },
-        el('img', { class: 'msg-head-logo', src: currentLogoSrc(), alt: '', width: 24, height: 11 }),
         el('span', { class: 'msg-head-name', text: msg.modelLabel || 'Yamix' }),
         headTail
       ),
@@ -496,6 +524,13 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
               },
               el('span', { text: store.getPrefs().lang === 'en' ? 'Continue' : 'Продолжить' })
             )
+          : null,
+        footTimeText
+          ? el('span', {
+              class: 'msg-foot-time',
+              dataset: { ts: String(msg.ts || ''), dur: String(msg.durationMs || '') },
+              text: footTimeText,
+            })
           : null
       )
     );
@@ -508,6 +543,18 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
   }
 
   let renderToken = 0;
+
+  // Keep relative timestamps ("3 мин назад") fresh without re-rendering messages.
+  setInterval(() => {
+    if (document.visibilityState !== 'visible' || thread.hidden) return;
+    const isEn = store.getPrefs().lang === 'en';
+    for (const node of thread.querySelectorAll('.msg-foot-time')) {
+      const ts = Number(node.dataset.ts || 0);
+      const dur = Number(node.dataset.dur || 0);
+      const next = formatFootTime(ts, dur, isEn);
+      if (node.textContent !== next) node.textContent = next;
+    }
+  }, 30_000);
 
   async function renderChat(chat) {
     const token = ++renderToken;
