@@ -984,7 +984,7 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '1.87',
+      version: '1.88',
       router: {
         enabled: true,
         tiers: [0, 1, 2, 3],
@@ -1073,6 +1073,7 @@ export async function onRequest(context) {
         sandbox: defaultSandbox,
         userText: lastUserText,
         messages,
+        enableWebSearch: useSearch,
         signal: ctrl.signal,
       });
       if (orchestrated.toolPills.length) {

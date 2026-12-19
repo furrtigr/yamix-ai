@@ -72,7 +72,7 @@ function extractTimezoneHint(text) {
 }
 
 // 1. Decide deterministically which tools should run immediately for this user message.
-export function planAutoToolCalls(userText, registry) {
+export function planAutoToolCalls(userText, registry, { enableWebSearch = false } = {}) {
   const text = String(userText || '').trim();
   if (!text) return [];
   const calls = [];
@@ -120,6 +120,12 @@ export function planAutoToolCalls(userText, registry) {
     if (sample !== '') {
       calls.push({ name: 'text_analyzer', arguments: { text: sample } });
     }
+  }
+
+  // Automatically attach live web_search only when the query asks for current/searchable facts
+  // and no deterministic local tool (datetime/calculator/etc.) already handled it.
+  if (enableWebSearch && registry.has('web_search') && !calls.length) {
+    calls.push({ name: 'web_search', arguments: { query: text.slice(0, 180), maxResults: 5 } });
   }
 
   return calls;
@@ -236,10 +242,11 @@ export async function runToolOrchestrator({
   sandbox,
   userText,
   messages = [],
+  enableWebSearch = false,
   signal,
   allowedPermissions,
 }) {
-  const calls = planAutoToolCalls(userText, registry);
+  const calls = planAutoToolCalls(userText, registry, { enableWebSearch });
   if (!calls.length) {
     return { results: [], toolPills: [], messages };
   }

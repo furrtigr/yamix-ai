@@ -178,6 +178,12 @@ test('Orchestrator supports auto-planning, parallel calls, and sequential multi-
   const autoDt = planAutoToolCalls('Какой сегодня день недели и сколько времени?', defaultRegistry);
   assert.equal(autoDt[0]?.name, 'datetime');
 
+  const autoSearch = planAutoToolCalls('последние новости Cloudflare', defaultRegistry, { enableWebSearch: true });
+  assert.equal(autoSearch[0]?.name, 'web_search');
+
+  const noRedundantSearch = planAutoToolCalls('Какой сегодня день недели?', defaultRegistry, { enableWebSearch: true });
+  assert.equal(noRedundantSearch[0]?.name, 'datetime');
+
   const orchestrated = await runToolOrchestrator({
     registry: defaultRegistry,
     sandbox: defaultSandbox,
