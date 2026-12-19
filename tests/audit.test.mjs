@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">1\.90</);
+  assert.match(html, /id="appVersion">1\.91</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -542,7 +542,7 @@ test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, l
   });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, "1.90");
+  assert.equal(health.version, "1.91");
   assert.equal(health.providers.ovhKeyless, true);
   assert.equal(health.providers.blockrunKeyless, true);
 
@@ -690,7 +690,7 @@ test("v1.75 adds provider cooldowns + live status, sandboxed HTML/SVG preview, c
     env: {},
   });
   const body = await res.json();
-  assert.equal(body.version, "1.90");
+  assert.equal(body.version, "1.91");
   assert.equal(body.providers.vaaya, undefined);
   assert.equal(body.status.vaaya, undefined);
   assert.equal(body.status.ovh, "ok");
@@ -883,4 +883,25 @@ test("v1.90 ships page_reader, JS sandbox runner, TTS auto-speak/hands-free, JSO
   const settingsSrc = fs.readFileSync("public/js/ui/settings.js", "utf8");
   assert.ok(settingsSrc.includes("yamix-backup-"));
   assert.ok(settingsSrc.includes("routerStats"));
+});
+
+test("v1.91 adds interactive ask_user card UI and COMMAND/STDOUT/STDERR sandbox terminal blocks", () => {
+  const th = fs.readFileSync("public/js/ui/thread.js", "utf8");
+  assert.ok(th.includes("function renderAskUserCard("));
+  assert.ok(th.includes("ask-card"));
+  assert.ok(th.includes("ask-skip-btn"));
+  assert.ok(th.includes("ask-submit-btn"));
+  assert.ok(th.includes("act-term-box"));
+  assert.ok(th.includes("'COMMAND'"));
+  assert.ok(th.includes("'STDOUT'"));
+  assert.ok(th.includes("'STDERR'"));
+
+  const css = fs.readFileSync("public/styles.css", "utf8");
+  assert.ok(css.includes(".ask-card"));
+  assert.ok(css.includes(".ask-radio.is-selected"));
+  assert.ok(css.includes(".act-term-box"));
+
+  const appSrc = fs.readFileSync("public/js/app.js", "utf8");
+  assert.ok(appSrc.includes("onAskUserSubmit"));
+  assert.ok(appSrc.includes("onAskUserSkip"));
 });

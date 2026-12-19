@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.90';
+window.__YAMIX_UI__ = 'yamix-ui-v1.91';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -578,8 +578,9 @@ async function generateForUser(chat, userMsg, storedAttachments) {
     if (assistantMsg.thinking && !assistantMsg.thinkingMs && thinkingStartedAt) {
       assistantMsg.thinkingMs = Math.max(1000, Date.now() - thinkingStartedAt);
     }
-    if (succeeded && answer.trim()) {
+    if (succeeded && (answer.trim() || finalMeta?.askUser)) {
       assistantMsg.text = answer.trim();
+      if (finalMeta?.askUser) assistantMsg.askUser = finalMeta.askUser;
       assistantMsg.tokens = estimateTokens(assistantMsg.text);
       assistantMsg.durationMs = Date.now() - startedAt;
       assistantMsg.provider = finalMeta?.provider || '';
@@ -879,6 +880,26 @@ const thread = createThread({
   lightbox,
   onOpenTextActions: (msg) => textActionsSheet.openFor(msg),
   onRetry: retryFailed,
+  onAskUserSubmit: async (msg, answers) => {
+    const chat = store.getChat();
+    if (!chat || !msg?.id) return;
+    msg.askUserAnswers = { skipped: false, answers, submittedAt: Date.now() };
+    await store.updateMessage(chat.id, msg.id, msg);
+    const lines = answers.map((a, idx) => {
+      const val = a.customText ? a.customText : a.optionLabel;
+      return `${idx + 1}. ${a.question} — ${val}`;
+    });
+    const isEn = store.getPrefs().lang === 'en';
+    const reply = isEn ? `My answers:\n${lines.join('\n')}` : `Мои ответы:\n${lines.join('\n')}`;
+    await handleSend({ text: reply, attachments: [] });
+  },
+  onAskUserSkip: async (msg) => {
+    const chat = store.getChat();
+    if (!chat || !msg?.id) return;
+    msg.askUserAnswers = { skipped: true, answers: [], submittedAt: Date.now() };
+    await store.updateMessage(chat.id, msg.id, msg);
+    await thread.renderChat(store.getChat(chat.id));
+  },
   onContinue: async () => {
     if (generationController) return;
     const chat = store.getChat();

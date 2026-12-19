@@ -59,7 +59,7 @@ function formatFootTime(ts, durationMs, isEn) {
   return dur || ago;
 }
 
-export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessage, onRetry, onContinue }) {
+export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessage, onRetry, onContinue, onAskUserSubmit, onAskUserSkip }) {
   const scrollWrap = $('#chatView');
   const hero = $('#hero');
   const thread = $('#thread');
@@ -566,9 +566,41 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
       wrap.appendChild(group);
     }
 
-    // Screenshot 6: Running commands / Isolated Sandbox (>_ icon + shimmer while running)
+    // Screenshot 4 (v1.91) + Screenshot 6 (v1.86): Running commands / Isolated Sandbox (COMMAND + STDOUT/STDERR)
     if (commands.length) {
       const anyRunning = commands.some((c) => c.status === 'running');
+      const copyTermIcon = () => svg('0 0 24 24', [
+        { tag: 'rect', x: 9, y: 9, width: 11, height: 11, rx: 2 },
+        { d: 'M5 15V6a2 2 0 0 1 2-2h9' },
+      ], 14);
+      const buildTermBox = (label, text, isErr = false) => {
+        if (!text) return null;
+        return el(
+          'div',
+          { class: `act-term-box${isErr ? ' is-error' : ''}` },
+          el(
+            'div',
+            { class: 'act-term-head' },
+            el('span', { class: 'act-term-label', text: label }),
+            el(
+              'button',
+              {
+                type: 'button',
+                class: 'act-term-copy',
+                'aria-label': `Copy ${label}`,
+                onclick: async () => {
+                  haptic(4);
+                  const ok = await copyToClipboard(text);
+                  if (ok) showToast(`${label} copied`);
+                },
+              },
+              copyTermIcon()
+            )
+          ),
+          el('pre', { class: 'act-term-body', text })
+        );
+      };
+
       const group = el(
         'details',
         { class: `act-group${anyRunning ? ' is-running' : ''}`, open: anyRunning },
@@ -585,12 +617,28 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
           { class: 'act-body' },
           ...commands.map((c) => {
             const running = c.status === 'running';
+            const cmdText = c.command || `$ ${c.name || 'sandbox'}()`;
+            const outText = c.stdout || (c.status === 'ok' ? (c.detail || c.summary || '') : '');
+            const errText = c.stderr || (c.status === 'error' ? (c.detail || c.summary || 'Error') : '');
+            const hasBoxes = !running && (cmdText || outText || errText);
             return el(
-              'div',
-              { class: 'act-cmd-row' },
-              chevronRightSvg(),
-              el('span', { class: running ? 'act-cmd-label trace-shimmer' : 'act-cmd-label', text: running ? 'Running Sandbox' : (c.name || 'Sandbox') }),
-              !running && c.summary ? el('span', { class: 'act-path-chip', text: c.summary }) : null
+              'details',
+              { class: 'act-cmd-detail', open: running || commands.length === 1 },
+              el(
+                'summary',
+                { class: 'act-cmd-row' },
+                chevronRightSvg(),
+                el('span', { class: running ? 'act-cmd-label trace-shimmer' : 'act-cmd-label', text: running ? 'Running Sandbox' : (c.name || 'Sandbox') }),
+                !running && c.summary ? el('span', { class: 'act-path-chip', text: c.summary }) : null
+              ),
+              hasBoxes
+                ? el(
+                    'div',
+                    { class: 'act-term-stack' },
+                    buildTermBox('COMMAND', cmdText, false),
+                    errText ? buildTermBox('STDERR', errText, true) : buildTermBox('STDOUT', outText, false)
+                  )
+                : null
             );
           })
         )
@@ -696,6 +744,177 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
       list.appendChild(card);
     }
     return list;
+  }
+
+  function renderAskUserCard(msg) {
+    const payload = msg?.askUser;
+    const questions = Array.isArray(payload?.questions) ? payload.questions.slice(0, 6) : [];
+    if (!questions.length) return null;
+
+    const isEn = store.getPrefs().lang === 'en';
+    const saved = msg.askUserAnswers;
+    if (saved) {
+      if (saved.skipped) {
+        return el(
+          'div',
+          { class: 'ask-done-card' },
+          el('span', { class: 'ask-done-badge', text: isEn ? 'Skipped' : 'Пропущено' }),
+          el('span', { class: 'ask-done-text', text: isEn ? 'Questions skipped' : 'Уточняющие вопросы пропущены' })
+        );
+      }
+      const list = Array.isArray(saved.answers) ? saved.answers : [];
+      return el(
+        'div',
+        { class: 'ask-done-card is-answered' },
+        ...list.map((a, idx) =>
+          el(
+            'div',
+            { class: 'ask-done-row' },
+            el('span', { class: 'ask-done-q', text: `${idx + 1}. ${a.question}` }),
+            el('span', { class: 'ask-done-a', text: a.customText || a.optionLabel || '—' })
+          )
+        )
+      );
+    }
+
+    const wrap = el('div', { class: 'ask-card', role: 'group', 'aria-label': isEn ? 'Clarifying questions' : 'Уточняющие вопросы' });
+    let step = 0;
+    const selections = questions.map(() => ({ optionId: null, optionLabel: '', customText: '' }));
+
+    const pencilSvg = () => svg('0 0 24 24', [
+      { d: 'M12 20h9' },
+      { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' },
+    ], 15);
+    const checkSvg = () => svg('0 0 24 24', [{ d: 'M20 6 9 17l-5-5' }], 13);
+
+    function renderStep() {
+      wrap.textContent = '';
+      const q = questions[step];
+      const cur = selections[step];
+      const isLast = step === questions.length - 1;
+      const canAdvance = Boolean(cur.optionId || cur.customText.trim());
+
+      const skipBtn = el('button', {
+        type: 'button',
+        class: 'ask-skip-btn',
+        text: isEn ? 'Skip' : 'Skip',
+        onclick: () => {
+          haptic(5);
+          onAskUserSkip?.(msg);
+        },
+      });
+
+      const head = el(
+        'div',
+        { class: 'ask-head' },
+        el(
+          'div',
+          { class: 'ask-q-wrap' },
+          questions.length > 1 ? el('span', { class: 'ask-step-pill', text: `${step + 1} / ${questions.length}` }) : null,
+          el('h4', { class: 'ask-question', text: q.question })
+        ),
+        skipBtn
+      );
+      wrap.appendChild(head);
+
+      const optsWrap = el('div', { class: 'ask-options' });
+      const opts = Array.isArray(q.options) ? q.options.slice(0, 6) : [];
+      const submitBtn = el('button', {
+        type: 'button',
+        class: `ask-submit-btn${canAdvance ? ' is-ready' : ''}`,
+        disabled: !canAdvance,
+        text: isLast ? 'Submit' : (isEn ? 'Next' : 'Далее'),
+        onclick: () => {
+          if (!cur.optionId && !cur.customText.trim()) return;
+          haptic(8);
+          if (!isLast) {
+            step += 1;
+            renderStep();
+            return;
+          }
+          const answers = questions.map((item, idx) => ({
+            questionId: item.id,
+            question: item.question,
+            optionId: selections[idx].optionId,
+            optionLabel: selections[idx].optionLabel,
+            customText: selections[idx].customText.trim(),
+          }));
+          onAskUserSubmit?.(msg, answers);
+        },
+      });
+
+      const syncSubmit = () => {
+        const ready = Boolean(cur.optionId || cur.customText.trim());
+        submitBtn.disabled = !ready;
+        submitBtn.classList.toggle('is-ready', ready);
+      };
+
+      const radioNodes = [];
+      const rowNodes = [];
+      opts.forEach((opt, idx) => {
+        const selected = cur.optionId === opt.id;
+        const radio = el('span', { class: `ask-radio${selected ? ' is-selected' : ''}`, 'aria-hidden': 'true' }, selected ? checkSvg() : null);
+        radioNodes.push(radio);
+        const row = el(
+          'button',
+          {
+            type: 'button',
+            class: `ask-option${selected ? ' is-selected' : ''}`,
+            onclick: () => {
+              haptic(5);
+              cur.optionId = opt.id;
+              cur.optionLabel = opt.label;
+              rowNodes.forEach((n, j) => {
+                const on = j === idx;
+                n.classList.toggle('is-selected', on);
+                radioNodes[j].classList.toggle('is-selected', on);
+                radioNodes[j].textContent = '';
+                if (on) radioNodes[j].appendChild(checkSvg());
+              });
+              syncSubmit();
+            },
+          },
+          radio,
+          el(
+            'div',
+            { class: 'ask-opt-text' },
+            el('div', { class: 'ask-opt-label', text: opt.label }),
+            opt.description ? el('div', { class: 'ask-opt-desc', text: opt.description }) : null
+          )
+        );
+        rowNodes.push(row);
+        optsWrap.appendChild(row);
+      });
+      wrap.appendChild(optsWrap);
+
+      const footer = el('div', { class: 'ask-footer' });
+      if (q.allowCustomResponse !== false) {
+        const input = el('input', {
+          type: 'text',
+          class: 'ask-custom-input',
+          placeholder: isEn ? 'Revise options or write your own...' : 'Revise options or write your own...',
+          value: cur.customText,
+          oninput: (e) => {
+            cur.customText = e.target.value;
+            syncSubmit();
+          },
+          onkeydown: (e) => {
+            if (e.key === 'Enter' && !submitBtn.disabled) {
+              e.preventDefault();
+              submitBtn.click();
+            }
+          },
+        });
+        footer.append(el('span', { class: 'ask-pencil', 'aria-hidden': 'true' }, pencilSvg()), input);
+      } else {
+        footer.appendChild(el('span', { class: 'ask-footer-spacer' }));
+      }
+      footer.appendChild(submitBtn);
+      wrap.appendChild(footer);
+    }
+
+    renderStep();
+    return wrap;
   }
 
   function renderLocalStatus(msg) {
@@ -870,6 +1089,7 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
       genMedia,
       body,
       textEmpty ? null : renderArtifactCards(msg),
+      renderAskUserCard(msg),
       textEmpty
         ? null
         : el(

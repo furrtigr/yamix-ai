@@ -13,7 +13,7 @@ function errorText(value, fallback) {
   return fallback;
 }
 
-export async function streamChat({ messages, images = [], personality = null, model = 'auto', webSearch = false, routerHints = null, signal, onDelta, onReasoning, onTools, onRoute }) {
+export async function streamChat({ messages, images = [], personality = null, model = 'auto', webSearch = false, routerHints = null, signal, onDelta, onReasoning, onTools, onRoute, onAskUser }) {
   const body = { messages, images, model };
   if (webSearch) body.webSearch = true;
   if (personality && typeof personality === 'object') body.personality = personality;
@@ -40,6 +40,7 @@ export async function streamChat({ messages, images = [], personality = null, mo
   let fullThinking = '';
   let toolsUsed = [];
   let routeInfo = null;
+  let askUserPayload = null;
   let inThinkTag = false;
   let meta = {};
   let sawDone = false;
@@ -94,6 +95,10 @@ export async function streamChat({ messages, images = [], personality = null, mo
       routeInfo = obj.route;
       onRoute?.(routeInfo);
     }
+    if (obj.askUser && Array.isArray(obj.askUser.questions) && obj.askUser.questions.length) {
+      askUserPayload = obj.askUser;
+      onAskUser?.(askUserPayload);
+    }
     if (typeof obj.reasoning === 'string' && obj.reasoning) {
       emitReasoning(obj.reasoning);
     }
@@ -133,7 +138,19 @@ export async function streamChat({ messages, images = [], personality = null, mo
   if (!sawDone) {
     throw streamError('Поток завершился до подтверждения ответа');
   }
-  return { ...meta, text: full, thinking: fullThinking, tools: toolsUsed, route: routeInfo };
+  if (!askUserPayload && /<ask_user>/i.test(full)) {
+    const m = full.match(/<ask_user>\s*([\s\S]*?)\s*<\/ask_user>/i);
+    if (m) {
+      try {
+        const parsed = JSON.parse(m[1]);
+        if (parsed && Array.isArray(parsed.questions) && parsed.questions.length) {
+          askUserPayload = parsed;
+          full = full.replace(/<ask_user>\s*[\s\S]*?\s*<\/ask_user>/gi, '').trim();
+        }
+      } catch { /* ignore */ }
+    }
+  }
+  return { ...meta, text: full, thinking: fullThinking, tools: toolsUsed, route: routeInfo, askUser: askUserPayload };
 }
 
 export async function generateImage({ prompt, model = 'auto-image', width = 1024, height = 1024, signal }) {

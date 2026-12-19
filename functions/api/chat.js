@@ -7,7 +7,7 @@
 //   - Yamix Tools API Orchestrator (registry + isolated sandbox + auto/parallel tool calls)
 //   - Pure ESM zero-dependency compatibility + SSE normalization
 
-import { defaultRegistry, defaultSandbox, runToolOrchestrator, getScratchpadIndex, TOOLS_API_VERSION } from '../tools/index.js';
+import { defaultRegistry, defaultSandbox, runToolOrchestrator, getScratchpadIndex, parseAskUserPayload, stripAskUserTags, TOOLS_API_VERSION } from '../tools/index.js';
 import { buildSmartRouteChain, createRequestBudget, MAX_SUB_REQUESTS } from '../router.js';
 import { buildHierarchicalMemory, HOT_WINDOW_SIZE, MAX_HISTORY_READ } from '../memory.js';
 import { compressWithChunkRetrieval, CHUNK_TRIGGER_CHARS, MAX_RAW_INPUT_CHARS } from '../chunking.js';
@@ -462,6 +462,14 @@ function buildMessagesWithMemory(input) {
     maxCharsPerMsg: MAX_CHARS_PER_MSG,
   });
   const messages = [{ role: 'system', content: buildSystemPrompt(input.personality) }];
+  messages.push({
+    role: 'system',
+    content:
+      'Если запрос пользователя неоднозначный, не хватает важных уточнений или пользователь сам просит задать вопросы/предложить варианты, ' +
+      'можно добавить в конец ответа ровно один блок: ' +
+      '<ask_user>{"questions":[{"id":"q1","question":"Текст вопроса?","allowCustomResponse":true,"options":[{"id":"o1","label":"Короткий вариант","description":"Краткое пояснение"}]}]}</ask_user>. ' +
+      'Ограничения: от 1 до 6 вопросов, от 2 до 6 вариантов на вопрос. На обычные прямые вопросы этот блок НЕ добавляй.',
+  });
   if (mem.memoryPrompt) {
     messages.push({ role: 'system', content: mem.memoryPrompt });
   }
@@ -932,9 +940,11 @@ async function readBoundedBody(request) {
 
 function wrapStreamWithMeta(upstream, { tools: toolPills = [], route = null } = {}) {
   const hasTools = Array.isArray(toolPills) && toolPills.length > 0;
-  if (!hasTools && !route) return upstream;
   const enc = new TextEncoder();
   const dec = new TextDecoder();
+  const OPEN_TAG = '<ask_user>';
+  const CLOSE_TAG = '</ask_user>';
+
   return new ReadableStream({
     async start(controller) {
       // Emit tool pills / route info immediately so the UI updates while the model streams.
@@ -942,6 +952,71 @@ function wrapStreamWithMeta(upstream, { tools: toolPills = [], route = null } = 
       if (route) controller.enqueue(enc.encode(sseEvent({ route })));
       const reader = upstream.getReader();
       let buf = '';
+      let carry = '';
+      let inAskTag = false;
+      let askBuf = '';
+      let askPayload = null;
+
+      const emitDelta = (text) => {
+        if (!text) return;
+        controller.enqueue(enc.encode(sseEvent({ delta: text })));
+      };
+
+      const handleDeltaChunk = (chunk) => {
+        let data = carry + chunk;
+        carry = '';
+        while (data) {
+          if (inAskTag) {
+            const endIdx = data.toLowerCase().indexOf(CLOSE_TAG);
+            if (endIdx === -1) {
+              askBuf += data;
+              return;
+            }
+            askBuf += data.slice(0, endIdx);
+            const parsed = parseAskUserPayload(`${OPEN_TAG}${askBuf}${CLOSE_TAG}`);
+            if (parsed) askPayload = parsed;
+            askBuf = '';
+            inAskTag = false;
+            data = data.slice(endIdx + CLOSE_TAG.length);
+            continue;
+          }
+          const startIdx = data.toLowerCase().indexOf(OPEN_TAG);
+          if (startIdx !== -1) {
+            emitDelta(data.slice(0, startIdx));
+            inAskTag = true;
+            askBuf = '';
+            data = data.slice(startIdx + OPEN_TAG.length);
+            continue;
+          }
+          // Hold back a potential partial prefix of "<ask_user>" at the end of a chunk
+          const ltIdx = data.lastIndexOf('<');
+          if (ltIdx !== -1 && data.length - ltIdx < OPEN_TAG.length) {
+            const tail = data.slice(ltIdx).toLowerCase();
+            if (OPEN_TAG.startsWith(tail)) {
+              emitDelta(data.slice(0, ltIdx));
+              carry = data.slice(ltIdx);
+              return;
+            }
+          }
+          emitDelta(data);
+          return;
+        }
+      };
+
+      const flushAskState = () => {
+        if (inAskTag && askBuf) {
+          // Unclosed tag fallback: don't drop normal text if it wasn't valid JSON
+          const parsed = parseAskUserPayload(`${OPEN_TAG}${askBuf}${CLOSE_TAG}`);
+          if (parsed) askPayload = parsed;
+          else emitDelta(stripAskUserTags(askBuf));
+          inAskTag = false;
+          askBuf = '';
+        } else if (carry) {
+          emitDelta(carry);
+          carry = '';
+        }
+      };
+
       try {
         for (;;) {
           const { done, value } = await reader.read();
@@ -956,10 +1031,16 @@ function wrapStreamWithMeta(upstream, { tools: toolPills = [], route = null } = 
               if (payload && payload !== '[DONE]') {
                 try {
                   const obj = JSON.parse(payload);
+                  if (obj && typeof obj.delta === 'string' && !obj.done) {
+                    handleDeltaChunk(obj.delta);
+                    continue;
+                  }
                   if (obj && obj.done) {
+                    flushAskState();
                     const enriched = { ...obj };
                     if (hasTools) enriched.tools = toolPills;
                     if (route) enriched.route = route;
+                    if (askPayload) enriched.askUser = askPayload;
                     controller.enqueue(enc.encode(sseEvent(enriched)));
                     continue;
                   }
@@ -969,6 +1050,7 @@ function wrapStreamWithMeta(upstream, { tools: toolPills = [], route = null } = 
             controller.enqueue(enc.encode(`${frame}\n\n`));
           }
         }
+        flushAskState();
         if (buf) controller.enqueue(enc.encode(buf));
       } finally {
         try { reader.releaseLock(); } catch { /* noop */ }
@@ -984,7 +1066,7 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '1.90',
+      version: '1.91',
       router: {
         enabled: true,
         tiers: [0, 1, 2, 3],

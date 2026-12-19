@@ -12,7 +12,7 @@ import { webSearchTool } from './web-search.js';
 import { scratchpadTool, getScratchpadIndex, resetScratchpad } from './scratchpad.js';
 import { pageReaderTool } from './page-reader.js';
 
-export const TOOLS_API_VERSION = '1.90';
+export const TOOLS_API_VERSION = '1.91';
 
 export const BUILTIN_TOOLS = Object.freeze([
   calculatorTool,
@@ -42,6 +42,8 @@ export {
   planAutoToolCalls,
   parseModelToolCalls,
   stripToolCallTags,
+  parseAskUserPayload,
+  stripAskUserTags,
   toToolPills,
   formatToolResultsForModel,
   runToolOrchestrator,

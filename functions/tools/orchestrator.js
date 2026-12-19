@@ -6,7 +6,54 @@
 //   3. Sequential multi-step chaining (up to maxSteps) & parallel execution (Promise.allSettled)
 
 const TOOL_CALL_RE = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/gi;
+const ASK_USER_RE = /<ask_user>\s*([\s\S]*?)\s*<\/ask_user>/i;
 const URL_IN_TEXT_RE = /https?:\/\/[^\s<>"')\]»]+/gi;
+
+// Parse & strictly validate <ask_user>{...}</ask_user> structured clarification card payload
+// Supports 1–6 questions, 2–6 options per question, optional custom free-text response.
+export function parseAskUserPayload(text) {
+  const src = String(text || '');
+  const match = src.match(ASK_USER_RE);
+  if (!match) return null;
+  try {
+    const raw = JSON.parse(match[1]);
+    const list = Array.isArray(raw?.questions) ? raw.questions : Array.isArray(raw) ? raw : [];
+    const questions = [];
+    for (let i = 0; i < Math.min(6, list.length); i++) {
+      const q = list[i];
+      if (!q || typeof q !== 'object') continue;
+      const question = String(q.question || q.text || '').trim().slice(0, 280);
+      if (!question) continue;
+      const rawOpts = Array.isArray(q.options) ? q.options : [];
+      const options = [];
+      for (let j = 0; j < Math.min(6, rawOpts.length); j++) {
+        const o = rawOpts[j];
+        if (!o || typeof o !== 'object') continue;
+        const label = String(o.label || o.title || '').trim().slice(0, 120);
+        if (!label) continue;
+        options.push({
+          id: String(o.id || `opt_${j + 1}`).trim().slice(0, 40),
+          label,
+          description: String(o.description || o.desc || '').trim().slice(0, 280),
+        });
+      }
+      if (options.length < 2) continue;
+      questions.push({
+        id: String(q.id || `q_${i + 1}`).trim().slice(0, 40),
+        question,
+        allowCustomResponse: q.allowCustomResponse !== false,
+        options,
+      });
+    }
+    return questions.length ? { questions } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function stripAskUserTags(text) {
+  return String(text || '').replace(/<ask_user>\s*[\s\S]*?\s*<\/ask_user>/gi, '').trim();
+}
 
 const DATE_TIME_RE = /(?:^|\s)(какой\s+сегодня\s+день|какое\s+сегодня\s+число|какая\s+сегодня\s+дата|который\s+час|сколько\s+сейчас\s+времени|текущая\s+дата|текущее\s+время|день\s+недели|сколько\s+дней\s+до|разница\s+между\s+датами|what\s+(?:is\s+the\s+)?(?:date|time|day)|current\s+(?:date|time)|days\s+(?:until|between)|day\s+of\s+(?:the\s+)?week)/i;
 const TEXT_ANALYZE_RE = /(посчитай\s+(?:количество\s+)?(?:слов|символов|предложений)|сколько\s+(?:слов|символов|предложений|букв)\s+в|анализ\s+текста|word\s+count|count\s+(?:words|chars|characters|sentences)|analyze\s+(?:this\s+)?text)/i;
@@ -213,6 +260,14 @@ export function toToolPills(results = []) {
     else if (name === 'json_formatter') kind = 'json';
     else if (name === 'text_analyzer') kind = 'text';
 
+    let commandStr = '';
+    try {
+      const compactArgs = JSON.stringify(args);
+      commandStr = `$ ${name}(${compactArgs.length > 260 ? `${compactArgs.slice(0, 260)}…` : compactArgs})`;
+    } catch {
+      commandStr = `$ ${name}()`;
+    }
+
     const entry = {
       name,
       kind,
@@ -220,6 +275,9 @@ export function toToolPills(results = []) {
       label: labelParts.join(' · ') || (r.ok ? 'ok' : 'error'),
       durationMs: r.durationMs,
       summary: r.summary || '',
+      command: commandStr,
+      stdout: r.ok ? detail : '',
+      stderr: r.ok ? '' : String(r.error || detail || 'Error').slice(0, 1200),
       detail,
       ...(r.cached ? { cached: true } : {}),
     };

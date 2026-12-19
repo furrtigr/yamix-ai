@@ -17,7 +17,7 @@ import {
 import { onRequest as toolsHandler } from '../functions/api/tools.js';
 
 test('Tool Registry enforces all 4 required properties (name, description, parameters, execute)', () => {
-  assert.equal(TOOLS_API_VERSION, '1.90');
+  assert.equal(TOOLS_API_VERSION, '1.91');
   assert.equal(BUILTIN_TOOLS.length, 7);
   for (const t of BUILTIN_TOOLS) {
     assert.equal(typeof t.name, 'string');
@@ -230,7 +230,7 @@ test('/api/tools endpoint supports GET discovery, POST single & parallel executi
   assert.equal(getRes.status, 200);
   const meta = await getRes.json();
   assert.equal(meta.ok, true);
-  assert.equal(meta.version, '1.90');
+  assert.equal(meta.version, '1.91');
   assert.equal(meta.count, 7);
   assert.equal(meta.sandbox.isolated, true);
   assert.equal(meta.sandbox.noDynamicEval, true);
@@ -372,4 +372,24 @@ test('page_reader enforces SSRF protection, extracts clean article text, and san
   assert.equal(r2.data.run, 1);
   assert.equal(r2.cached, true);
   assert.equal(runs, 1);
+});
+
+test('parseAskUserPayload validates 1-6 questions, 2-6 options, strips tag, and toToolPills exposes COMMAND/STDOUT/STDERR', async () => {
+  const { parseAskUserPayload, stripAskUserTags, toToolPills } = await import('../functions/tools/index.js');
+  const raw = 'Несколько уточнений:<ask_user>{"questions":[{"id":"q1","question":"Выбери стиль","allowCustomResponse":true,"options":[{"id":"a","label":"Кратко","description":"Только суть"},{"id":"b","label":"Подробно","description":"С примерами"}]}]}</ask_user>';
+  const parsed = parseAskUserPayload(raw);
+  assert.equal(parsed.questions.length, 1);
+  assert.equal(parsed.questions[0].options.length, 2);
+  assert.equal(parsed.questions[0].allowCustomResponse, true);
+  assert.equal(stripAskUserTags(raw), 'Несколько уточнений:');
+
+  assert.equal(parseAskUserPayload('<ask_user>{"questions":[{"question":"One","options":[{"label":"Only"}]}]}</ask_user>'), null);
+
+  const pills = toToolPills([
+    { tool: 'calculator', ok: true, durationMs: 2, args: { operation: 'add', a: 1, b: 2 }, data: { result: 3 }, summary: '1 + 2 = 3' },
+    { tool: 'web_search', ok: false, durationMs: 50, args: { query: 'x' }, error: 'timeout', summary: 'timeout' },
+  ]);
+  assert.ok(pills[0].command.startsWith('$ calculator('));
+  assert.ok(pills[0].stdout.includes('"result": 3'));
+  assert.equal(pills[1].stderr, 'timeout');
 });
