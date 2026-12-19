@@ -11,7 +11,7 @@ import { jsonFormatterTool } from './json-formatter.js';
 import { webSearchTool } from './web-search.js';
 import { scratchpadTool, getScratchpadIndex, resetScratchpad } from './scratchpad.js';
 
-export const TOOLS_API_VERSION = '1.84';
+export const TOOLS_API_VERSION = '1.87';
 
 export const BUILTIN_TOOLS = Object.freeze([
   calculatorTool,

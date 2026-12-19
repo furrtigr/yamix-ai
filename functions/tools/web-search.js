@@ -1,14 +1,33 @@
-// Yamix Tools API — 5. Web Search Tool (Stage 2)
-// Uses keyless DuckDuckGo Instant Answer JSON API inside the sandbox with strict timeout & sanitization.
-// Returns titles, concise snippets, and source links. Gracefully reports unavailable when offline.
+// Yamix Tools API — 5. Web Search Tool (v1.87 multi-source keyless fallback)
+// Sources (tried in order until results are found, strict timeout & URL sanitization):
+//   1. DuckDuckGo Instant Answer JSON API
+//   2. DuckDuckGo HTML Lite results (real web links, unwraps uddg redirect)
+//   3. Wikipedia Query API (ru for Cyrillic queries, en otherwise)
+
+function decodeEntities(str) {
+  return String(str || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+
+function stripTags(str) {
+  return decodeEntities(String(str || '').replace(/<[^>]+>/g, ' '));
+}
 
 function cleanText(s, maxLen = 280) {
-  return String(s || '').replace(/\s+/g, ' ').trim().slice(0, maxLen);
+  return stripTags(s).replace(/\s+/g, ' ').trim().slice(0, maxLen);
 }
 
 function safeHttpsUrl(url) {
   try {
-    const u = new URL(String(url || ''));
+    const raw = String(url || '').trim();
+    const u = new URL(raw.startsWith('//') ? `https:${raw}` : raw);
     if (u.protocol === 'https:' || u.protocol === 'http:') return u.toString();
     return '';
   } catch {
@@ -16,13 +35,144 @@ function safeHttpsUrl(url) {
   }
 }
 
+function unwrapDdgUrl(rawHref) {
+  const href = decodeEntities(String(rawHref || '').trim());
+  try {
+    const full = href.startsWith('//') ? `https:${href}` : href.startsWith('/') ? `https://duckduckgo.com${href}` : href;
+    const u = new URL(full);
+    const uddg = u.searchParams.get('uddg');
+    if (uddg) return safeHttpsUrl(uddg);
+    return safeHttpsUrl(full);
+  } catch {
+    return '';
+  }
+}
+
+export function parseDdgHtmlResults(html, maxResults = 5) {
+  const src = String(html || '');
+  const results = [];
+  const seen = new Set();
+  const anchorRe = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+  let match;
+  while ((match = anchorRe.exec(src)) !== null && results.length < maxResults) {
+    const url = unwrapDdgUrl(match[1]);
+    if (!url || seen.has(url) || url.includes('duckduckgo.com/y.js')) continue;
+    const title = cleanText(match[2], 120);
+    if (!title) continue;
+
+    const tail = src.slice(match.index, match.index + 900);
+    const snipMatch = tail.match(/class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div)>/i);
+    const snippet = snipMatch ? cleanText(snipMatch[1], 240) : '';
+    seen.add(url);
+    results.push({ title, snippet, url, source: 'DuckDuckGo' });
+  }
+  return results;
+}
+
+async function searchDdgInstant(query, maxResults, signal) {
+  const endpoint = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_redirect=1&no_html=1&skip_disambig=1`;
+  const res = await fetch(endpoint, {
+    method: 'GET',
+    signal,
+    headers: { Accept: 'application/json', 'User-Agent': 'YamixAI-Tools/1.87' },
+  });
+  if (!res.ok) return [];
+  const data = await res.json().catch(() => null);
+  if (!data || typeof data !== 'object') return [];
+
+  const results = [];
+  const seen = new Set();
+  const add = (item) => {
+    if (results.length >= maxResults || !item.url || seen.has(item.url)) return;
+    seen.add(item.url);
+    results.push(item);
+  };
+
+  if (data.AbstractText && data.AbstractURL) {
+    const url = safeHttpsUrl(data.AbstractURL);
+    if (url) {
+      add({
+        title: cleanText(data.Heading || query, 120),
+        snippet: cleanText(data.AbstractText, 280),
+        url,
+        source: cleanText(data.AbstractSource || 'Instant Answer', 60),
+      });
+    }
+  }
+
+  const topics = Array.isArray(data.RelatedTopics) ? data.RelatedTopics : [];
+  for (const item of topics) {
+    if (results.length >= maxResults) break;
+    const list = Array.isArray(item?.Topics) ? item.Topics : [item];
+    for (const sub of list) {
+      if (results.length >= maxResults) break;
+      const url = safeHttpsUrl(sub?.FirstURL);
+      if (!url || !sub?.Text) continue;
+      const text = cleanText(sub.Text, 240);
+      add({
+        title: cleanText(text.split(' - ')[0], 100),
+        snippet: text,
+        url,
+        source: 'DuckDuckGo',
+      });
+    }
+  }
+  return results;
+}
+
+async function searchDdgHtml(query, maxResults, signal) {
+  const endpoint = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
+  const res = await fetch(endpoint, {
+    method: 'GET',
+    signal,
+    headers: {
+      Accept: 'text/html',
+      'User-Agent': 'Mozilla/5.0 (compatible; YamixAI/1.87; +https://yamix-ai.pages.dev)',
+    },
+  });
+  if (!res.ok) return [];
+  const html = await res.text();
+  return parseDdgHtmlResults(html, maxResults);
+}
+
+async function searchWikipedia(query, maxResults, signal) {
+  const isCyrillic = /[\u0400-\u04FF]/.test(query);
+  const lang = isCyrillic ? 'ru' : 'en';
+  const endpoint =
+    `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}` +
+    `&srlimit=${maxResults}&utf8=1&format=json&origin=*`;
+  const res = await fetch(endpoint, {
+    method: 'GET',
+    signal,
+    headers: { Accept: 'application/json', 'User-Agent': 'YamixAI-Tools/1.87 (https://yamix-ai.pages.dev)' },
+  });
+  if (!res.ok) return [];
+  const data = await res.json().catch(() => null);
+  const list = Array.isArray(data?.query?.search) ? data.query.search : [];
+  return list
+    .map((item) => {
+      const title = cleanText(item?.title, 120);
+      if (!title) return null;
+      const url = safeHttpsUrl(`https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/\s+/g, '_'))}`);
+      if (!url) return null;
+      return {
+        title,
+        snippet: cleanText(item?.snippet || '', 240),
+        url,
+        source: `Wikipedia (${lang.toUpperCase()})`,
+      };
+    })
+    .filter(Boolean)
+    .slice(0, maxResults);
+}
+
 export const webSearchTool = {
   name: 'web_search',
   description:
-    'Search the web for factual info, titles, short summaries, and source links (uses keyless instant answer endpoint).',
-  version: '1.0.0',
+    'Search the web for factual info, titles, short summaries, and real source links (multi-source keyless fallback).',
+  version: '1.1.0',
   permissions: ['network'],
-  timeoutMs: 3500,
+  timeoutMs: 4500,
   parameters: {
     type: 'object',
     properties: {
@@ -47,70 +197,39 @@ export const webSearchTool = {
     const maxResults = Number.isInteger(args.maxResults) ? Math.max(1, Math.min(8, args.maxResults)) : 5;
     if (!query) throw new Error('Empty search query');
 
-    const endpoint = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_redirect=1&no_html=1&skip_disambig=1`;
-    const res = await fetch(endpoint, {
-      method: 'GET',
-      signal: ctx?.signal,
-      headers: { Accept: 'application/json', 'User-Agent': 'YamixAI-Tools/1.81' },
-    });
-    if (!res.ok) {
-      throw new Error(`Search service returned HTTP ${res.status}`);
-    }
+    const signal = ctx?.signal;
+    const collected = [];
+    const seen = new Set();
+    const sourcesUsed = [];
 
-    const data = await res.json().catch(() => null);
-    if (!data || typeof data !== 'object') {
-      throw new Error('Invalid search response');
-    }
-
-    const results = [];
-    if (data.AbstractText && data.AbstractURL) {
-      const url = safeHttpsUrl(data.AbstractURL);
-      if (url) {
-        results.push({
-          title: cleanText(data.Heading || query, 120),
-          snippet: cleanText(data.AbstractText, 320),
-          url,
-          source: cleanText(data.AbstractSource || 'Instant Answer', 60),
-        });
+    const merge = (items, label) => {
+      let added = 0;
+      for (const item of items) {
+        if (collected.length >= maxResults) break;
+        if (!item?.url || seen.has(item.url)) continue;
+        seen.add(item.url);
+        collected.push(item);
+        added++;
       }
-    }
+      if (added > 0 && !sourcesUsed.includes(label)) sourcesUsed.push(label);
+    };
 
-    const topics = Array.isArray(data.RelatedTopics) ? data.RelatedTopics : [];
-    for (const item of topics) {
-      if (results.length >= maxResults) break;
-      if (Array.isArray(item?.Topics)) {
-        for (const sub of item.Topics) {
-          if (results.length >= maxResults) break;
-          const url = safeHttpsUrl(sub?.FirstURL);
-          if (!url || !sub?.Text) continue;
-          const text = cleanText(sub.Text, 240);
-          results.push({
-            title: cleanText(text.split(' - ')[0], 100),
-            snippet: text,
-            url,
-            source: 'DuckDuckGo',
-          });
-        }
-        continue;
-      }
-      const url = safeHttpsUrl(item?.FirstURL);
-      if (!url || !item?.Text) continue;
-      const text = cleanText(item.Text, 240);
-      results.push({
-        title: cleanText(text.split(' - ')[0], 100),
-        snippet: text,
-        url,
-        source: 'DuckDuckGo',
-      });
+    try { merge(await searchDdgInstant(query, maxResults, signal), 'ddg-instant'); } catch { /* fallback */ }
+    if (collected.length < maxResults) {
+      try { merge(await searchDdgHtml(query, maxResults - collected.length, signal), 'ddg-html'); } catch { /* fallback */ }
+    }
+    if (collected.length < Math.min(3, maxResults)) {
+      try { merge(await searchWikipedia(query, maxResults - collected.length, signal), 'wikipedia'); } catch { /* fallback */ }
     }
 
     return {
       query,
-      count: results.length,
-      results,
-      summary: results.length
-        ? `${results.length} web result${results.length === 1 ? '' : 's'} for "${query.slice(0, 40)}"`
-        : `no instant results for "${query.slice(0, 40)}"`,
+      count: collected.length,
+      sourcesUsed,
+      results: collected,
+      summary: collected.length
+        ? `${collected.length} web result${collected.length === 1 ? '' : 's'} for "${query.slice(0, 40)}"`
+        : `no results for "${query.slice(0, 40)}"`,
     };
   },
 };

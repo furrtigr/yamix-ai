@@ -17,7 +17,7 @@ import {
 import { onRequest as toolsHandler } from '../functions/api/tools.js';
 
 test('Tool Registry enforces all 4 required properties (name, description, parameters, execute)', () => {
-  assert.equal(TOOLS_API_VERSION, '1.84');
+  assert.equal(TOOLS_API_VERSION, '1.87');
   assert.equal(BUILTIN_TOOLS.length, 6);
   for (const t of BUILTIN_TOOLS) {
     assert.equal(typeof t.name, 'string');
@@ -224,7 +224,7 @@ test('/api/tools endpoint supports GET discovery, POST single & parallel executi
   assert.equal(getRes.status, 200);
   const meta = await getRes.json();
   assert.equal(meta.ok, true);
-  assert.equal(meta.version, '1.84');
+  assert.equal(meta.version, '1.87');
   assert.equal(meta.count, 6);
   assert.equal(meta.sandbox.isolated, true);
   assert.equal(meta.sandbox.noDynamicEval, true);
@@ -266,4 +266,22 @@ test('/api/tools endpoint supports GET discovery, POST single & parallel executi
   const calcCode = fs.readFileSync('functions/tools/calculator.js', 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
   assert.ok(!/\beval\s*\(/.test(calcCode));
   assert.ok(!/\bnew\s+Function\b/.test(calcCode));
+});
+
+test('web_search HTML parser unwraps uddg redirects and strips tags/entities', async () => {
+  const { parseDdgHtmlResults } = await import('../functions/tools/web-search.js');
+  const html = `
+    <div class="result">
+      <a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fpages.cloudflare.com%2F&amp;rut=1">Cloudflare <b>Pages</b></a>
+      <a class="result__snippet" href="#">Fast &amp; scalable frontend hosting.</a>
+    </div>
+    <div class="result">
+      <a class="result__a" href="https://duckduckgo.com/y.js?ad=1">Sponsored Ad</a>
+    </div>
+  `;
+  const parsed = parseDdgHtmlResults(html, 5);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].url, 'https://pages.cloudflare.com/');
+  assert.equal(parsed[0].title, 'Cloudflare Pages');
+  assert.equal(parsed[0].snippet, 'Fast & scalable frontend hosting.');
 });
