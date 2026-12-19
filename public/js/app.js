@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.3.1)
+// Yamix AI — Thin Orchestrator (UI v1.3.2)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.3.1';
+window.__YAMIX_UI__ = 'yamix-ui-v1.3.2';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -802,16 +802,74 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') composer.flushDraft();
 });
 
+function hasAnyOverlayOpen() {
+  return Boolean(
+    lightbox.isOpen() ||
+    textActionsSheet.isOpen() ||
+    voice.isActive() ||
+    settings.isCropperOpen() ||
+    settings.isOpen() ||
+    chatSearch.isOpen() ||
+    composer.hasOpenPopover() ||
+    sidebar.isOpen()
+  );
+}
+
+function closeTopOverlay() {
+  if (lightbox.isOpen()) { lightbox.close(); return true; }
+  if (textActionsSheet.isOpen()) { textActionsSheet.close(); return true; }
+  if (voice.isActive()) { voice.stop({ action: 'cancel' }); return true; }
+  if (settings.isCropperOpen()) { settings.closeCropper(); return true; }
+  if (settings.isOpen()) { settings.setOpen(false); return true; }
+  if (chatSearch.isOpen()) { chatSearch.setOpen(false); return true; }
+  if (composer.hasOpenPopover()) { composer.closePopovers(); return true; }
+  if (sidebar.isOpen()) { sidebar.setOpen(false); return true; }
+  return false;
+}
+
+// Smart Android Back gesture/button via History API: closes top overlay instead of exiting app.
+let overlayHistoryActive = false;
+let ignoringPopState = false;
+function syncOverlayHistory() {
+  const anyOpen = hasAnyOverlayOpen();
+  if (anyOpen && !overlayHistoryActive) {
+    overlayHistoryActive = true;
+    try { history.pushState({ yamixOverlay: true }, ''); } catch { /* noop */ }
+  } else if (!anyOpen && overlayHistoryActive) {
+    overlayHistoryActive = false;
+    if (history.state?.yamixOverlay) {
+      ignoringPopState = true;
+      try { history.back(); } catch { ignoringPopState = false; }
+    }
+  }
+}
+
+window.addEventListener('popstate', () => {
+  if (ignoringPopState) {
+    ignoringPopState = false;
+    return;
+  }
+  overlayHistoryActive = false;
+  if (closeTopOverlay()) {
+    // If another overlay remains underneath, keep one guard entry on history stack.
+    setTimeout(syncOverlayHistory, 40);
+  }
+});
+
+// Observe overlay visibility transitions so every open/close path stays in sync.
+const overlayObserver = new MutationObserver(() => {
+  syncOverlayHistory();
+});
+['lightbox', 'textActionsSheet', 'settingsSheet', 'avatarCropDialog', 'chatSearchBar', 'sidebar', 'popoverBackdrop', 'voiceBar'].forEach((id) => {
+  const node = document.getElementById(id);
+  if (node) {
+    overlayObserver.observe(node, { attributes: true, attributeFilter: ['hidden', 'class'] });
+  }
+});
+
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (lightbox.isOpen()) lightbox.close();
-    else if (textActionsSheet.isOpen()) textActionsSheet.close();
-    else if (voice.isActive()) voice.stop({ action: 'cancel' });
-    else if (settings.isCropperOpen()) settings.closeCropper();
-    else if (settings.isOpen()) settings.setOpen(false);
-    else if (chatSearch.isOpen()) chatSearch.setOpen(false);
-    else if (composer.hasOpenPopover()) composer.closePopovers();
-    else if (sidebar.isOpen()) sidebar.setOpen(false);
+    closeTopOverlay();
   }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();

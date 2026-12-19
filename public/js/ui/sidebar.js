@@ -84,7 +84,7 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
     });
   }
 
-  function setOpen(next) {
+  function setOpen(next, { immediate = false } = {}) {
     const wasOpen = open;
     open = Boolean(next);
     if (wasOpen === open) {
@@ -95,17 +95,24 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
     sidebar.classList.toggle('is-open', open);
     sidebar.setAttribute('aria-hidden', String(!open));
     menuBtn.setAttribute('aria-expanded', String(open));
-    setAnimatedVisibility(sidebar, open, {
-      hide: false,
-      duration: 220,
-      animationName: 'yamix-drawer-exit',
-      closedInert: true,
-    });
-    setAnimatedVisibility(backdrop, open, {
-      duration: 180,
-      animationName: 'yamix-backdrop-exit',
-      inertWhileClosing: false,
-    });
+    if (immediate) {
+      sidebar.classList.remove('is-closing');
+      sidebar.inert = !open;
+      backdrop.classList.remove('is-closing');
+      backdrop.hidden = !open;
+    } else {
+      setAnimatedVisibility(sidebar, open, {
+        hide: false,
+        duration: 220,
+        animationName: 'yamix-drawer-exit',
+        closedInert: true,
+      });
+      setAnimatedVisibility(backdrop, open, {
+        duration: 180,
+        animationName: 'yamix-backdrop-exit',
+        inertWhileClosing: false,
+      });
+    }
     if (open) render();
     else {
       renamingChatId = null;
@@ -464,28 +471,141 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
     }
   });
 
-  // Mobile-native edge swipe gesture to open / close sidebar.
+  // Mobile-native 1:1 finger-tracking swipe drawer (edge open & swipe-left close).
   let touchStartX = 0;
   let touchStartY = 0;
+  let lastX = 0;
+  let lastTime = 0;
+  let velocityX = 0;
+  let axisLocked = null; // null | 'x' | 'y'
   let trackingSwipe = false;
+  let settlingSwipe = false;
+  let drawerWidth = 312;
+  let currentOffsetX = -312;
+
+  function hasBlockingOverlay() {
+    const ids = ['lightbox', 'settingsSheet', 'textActionsSheet', 'avatarCropDialog', 'appDialog'];
+    return ids.some((id) => {
+      const node = document.getElementById(id);
+      return node && !node.hidden;
+    });
+  }
+
+  function applyDrawerProgress(tx) {
+    currentOffsetX = tx;
+    const progress = Math.max(0, Math.min(1, 1 + tx / drawerWidth));
+    sidebar.style.transform = `translate3d(${tx}px, 0, 0)`;
+    if (backdrop) {
+      backdrop.hidden = false;
+      backdrop.style.animation = 'none';
+      backdrop.style.transition = 'none';
+      backdrop.style.opacity = String(progress);
+    }
+  }
+
+  function resetDrawerDragStyles() {
+    sidebar.classList.remove('is-dragging', 'is-swipe-settling');
+    sidebar.style.transform = '';
+    sidebar.style.transition = '';
+    if (backdrop) {
+      backdrop.style.opacity = '';
+      backdrop.style.transition = '';
+      backdrop.style.animation = '';
+    }
+  }
+
   document.addEventListener('touchstart', (event) => {
-    if (event.touches.length !== 1) return;
+    if (settlingSwipe || event.touches.length !== 1 || !sidebar) return;
+    if (!open && hasBlockingOverlay()) return;
+    if (event.target?.closest?.('pre, .md-table-wrap, input, textarea, [role="slider"]')) return;
     const touch = event.touches[0];
-    if ((!open && touch.clientX <= 26) || open) {
+    if ((!open && touch.clientX <= 28) || open) {
       touchStartX = touch.clientX;
       touchStartY = touch.clientY;
+      lastX = touch.clientX;
+      lastTime = performance.now();
+      velocityX = 0;
+      axisLocked = null;
       trackingSwipe = true;
+      drawerWidth = Math.max(sidebar.offsetWidth || 312, 220);
+      currentOffsetX = open ? 0 : -drawerWidth;
     }
   }, { passive: true });
-  document.addEventListener('touchend', (event) => {
-    if (!trackingSwipe || !event.changedTouches.length) return;
-    trackingSwipe = false;
-    const touch = event.changedTouches[0];
+
+  document.addEventListener('touchmove', (event) => {
+    if (!trackingSwipe || event.touches.length !== 1) return;
+    const touch = event.touches[0];
     const dx = touch.clientX - touchStartX;
-    if (Math.abs(touch.clientY - touchStartY) > 56) return;
-    if (!open && dx > 64) setOpen(true);
-    else if (open && dx < -64) setOpen(false);
-  }, { passive: true });
+    const dy = touch.clientY - touchStartY;
+
+    if (!axisLocked) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+        trackingSwipe = false;
+        return;
+      }
+      // Require swipe direction matching drawer state to avoid stealing taps.
+      if ((!open && dx <= 0) || (open && dx >= 0)) {
+        trackingSwipe = false;
+        return;
+      }
+      axisLocked = 'x';
+      sidebar.classList.add('is-dragging');
+      sidebar.inert = false;
+      sidebar.style.transition = 'none';
+      if (!open) render();
+    }
+
+    const now = performance.now();
+    const dt = Math.max(1, now - lastTime);
+    velocityX = (touch.clientX - lastX) / dt; // px/ms
+    lastX = touch.clientX;
+    lastTime = now;
+
+    const base = open ? 0 : -drawerWidth;
+    const clamped = Math.max(-drawerWidth, Math.min(0, base + dx));
+    if (event.cancelable) event.preventDefault();
+    applyDrawerProgress(clamped);
+  }, { passive: false });
+
+  function finishDrawerSwipe() {
+    if (!trackingSwipe) return;
+    trackingSwipe = false;
+    if (axisLocked !== 'x') {
+      axisLocked = null;
+      return;
+    }
+    axisLocked = null;
+    settlingSwipe = true;
+
+    const progress = Math.max(0, Math.min(1, 1 + currentOffsetX / drawerWidth));
+    const shouldOpen = open
+      ? !(progress < 0.72 || velocityX < -0.45)
+      : (progress > 0.28 || velocityX > 0.45);
+
+    const targetX = shouldOpen ? 0 : -drawerWidth - 8;
+    sidebar.classList.add('is-swipe-settling');
+    sidebar.style.transition = 'transform 220ms cubic-bezier(.32, .72, 0, 1)';
+    sidebar.style.transform = `translate3d(${targetX}px, 0, 0)`;
+    if (backdrop) {
+      backdrop.style.transition = 'opacity 200ms ease-out';
+      backdrop.style.opacity = shouldOpen ? '1' : '0';
+    }
+
+    setTimeout(() => {
+      if (shouldOpen !== open) {
+        setOpen(shouldOpen, { immediate: true });
+      } else {
+        sidebar.inert = !shouldOpen;
+        if (backdrop) backdrop.hidden = !shouldOpen;
+      }
+      resetDrawerDragStyles();
+      settlingSwipe = false;
+    }, 230);
+  }
+
+  document.addEventListener('touchend', finishDrawerSwipe, { passive: true });
+  document.addEventListener('touchcancel', finishDrawerSwipe, { passive: true });
 
   return {
     setOpen,

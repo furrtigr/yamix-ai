@@ -388,3 +388,18 @@ test('v1.3.0 adds Whisper /api/transcribe, text-actions bottom sheet, smart titl
   const cssSrc = fs.readFileSync('public/styles.css', 'utf8');
   assert.match(cssSrc, /\.sheet\.is-dragging/);
 });
+
+test('v1.3.2 wires History API back navigation and 1:1 finger-tracking sidebar drag', () => {
+  const appSrc = fs.readFileSync('public/js/app.js', 'utf8');
+  assert.match(appSrc, /yamixOverlay/);
+  assert.match(appSrc, /closeTopOverlay/);
+  assert.match(appSrc, /addEventListener\('popstate'/);
+
+  const sidebarSrc = fs.readFileSync('public/js/ui/sidebar.js', 'utf8');
+  assert.match(sidebarSrc, /applyDrawerProgress/);
+  assert.match(sidebarSrc, /is-swipe-settling/);
+  assert.match(sidebarSrc, /hasBlockingOverlay/);
+
+  const cssSrc = fs.readFileSync('public/styles.css', 'utf8');
+  assert.match(cssSrc, /\.sidebar\.is-dragging/);
+});
