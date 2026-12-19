@@ -137,7 +137,6 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
     const actions = el(
       'div',
       { class: 'msg-actions msg-actions-user' },
-      el('span', { class: 'msg-time', text: formatTime(msg.ts) }),
       msg.text
         ? el(
             'button',
@@ -170,21 +169,7 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
             },
             svg('0 0 24 24', [{ d: 'M12 20h9' }, { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }], 14)
           )
-        : null,
-      el(
-        'button',
-        {
-          type: 'button',
-          class: 'msg-action-btn',
-          'aria-label': 'Удалить сообщение',
-          title: 'Удалить',
-          onclick: () => {
-            haptic(6);
-            onDeleteMessage?.(msg.id);
-          },
-        },
-        svg('0 0 24 24', [{ d: 'M4 7h16' }, { d: 'M10 11v6M14 11v6' }, { d: 'M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12' }], 14)
-      )
+        : null
     );
 
     return el('article', { class: 'msg msg-user-wrap', dataset: { id: msg.id } }, bubble, actions);
@@ -383,23 +368,7 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
           },
           svg('0 0 24 24', [{ tag: 'rect', x: 9, y: 9, width: 11, height: 11, rx: 2 }, { d: 'M5 15V6a2 2 0 0 1 2-2h9' }], 14)
         ),
-        speakBtn,
-        el(
-          'button',
-          {
-            type: 'button',
-            class: 'msg-action-btn',
-            'aria-label': 'Удалить',
-            title: 'Удалить',
-            onclick: () => {
-              haptic(6);
-              stopSpeaking();
-              onDeleteMessage?.(msg.id);
-            },
-          },
-          svg('0 0 24 24', [{ d: 'M4 7h16' }, { d: 'M10 11v6M14 11v6' }, { d: 'M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12' }], 14)
-        ),
-        el('span', { class: 'msg-time', text: formatTime(msg.ts) })
+        speakBtn
       )
     );
 

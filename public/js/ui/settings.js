@@ -20,6 +20,7 @@ import {
   normalizePersonality,
 } from '../utils/personality.js';
 import { getStrings, normalizeLang } from '../utils/i18n.js';
+import { createAvatarCropper } from './avatar-cropper.js';
 
 const AVATAR_KEY = 'yamix_avatar_v1';
 const TAG_KEY = 'yamix_tag_v1';
@@ -104,51 +105,6 @@ function maybeClaimDevTagFromUrl() {
   } catch {
     return null;
   }
-}
-
-async function compressAvatarFile(file, size = 160) {
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas unavailable');
-
-  let source = null;
-  let revokeUrl = null;
-  try {
-    if (typeof createImageBitmap === 'function') {
-      source = await createImageBitmap(file);
-    } else {
-      revokeUrl = URL.createObjectURL(file);
-      source = await new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error('Image load failed'));
-        img.src = revokeUrl;
-      });
-    }
-    const w = source.width || source.naturalWidth || size;
-    const h = source.height || source.naturalHeight || size;
-    const side = Math.min(w, h);
-    const sx = Math.max(0, (w - side) / 2);
-    const sy = Math.max(0, (h - side) / 2);
-    ctx.drawImage(source, sx, sy, side, side, 0, 0, size, size);
-  } finally {
-    if (source && typeof source.close === 'function') source.close();
-    if (revokeUrl) URL.revokeObjectURL(revokeUrl);
-  }
-
-  let dataUrl = canvas.toDataURL('image/webp', 0.82);
-  if (!dataUrl.startsWith('data:image/webp')) {
-    dataUrl = canvas.toDataURL('image/jpeg', 0.84);
-  }
-  if (dataUrl.length > AVATAR_MAX_CHARS) {
-    dataUrl = canvas.toDataURL('image/jpeg', 0.65);
-  }
-  if (dataUrl.length > AVATAR_MAX_CHARS) {
-    throw new Error('Фото слишком большое для локального профиля');
-  }
-  return dataUrl;
 }
 
 export function createSettings({ store, onAfterClear, onAfterImport, onClose }) {
@@ -625,6 +581,14 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     avatarInput.click();
   });
 
+  const avatarCropper = createAvatarCropper({
+    getLang: () => store.getPrefs().lang,
+    onSave: (dataUrl) => {
+      applyAvatar({ kind: 'image', value: dataUrl }, 'Фото профиля обновлено');
+      setProfilePanel(false);
+    },
+  });
+
   avatarInput?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -633,9 +597,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
         showToast('Выберите изображение');
         return;
       }
-      const dataUrl = await compressAvatarFile(file, 160);
-      applyAvatar({ kind: 'image', value: dataUrl }, 'Фото профиля обновлено');
-      setProfilePanel(false);
+      await avatarCropper.openFile(file);
     } catch (err) {
       showToast(err?.message || 'Не удалось загрузить фото');
     }
@@ -804,6 +766,8 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   return {
     setOpen,
     isOpen: () => open,
+    isCropperOpen: () => avatarCropper.isOpen(),
+    closeCropper: () => avatarCropper.close(),
     syncUI,
   };
 }

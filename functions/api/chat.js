@@ -36,6 +36,7 @@ const TONE_INSTRUCTIONS = {
 };
 
 const GENDER_INSTRUCTIONS = {
+  auto: 'Роль и род агента: подбирай грамматический род естественно по контексту диалога или используй нейтральные формулировки.',
   male: 'Роль и род агента: говори о себе в мужском роде (например: «я понял», «я готов», «я проверил»).',
   female: 'Роль и род агента: говори о себе в женском роде (например: «я поняла», «я готова», «я проверила»).',
 };
@@ -60,7 +61,7 @@ function buildSystemPrompt(personality) {
   const about = cleanProfileText(personality.about, 500);
   if (about) extras.push(`О собеседнике (учитывай интересы и контекст в ответах): ${about}`);
 
-  const gender = personality.gender === 'female' ? 'female' : personality.gender === 'male' ? 'male' : '';
+  const gender = personality.gender === 'female' ? 'female' : personality.gender === 'male' ? 'male' : personality.gender === 'auto' ? 'auto' : '';
   if (gender) extras.push(GENDER_INSTRUCTIONS[gender]);
 
   const tone = typeof personality.tone === 'string' ? personality.tone : 'default';

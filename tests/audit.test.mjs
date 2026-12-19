@@ -219,10 +219,10 @@ test('profile tags allow strictly 3 digits and enforce 7-day cooldown', () => {
 test('personality normalization clamps traits and gateway applies sanitized instructions', async () => {
   assert.deepEqual(
     normalizePersonality({ tone: 'unknown', gender: 'invalid', warmth: 9, enthusiasm: -3, formatting: 2, emoji: 'bad' }),
-    { tone: 'default', gender: 'male', warmth: 2, enthusiasm: 0, formatting: 2, emoji: 1 },
+    { tone: 'default', gender: 'auto', warmth: 2, enthusiasm: 0, formatting: 2, emoji: 1 },
   );
   assert.equal(isDefaultPersonality(DEFAULT_PERSONALITY), true);
-  assert.equal(isDefaultPersonality({ tone: 'cynical', gender: 'male', warmth: 1, enthusiasm: 1, formatting: 1, emoji: 1 }), false);
+  assert.equal(isDefaultPersonality({ tone: 'cynical', gender: 'auto', warmth: 1, enthusiasm: 1, formatting: 1, emoji: 1 }), false);
   assert.equal(isDefaultPersonality({ tone: 'default', gender: 'female', warmth: 1, enthusiasm: 1, formatting: 1, emoji: 1 }), false);
 
   let defaultSystem = '';
@@ -231,7 +231,7 @@ test('personality normalization clamps traits and gateway applies sanitized inst
     async (_model, input) => { defaultSystem = input.messages[0].content; return { response: 'ok' }; },
   );
   assert.doesNotMatch(defaultSystem, /Тон:|Дружелюбие:|Эмодзи:/);
-  assert.match(defaultSystem, /мужском роде/);
+  assert.match(defaultSystem, /подбирай грамматический род естественно/);
   assert.match(defaultSystem, /Род собеседника определяй сам/);
 
   let customSystem = '';
@@ -281,4 +281,12 @@ test('i18n supports strictly Russian and English with matching keys', () => {
   assert.deepEqual(Object.keys(STRINGS.ru).sort(), Object.keys(STRINGS.en).sort());
   assert.equal(getStrings('en').promptPlaceholder, 'Message…');
   assert.equal(getStrings('ru').promptPlaceholder, 'Напишите…');
+});
+
+test('v1.1.0 UI cleanup removes message delete/time and sidebar message counters', () => {
+  const threadSrc = fs.readFileSync('public/js/ui/thread.js', 'utf8');
+  assert.doesNotMatch(threadSrc, /class:\s*'msg-time'/);
+  assert.doesNotMatch(threadSrc, /onDeleteMessage\?\./);
+  const sidebarSrc = fs.readFileSync('public/js/ui/sidebar.js', 'utf8');
+  assert.doesNotMatch(sidebarSrc, /class:\s*'history-count'/);
 });

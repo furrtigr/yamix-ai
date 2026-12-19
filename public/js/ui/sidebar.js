@@ -140,9 +140,6 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
     const current = chat.id === activeId;
     const archived = Boolean(chat.archived);
     const menuOpen = openMenuChatId === chat.id;
-    const messageCount = (chat.messages || []).filter(
-      (message) => message.kind !== 'local_status' && message.kind !== 'preview' && !message.isDemo
-    ).length;
     const row = el('div', {
       class: `history-item${current ? ' is-active' : ''}${archived ? ' is-archived' : ''}`,
       dataset: { chatId: chat.id },
@@ -158,8 +155,7 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
       chat.pinned && !archived
         ? svg('0 0 24 24', [{ d: 'M12 17v5' }, { d: 'M9 3h6l-1 6 3 4H7l3-4Z' }], 13, { fill: 'currentColor', stroke: 'none' })
         : null,
-      el('span', { class: 'history-title', text: chat.title || 'Без названия' }),
-      el('span', { class: 'history-count', text: messageCount ? String(messageCount) : '' })
+      el('span', { class: 'history-title', text: chat.title || 'Без названия' })
     );
 
     const menu = el('div', { class: 'history-context-menu', role: 'menu', 'aria-label': `Действия: ${chat.title || 'чат'}`, hidden: !menuOpen });

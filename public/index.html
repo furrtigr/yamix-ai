@@ -33,6 +33,7 @@
   <link rel="modulepreload" href="/js/ui/search.js" />
   <link rel="modulepreload" href="/js/ui/sidebar.js" />
   <link rel="modulepreload" href="/js/ui/settings.js" />
+  <link rel="modulepreload" href="/js/ui/avatar-cropper.js" />
   <link rel="modulepreload" href="/js/ui/lightbox.js" />
 </head>
 <body>
@@ -320,7 +321,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.0.31</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.1.0</small></div>
       <button type="button" class="icon-btn" id="closeDrawerBtn" aria-label="Закрыть меню">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
           <path d="M6 6l12 12M18 6 6 18" />
@@ -644,11 +645,12 @@
 
         <div class="sheet-group customize-gender-group">
           <p class="sheet-label" data-i18n="labelGenderSection">Род агента</p>
-          <div class="settings-card customize-gender-card" id="agentGenderGroup" role="radiogroup" aria-label="Род агента">
-            <button type="button" class="customize-gender-btn is-active" role="radio" data-agent-gender="male" aria-checked="true" data-i18n="genderMale">Мужской</button>
+          <div class="settings-card customize-gender-card is-three" id="agentGenderGroup" role="radiogroup" aria-label="Род агента">
+            <button type="button" class="customize-gender-btn is-active" role="radio" data-agent-gender="auto" aria-checked="true" data-i18n="genderAuto">Автоматически</button>
+            <button type="button" class="customize-gender-btn" role="radio" data-agent-gender="male" aria-checked="false" data-i18n="genderMale">Мужской</button>
             <button type="button" class="customize-gender-btn" role="radio" data-agent-gender="female" aria-checked="false" data-i18n="genderFemale">Женский</button>
           </div>
-          <p class="settings-usage-note customize-gender-note" data-i18n="genderNote">Агент сам определит по контексту, как обращаться к тебе.</p>
+          <p class="settings-usage-note customize-gender-note" data-i18n="genderNote">В режиме «Автоматически» агент сам выбирает род по контексту.</p>
         </div>
 
         <div class="sheet-group customize-traits-group">
@@ -661,6 +663,35 @@
       </div>
     </div>
   </section>
+
+  <!-- Avatar Cropper Modal -->
+  <div class="avatar-crop-modal" id="avatarCropModal" role="dialog" aria-modal="true" aria-labelledby="avatarCropTitle" hidden>
+    <div class="avatar-crop-card">
+      <div class="avatar-crop-head">
+        <div>
+          <strong class="avatar-crop-title" id="avatarCropTitle">Обрезать фото</strong>
+          <p class="avatar-crop-hint" id="avatarCropHint">Перетащите фото или измените масштаб.</p>
+        </div>
+        <button type="button" class="confirm-close" id="avatarCropCloseBtn" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+      <div class="avatar-crop-stage" id="avatarCropStage">
+        <img id="avatarCropPreview" class="avatar-crop-img" alt="" draggable="false" />
+        <div class="avatar-crop-frame" aria-hidden="true"></div>
+      </div>
+      <label class="avatar-crop-zoom-row">
+        <span id="avatarCropZoomLabel">Масштаб</span>
+        <input type="range" id="avatarCropZoom" class="avatar-crop-zoom" min="1" max="3.5" step="0.01" value="1" />
+      </label>
+      <div class="avatar-crop-actions">
+        <button type="button" class="confirm-btn" id="avatarCropCancelBtn">Отмена</button>
+        <button type="button" class="confirm-btn is-primary" id="avatarCropSaveBtn">Сохранить</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Shared confirm / prompt dialog -->
   <div class="confirm-dialog" id="appDialog" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle" hidden>

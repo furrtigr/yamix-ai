@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.31)
+// Yamix AI — Thin Orchestrator (UI v1.1.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.31';
+window.__YAMIX_UI__ = 'yamix-ui-v1.1.0';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -781,6 +781,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (lightbox.isOpen()) lightbox.close();
     else if (voice.isActive()) voice.stop({ action: 'cancel' });
+    else if (settings.isCropperOpen()) settings.closeCropper();
     else if (settings.isOpen()) settings.setOpen(false);
     else if (chatSearch.isOpen()) chatSearch.setOpen(false);
     else if (composer.hasOpenPopover()) composer.closePopovers();

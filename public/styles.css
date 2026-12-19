@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.31)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.1.0)
  * Graphite — единственная тема.
  */
 
@@ -159,6 +159,7 @@ summary:focus-visible {
 
 /* Top bar */
 .topbar {
+  position: relative;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -2885,25 +2886,28 @@ mark.chat-hit.is-current {
  * ------------------------------------------------------------------------- */
 .menu-toggle-btn { width: 40px; height: 40px; }
 .topbar-title-wrap {
-  position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 128px);
   display: flex;
   justify-content: center;
+  z-index: 5;
 }
 .chat-title-btn {
   max-width: 100%;
-  height: 40px;
-  padding: 0 14px;
+  height: 36px;
+  padding: 0 10px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  border-radius: var(--r-md);
+  gap: 6px;
+  border-radius: 10px;
   color: var(--text-secondary);
-  font-size: 16px;
+  font-size: 15px;
+  font-weight: 500;
   transition: background-color var(--dur-fast) var(--ease);
 }
-.chat-title-btn svg { transition: transform var(--dur-fast) var(--ease); }
+.chat-title-btn svg { transition: transform var(--dur-fast) var(--ease); flex-shrink: 0; }
 .chat-title-btn[aria-expanded="true"] { background: var(--surface-active); color: var(--text); }
 .chat-title-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
 .chat-title-btn[hidden] { display: none; }
@@ -2915,30 +2919,31 @@ mark.chat-hit.is-current {
 }
 .chat-menu {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 6px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 60;
-  min-width: 220px;
-  padding: 6px;
-  border-radius: var(--r-lg);
+  min-width: 168px;
+  padding: 4px;
+  border-radius: 13px;
   background: var(--bg-outer);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.52);
 }
 .chat-menu[hidden] { display: none; }
 .chat-menu-item {
   width: 100%;
-  height: 46px;
-  padding: 0 14px;
+  height: 36px;
+  padding: 0 10px;
   display: flex;
   align-items: center;
-  gap: 14px;
-  border-radius: var(--r-sm);
+  gap: 9px;
+  border-radius: 9px;
   color: var(--text);
-  font-size: 16px;
+  font-size: 14px;
   text-align: left;
 }
+.chat-menu-item svg { width: 15px; height: 15px; flex-shrink: 0; }
 .chat-menu-item:active,
 .chat-menu-item:hover { background: var(--surface-hover); }
 .chat-menu-item.is-danger { color: var(--danger); }
@@ -3444,30 +3449,40 @@ button:active:not(:disabled) {
 }
 .sidebar-compose-btn:active { transform: scale(.91) rotate(-5deg); }
 
-/* Rename prompt follows the reference: clear field label, generous target, focus ring. */
+/* Compact rename / confirm dialog */
 .confirm-card {
-  max-width: 440px;
-  padding: 24px 22px 22px;
-  border-radius: var(--r-xl);
+  max-width: 312px;
+  padding: 16px 15px 15px;
+  border-radius: 16px;
   background: var(--surface);
-  animation: yamix-card-arrive 320ms var(--motion-spring) 30ms both;
+  animation: yamix-card-arrive 260ms var(--motion-spring) 20ms both;
 }
-.confirm-title { font-size: 25px; }
-.confirm-text { font-size: 16px; }
-.confirm-label { font-size: 16px; }
+.confirm-head { margin-bottom: 4px; }
+.confirm-title { font-size: 18px; }
+.confirm-text { font-size: 13.5px; line-height: 1.4; margin: 0 0 12px; }
+.confirm-field { margin-bottom: 13px; }
+.confirm-label { font-size: 13px; margin: 6px 0 6px; }
 .confirm-input {
-  height: 54px;
-  border-radius: var(--r-md);
+  height: 40px;
+  padding: 0 12px;
+  font-size: 14.5px;
+  border-radius: 10px;
   transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
 }
 .confirm-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
-.confirm-error { animation: yamix-copy-arrive 180ms var(--motion-spring) both; }
+.confirm-error {
+  margin-top: 6px;
+  font-size: 12.5px;
+  animation: yamix-copy-arrive 180ms var(--motion-spring) both;
+}
+.confirm-actions { gap: 7px; }
 .confirm-btn {
-  height: 54px;
-  border-radius: var(--r-md);
+  height: 40px;
+  font-size: 14px;
+  border-radius: 10px;
   transition: transform 180ms var(--motion-spring), background-color 160ms ease, opacity 160ms ease;
 }
 .confirm-btn:active:not(:disabled) { transform: scale(.985); }
@@ -4368,6 +4383,14 @@ button:active:not(:disabled) {
   padding: 4px;
   gap: 4px;
 }
+.customize-gender-card.is-three {
+  grid-template-columns: 1.28fr 1fr 1fr;
+}
+.customize-gender-card.is-three .customize-gender-btn {
+  padding: 0 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
 .customize-gender-btn {
   height: 40px;
   border-radius: 12px;
@@ -4538,6 +4561,102 @@ button:active:not(:disabled) {
 }
 .customize-field-note {
   margin-top: 8px;
+}
+
+/* Interactive Avatar Cropper Modal */
+.avatar-crop-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: rgba(8, 8, 8, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.avatar-crop-modal[hidden] { display: none; }
+.avatar-crop-card {
+  width: 100%;
+  max-width: 332px;
+  padding: 16px;
+  border-radius: 20px;
+  background: #1c1b19;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
+}
+.avatar-crop-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.avatar-crop-title {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  color: #f5f4f1;
+}
+.avatar-crop-hint {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: rgba(245, 244, 241, 0.56);
+}
+.avatar-crop-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-width: 280px;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #0f0e0d;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.avatar-crop-stage:active { cursor: grabbing; }
+.avatar-crop-img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  max-height: none;
+  will-change: transform;
+  pointer-events: none;
+}
+.avatar-crop-frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 236px;
+  height: 236px;
+  max-width: 86%;
+  max-height: 86%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.56);
+  pointer-events: none;
+}
+.avatar-crop-zoom-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 2px 14px;
+  font-size: 13px;
+  color: rgba(245, 244, 241, 0.72);
+}
+.avatar-crop-zoom {
+  flex: 1 1 auto;
+  accent-color: #f5f4f1;
+}
+.avatar-crop-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
 .customize-traits-card {

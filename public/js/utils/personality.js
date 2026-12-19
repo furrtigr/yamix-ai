@@ -13,6 +13,7 @@ export const TONE_OPTIONS = [
 export const VALID_TONE_IDS = new Set(TONE_OPTIONS.map((t) => t.id));
 
 export const GENDER_OPTIONS = [
+  { id: 'auto', label: 'Автоматически' },
   { id: 'male', label: 'Мужской' },
   { id: 'female', label: 'Женский' },
 ];
@@ -28,7 +29,7 @@ export const TRAIT_SLIDERS = [
 
 export const DEFAULT_PERSONALITY = {
   tone: 'default',
-  gender: 'male',
+  gender: 'auto',
   warmth: 1,
   enthusiasm: 1,
   formatting: 1,
