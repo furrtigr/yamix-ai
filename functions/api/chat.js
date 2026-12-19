@@ -4,7 +4,10 @@
 //   - Live verified providers: Gemini, Groq, Pollinations, Cohere, OpenRouter, Kilo, UnoRouter, CheapLLM, OVHcloud (keyless), BlockRun (keyless), Workers AI
 //   - Auto model router ("auto" / "auto-code") + automatic web-search grounding on Gemini
 //   - User personality/settings injected into system prompt for every provider
-//   - Strict zero-import compatibility + SSE normalization
+//   - Yamix Tools API Orchestrator (registry + isolated sandbox + auto/parallel tool calls)
+//   - Pure ESM zero-dependency compatibility + SSE normalization
+
+import { defaultRegistry, defaultSandbox, runToolOrchestrator, TOOLS_API_VERSION } from '../tools/index.js';
 
 const TEXT_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
 const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
@@ -863,13 +866,61 @@ async function readBoundedBody(request) {
   return bytes;
 }
 
+function wrapStreamWithTools(upstream, toolPills) {
+  if (!Array.isArray(toolPills) || !toolPills.length) return upstream;
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  return new ReadableStream({
+    async start(controller) {
+      // Emit tool pills immediately so the UI shows verified sandbox results while the model streams.
+      controller.enqueue(enc.encode(sseEvent({ tools: toolPills })));
+      const reader = upstream.getReader();
+      let buf = '';
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const parts = buf.split('\n\n');
+          buf = parts.pop() || '';
+          for (const frame of parts) {
+            const trimmed = frame.trim();
+            if (trimmed.startsWith('data:')) {
+              const payload = trimmed.slice(5).trim();
+              if (payload && payload !== '[DONE]') {
+                try {
+                  const obj = JSON.parse(payload);
+                  if (obj && obj.done) {
+                    controller.enqueue(enc.encode(sseEvent({ ...obj, tools: toolPills })));
+                    continue;
+                  }
+                } catch { /* pass through verbatim */ }
+              }
+            }
+            controller.enqueue(enc.encode(`${frame}\n\n`));
+          }
+        }
+        if (buf) controller.enqueue(enc.encode(buf));
+      } finally {
+        try { reader.releaseLock(); } catch { /* noop */ }
+        controller.close();
+      }
+    },
+  });
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   if (request.method === 'GET') {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '1.80',
+      version: '1.81',
+      toolsApi: {
+        version: TOOLS_API_VERSION,
+        count: defaultRegistry.size,
+        endpoint: '/api/tools',
+      },
       rateLimit: { chatPerMin: RATE_LIMIT_MAX, windowSec: 60 },
       providers: {
         gemini: splitKeys(env.GEMINI_API_KEYS).length,
@@ -922,6 +973,26 @@ export async function onRequest(context) {
   const onAbort = () => ctrl.abort();
   request.signal?.addEventListener('abort', onAbort, { once: true });
 
+  // Yamix Tools API Orchestrator: run deterministic tools inside the isolated sandbox before LLM call.
+  let toolPills = [];
+  if (!images.length && lastUserText) {
+    try {
+      const orchestrated = await runToolOrchestrator({
+        registry: defaultRegistry,
+        sandbox: defaultSandbox,
+        userText: lastUserText,
+        messages,
+        signal: ctrl.signal,
+      });
+      if (orchestrated.toolPills.length) {
+        messages = orchestrated.messages;
+        toolPills = orchestrated.toolPills;
+      }
+    } catch {
+      // Never block normal chat if a tool orchestration step fails.
+    }
+  }
+
   const chain = buildRouteChain(input.model, lastUserText, images, env);
   const explicitTarget = input.model && input.model !== 'auto' && input.model !== 'auto-code' && String(input.model).includes(':')
     ? String(input.model)
@@ -935,7 +1006,7 @@ export async function onRequest(context) {
     try {
       const { stream } = await runTarget(target, env, messages, images, useSearch, ctrl.signal);
       clearCooldown(providerKey);
-      return new Response(stream, { headers: sseHeaders() });
+      return new Response(wrapStreamWithTools(stream, toolPills), { headers: sseHeaders() });
     } catch (e) {
       lastErr = e;
       const msg = String(e?.message || '');
@@ -949,7 +1020,7 @@ export async function onRequest(context) {
   // Last-resort Workers AI REST fallback
   try {
     const { stream } = await viaWorkersAIRest(env, messages, images, ctrl.signal);
-    return new Response(stream, { headers: sseHeaders() });
+    return new Response(wrapStreamWithTools(stream, toolPills), { headers: sseHeaders() });
   } catch (e) {
     lastErr = e || lastErr;
   }

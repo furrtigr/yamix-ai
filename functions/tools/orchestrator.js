@@ -1,0 +1,265 @@
+// Yamix Tools API — AI Orchestrator
+// Bridges Yamix Chat <-> Tool Registry <-> Isolated Sandbox <-> Tool Result Processor.
+// Supports:
+//   1. Fast deterministic tool detection (zero extra LLM roundtrip for math, date/time, JSON, text stats)
+//   2. Model-driven <tool_call>{"name":"...","arguments":{...}}</tool_call> parsing (works across ALL providers)
+//   3. Sequential multi-step chaining (up to maxSteps) & parallel execution (Promise.allSettled)
+
+const TOOL_CALL_RE = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/gi;
+
+const DATE_TIME_RE = /(?:^|\s)(какой\s+сегодня\s+день|какое\s+сегодня\s+число|какая\s+сегодня\s+дата|который\s+час|сколько\s+сейчас\s+времени|текущая\s+дата|текущее\s+время|день\s+недели|сколько\s+дней\s+до|разница\s+между\s+датами|what\s+(?:is\s+the\s+)?(?:date|time|day)|current\s+(?:date|time)|days\s+(?:until|between)|day\s+of\s+(?:the\s+)?week)/i;
+const TEXT_ANALYZE_RE = /(посчитай\s+(?:количество\s+)?(?:слов|символов|предложений)|сколько\s+(?:слов|символов|предложений|букв)\s+в|анализ\s+текста|word\s+count|count\s+(?:words|chars|characters|sentences)|analyze\s+(?:this\s+)?text)/i;
+const JSON_TOOL_RE = /(проверь\s+json|валид\w*\s+json|отформатируй\s+json|форматируй\s+json|сожми\s+json|минифицируй\s+json|validate\s+json|format\s+json|pretty\s+json|minify\s+json)/i;
+const MATH_PREFIX_RE = /(?:посчитай|вычисли|сколько\s+будет|calculate|compute|solve|=)\s*[:\-]?\s*/i;
+const PERCENT_RU_RE = /(\d+(?:[.,]\d+)?)\s*%\s*(?:от|of)\s*(\d+(?:[.,]\d+)?)/i;
+const PURE_MATH_RE = /^[\s0-9+\-*/%^().,×÷−]+$/;
+
+function extractJsonSnippet(text) {
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) return fence[1].trim();
+  const start = text.search(/[{[]/);
+  if (start === -1) return '';
+  const endObj = text.lastIndexOf('}');
+  const endArr = text.lastIndexOf(']');
+  const end = Math.max(endObj, endArr);
+  if (end <= start) return '';
+  return text.slice(start, end + 1).trim();
+}
+
+function extractQuotedText(text) {
+  const fence = text.match(/```(?:text|txt)?\s*([\s\S]*?)```/i);
+  if (fence) return fence[1];
+  const colonIdx = text.indexOf(':');
+  if (colonIdx !== -1 && colonIdx < text.length - 1) {
+    return text.slice(colonIdx + 1).trim().replace(/^["«']|["»']$/g, '');
+  }
+  const q = text.match(/["«]([^"»]{2,})["»]/);
+  return q ? q[1] : '';
+}
+
+function extractArithmeticExpr(text) {
+  const cleaned = text
+    .replace(MATH_PREFIX_RE, '')
+    .replace(/[?？=]+$/g, '')
+    .trim();
+  if (!cleaned || cleaned.length > 160) return '';
+  // Must contain at least one digit and one arithmetic operator
+  if (!/\d/.test(cleaned) || !/[+\-*/^×÷−%]/.test(cleaned)) return '';
+  if (PURE_MATH_RE.test(cleaned)) return cleaned;
+  // Also allow inline expression directly after a trigger phrase, e.g. "сколько будет (25 + 5) * 3?"
+  const inline = text.match(/(?:посчитай|вычисли|сколько\s+будет|calculate|compute)\s*[:\-]?\s*([0-9+\-*/%^().,×÷−\s]{3,120})/i);
+  if (inline) {
+    const candidate = inline[1].trim();
+    if (/\d/.test(candidate) && /[+\-*/^×÷−%]/.test(candidate)) return candidate;
+  }
+  return '';
+}
+
+function extractDateDiffArgs(text) {
+  const dates = [...text.matchAll(/\b(\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4})\b/g)].map((m) => m[1]);
+  if (dates.length >= 2) return { action: 'diff', fromDate: dates[0], toDate: dates[1] };
+  if (dates.length === 1) return { action: 'diff', toDate: dates[0] };
+  return null;
+}
+
+function extractTimezoneHint(text) {
+  if (/нью[- ]?йорк|new york|\best\b|\bedt\b/i.test(text)) return 'America/New_York';
+  if (/лондон|london|\bgmt\b|\bbst\b/i.test(text)) return 'Europe/London';
+  if (/москв|moscow|\bmsk\b/i.test(text)) return 'Europe/Moscow';
+  if (/токио|tokyo|\bjst\b/i.test(text)) return 'Asia/Tokyo';
+  if (/\butc\b/i.test(text)) return 'UTC';
+  return 'Europe/Minsk';
+}
+
+// 1. Decide deterministically which tools should run immediately for this user message.
+export function planAutoToolCalls(userText, registry) {
+  const text = String(userText || '').trim();
+  if (!text) return [];
+  const calls = [];
+
+  if (registry.has('calculator')) {
+    const pct = text.match(PERCENT_RU_RE);
+    if (pct) {
+      const b = Number(pct[1].replace(',', '.'));
+      const a = Number(pct[2].replace(',', '.'));
+      if (Number.isFinite(a) && Number.isFinite(b)) {
+        calls.push({ name: 'calculator', arguments: { operation: 'percent', a, b } });
+      }
+    } else {
+      const expr = extractArithmeticExpr(text);
+      if (expr) {
+        calls.push({ name: 'calculator', arguments: { operation: 'expression', expression: expr } });
+      }
+    }
+  }
+
+  if (registry.has('datetime') && DATE_TIME_RE.test(text)) {
+    const diffArgs = extractDateDiffArgs(text);
+    const timezone = extractTimezoneHint(text);
+    if (diffArgs) {
+      calls.push({ name: 'datetime', arguments: { ...diffArgs, timezone } });
+    } else {
+      calls.push({ name: 'datetime', arguments: { action: 'now', timezone } });
+    }
+  }
+
+  if (registry.has('json_formatter') && JSON_TOOL_RE.test(text)) {
+    const snippet = extractJsonSnippet(text);
+    if (snippet) {
+      const mode = /сожми|минифиц|minify/i.test(text)
+        ? 'minify'
+        : /проверь|валид|validate/i.test(text)
+          ? 'validate'
+          : 'pretty';
+      calls.push({ name: 'json_formatter', arguments: { input: snippet, mode } });
+    }
+  }
+
+  if (registry.has('text_analyzer') && TEXT_ANALYZE_RE.test(text)) {
+    const sample = extractQuotedText(text);
+    if (sample !== '') {
+      calls.push({ name: 'text_analyzer', arguments: { text: sample } });
+    }
+  }
+
+  return calls;
+}
+
+// 2. Parse <tool_call>{...}</tool_call> tags emitted by any LLM provider.
+export function parseModelToolCalls(text) {
+  const src = String(text || '');
+  const calls = [];
+  TOOL_CALL_RE.lastIndex = 0;
+  let match;
+  while ((match = TOOL_CALL_RE.exec(src)) !== null && calls.length < 6) {
+    try {
+      const parsed = JSON.parse(match[1]);
+      if (parsed && typeof parsed === 'object' && typeof parsed.name === 'string') {
+        calls.push({
+          name: parsed.name.trim(),
+          arguments: parsed.arguments && typeof parsed.arguments === 'object' ? parsed.arguments : {},
+        });
+      }
+    } catch {
+      // ignore malformed tool_call payload
+    }
+  }
+  return calls;
+}
+
+export function stripToolCallTags(text) {
+  return String(text || '').replace(TOOL_CALL_RE, '').trim();
+}
+
+// 3. Build UI-ready compact tool pills (compatible with thread.js renderToolsRow).
+export function toToolPills(results = []) {
+  return results.map((r) => {
+    const labelParts = [];
+    if (r.summary) labelParts.push(r.summary);
+    if (Number.isFinite(r.durationMs)) labelParts.push(`${r.durationMs}ms`);
+    let detail = '';
+    try {
+      detail = JSON.stringify(r.ok ? r.data : { error: r.error }, null, 2).slice(0, 1200);
+    } catch {
+      detail = String(r.error || r.summary || '');
+    }
+    return {
+      name: r.tool,
+      status: r.ok ? 'ok' : 'error',
+      label: labelParts.join(' · ') || (r.ok ? 'ok' : 'error'),
+      durationMs: r.durationMs,
+      detail,
+    };
+  });
+}
+
+// 4. Format verified tool results into a compact system message for the AI Response Generator.
+export function formatToolResultsForModel(results = []) {
+  if (!results.length) return '';
+  const lines = results.map((r) => {
+    const payload = r.ok ? JSON.stringify(r.data) : JSON.stringify({ error: r.error });
+    return `Tool "${r.tool}" (${r.ok ? 'OK' : 'ERROR'}, ${r.durationMs}ms): ${payload}`;
+  });
+  return (
+    'Yamix Tools API — проверенные результаты изолированного выполнения инструментов.\n' +
+    'Используй эти точные данные в итоговом ответе (не пересчитывай и не выдумывай дату/время/числа заново):\n' +
+    lines.join('\n')
+  );
+}
+
+// 5. High-level orchestrator:
+//    • runs auto-planned tools in parallel inside the sandbox
+//    • optionally supports multi-step model-driven <tool_call> loops (up to maxSteps)
+export async function runToolOrchestrator({
+  registry,
+  sandbox,
+  userText,
+  messages = [],
+  signal,
+  allowedPermissions,
+}) {
+  const calls = planAutoToolCalls(userText, registry);
+  if (!calls.length) {
+    return { results: [], toolPills: [], messages };
+  }
+
+  const results = await sandbox.executeParallel(registry, calls, {
+    signal,
+    allowedPermissions,
+  });
+
+  const contextMsg = formatToolResultsForModel(results);
+  const nextMessages = contextMsg
+    ? [
+        ...messages.slice(0, 1),
+        { role: 'system', content: contextMsg },
+        ...messages.slice(1),
+      ]
+    : messages;
+
+  return {
+    results,
+    toolPills: toToolPills(results),
+    messages: nextMessages,
+  };
+}
+
+// Sequential + parallel loop helper for model-driven multi-step agents (used by tests & API callers).
+export async function runAgentToolLoop({
+  registry,
+  sandbox,
+  initialMessages,
+  callModel,
+  maxSteps = 4,
+  signal,
+}) {
+  const conversation = [...initialMessages];
+  const allResults = [];
+
+  for (let step = 0; step < Math.max(1, Math.min(6, maxSteps)); step++) {
+    const reply = await callModel(conversation, step);
+    const toolCalls = parseModelToolCalls(reply);
+    if (!toolCalls.length) {
+      return {
+        text: stripToolCallTags(reply),
+        steps: step + 1,
+        results: allResults,
+        toolPills: toToolPills(allResults),
+      };
+    }
+
+    const stepResults = await sandbox.executeParallel(registry, toolCalls, { signal });
+    allResults.push(...stepResults);
+
+    conversation.push({ role: 'assistant', content: reply });
+    conversation.push({ role: 'system', content: formatToolResultsForModel(stepResults) });
+  }
+
+  const finalReply = await callModel(conversation, maxSteps);
+  return {
+    text: stripToolCallTags(finalReply),
+    steps: maxSteps,
+    results: allResults,
+    toolPills: toToolPills(allResults),
+  };
+}

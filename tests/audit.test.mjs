@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">1\.80</);
+  assert.match(html, /id="appVersion">1\.81</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -542,7 +542,7 @@ test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, l
   });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, "1.80");
+  assert.equal(health.version, "1.81");
   assert.equal(health.providers.ovhKeyless, true);
   assert.equal(health.providers.blockrunKeyless, true);
 
@@ -690,7 +690,7 @@ test("v1.75 adds provider cooldowns + live status, sandboxed HTML/SVG preview, c
     env: {},
   });
   const body = await res.json();
-  assert.equal(body.version, "1.80");
+  assert.equal(body.version, "1.81");
   assert.equal(body.providers.vaaya, undefined);
   assert.equal(body.status.vaaya, undefined);
   assert.equal(body.status.ovh, "ok");

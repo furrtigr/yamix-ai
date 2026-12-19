@@ -13,7 +13,7 @@ function errorText(value, fallback) {
   return fallback;
 }
 
-export async function streamChat({ messages, images = [], personality = null, model = 'auto', webSearch = false, signal, onDelta, onReasoning }) {
+export async function streamChat({ messages, images = [], personality = null, model = 'auto', webSearch = false, signal, onDelta, onReasoning, onTools }) {
   const body = { messages, images, model };
   if (webSearch) body.webSearch = true;
   if (personality && typeof personality === 'object') body.personality = personality;
@@ -37,6 +37,7 @@ export async function streamChat({ messages, images = [], personality = null, mo
   let buffer = '';
   let full = '';
   let fullThinking = '';
+  let toolsUsed = [];
   let inThinkTag = false;
   let meta = {};
   let sawDone = false;
@@ -83,6 +84,10 @@ export async function streamChat({ messages, images = [], personality = null, mo
     if (obj.error) {
       throw streamError(errorText(obj.error, 'Ответ прерван на сервере'), obj.status || 502, obj.code || 'stream_error');
     }
+    if (Array.isArray(obj.tools) && obj.tools.length) {
+      toolsUsed = obj.tools;
+      onTools?.(toolsUsed);
+    }
     if (typeof obj.reasoning === 'string' && obj.reasoning) {
       emitReasoning(obj.reasoning);
     }
@@ -122,7 +127,7 @@ export async function streamChat({ messages, images = [], personality = null, mo
   if (!sawDone) {
     throw streamError('Поток завершился до подтверждения ответа');
   }
-  return { ...meta, text: full, thinking: fullThinking };
+  return { ...meta, text: full, thinking: fullThinking, tools: toolsUsed };
 }
 
 export async function generateImage({ prompt, model = 'auto-image', width = 1024, height = 1024, signal }) {

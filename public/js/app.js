@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.80';
+window.__YAMIX_UI__ = 'yamix-ui-v1.81';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -493,6 +493,11 @@ async function generateForUser(chat, userMsg, storedAttachments) {
             about: (store.getPrefs().about || '').trim(),
           },
           signal: controller.signal,
+          onTools: (tools) => {
+            assistantMsg.tools = tools;
+            store.updateMessage(chat.id, assistantMsg.id, { tools });
+            if (store.getActiveChatId() === chat.id) thread.renderChat(store.getChat(chat.id));
+          },
           onReasoning: (_rDelta, fullReasoning) => {
             if (!thinkingStartedAt) thinkingStartedAt = Date.now();
             assistantMsg.isThinking = true;
@@ -560,9 +565,15 @@ async function generateForUser(chat, userMsg, storedAttachments) {
       assistantMsg.durationMs = Date.now() - startedAt;
       assistantMsg.provider = finalMeta?.provider || '';
       assistantMsg.modelLabel = finalMeta?.model || modelMeta.name;
-      if (finalMeta?.webSearch) {
-        assistantMsg.tools = [{ label: store.getPrefs().lang === 'en' ? 'Web search' : 'Поиск в сети' }];
+      const mergedTools = Array.isArray(finalMeta?.tools) ? [...finalMeta.tools] : [];
+      if (finalMeta?.webSearch && !mergedTools.some((t) => t.name === 'web_search')) {
+        mergedTools.push({
+          name: 'web_search',
+          status: 'ok',
+          label: store.getPrefs().lang === 'en' ? 'Web search' : 'Поиск в сети',
+        });
       }
+      if (mergedTools.length) assistantMsg.tools = mergedTools;
       const approxReqBytes =
         new TextEncoder().encode(JSON.stringify(messages)).byteLength +
         images.reduce((acc, s) => acc + s.length, 0);
