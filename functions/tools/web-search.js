@@ -190,6 +190,7 @@ export const webSearchTool = {
   version: '1.1.0',
   permissions: ['network'],
   timeoutMs: 4500,
+  cacheTtlMs: 90_000,
   parameters: {
     type: 'object',
     properties: {

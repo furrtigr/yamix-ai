@@ -36,6 +36,7 @@ export function validateToolDefinition(tool) {
     version: typeof tool.version === 'string' ? tool.version : '1.0.0',
     permissions: Array.isArray(tool.permissions) ? tool.permissions.filter((p) => typeof p === 'string') : ['pure'],
     timeoutMs: Number.isFinite(tool.timeoutMs) ? Math.max(100, Math.min(10000, Math.round(tool.timeoutMs))) : 4000,
+    cacheTtlMs: Number.isFinite(tool.cacheTtlMs) ? Math.max(0, Math.min(600_000, Math.round(tool.cacheTtlMs))) : 0,
     enabled: tool.enabled !== false,
   };
 }

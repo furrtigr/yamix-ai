@@ -23,7 +23,7 @@ const MAX_IMAGE_CHARS = 350_000;
 const IMAGE_DATA_URL = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
 
 // Best-effort per-isolate edge rate limiter (30 requests / 60s per client IP).
-const RATE_LIMIT_MAX = 30;
+const RATE_LIMIT_MAX = 45;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const ipBuckets = new Map();
 
@@ -984,7 +984,7 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '1.89',
+      version: '1.90',
       router: {
         enabled: true,
         tiers: [0, 1, 2, 3],

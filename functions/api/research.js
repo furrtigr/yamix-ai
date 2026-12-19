@@ -12,7 +12,7 @@ import {
   verifyDraftWithSandbox,
 } from '../orchestrator-advanced.js';
 
-const RATE_LIMIT_MAX = 10;
+const RATE_LIMIT_MAX = 20;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const ipBuckets = new Map();
 

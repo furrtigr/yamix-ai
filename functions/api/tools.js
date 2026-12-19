@@ -4,7 +4,7 @@
 
 import { defaultRegistry, defaultSandbox, TOOLS_API_VERSION } from '../tools/index.js';
 
-const RATE_LIMIT_MAX = 30;
+const RATE_LIMIT_MAX = 60;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const MAX_BODY_BYTES = 128 * 1024;
 const rateBuckets = new Map();

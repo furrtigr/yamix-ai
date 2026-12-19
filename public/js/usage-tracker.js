@@ -252,7 +252,31 @@ function emptyState() {
     lastRequestBytes: 0,
     providers: {},
     latency: {},
+    routerStats: {
+      ok: 0,
+      errors: 0,
+      rateLimits: 0,
+      timeouts: 0,
+      searches: 0,
+      cacheHits: 0,
+      pagesRead: 0,
+      models: {},
+    },
     updatedAt: Date.now(),
+  };
+}
+
+function normalizeRouterStats(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    ok: Math.max(0, Number(src.ok) || 0),
+    errors: Math.max(0, Number(src.errors) || 0),
+    rateLimits: Math.max(0, Number(src.rateLimits) || 0),
+    timeouts: Math.max(0, Number(src.timeouts) || 0),
+    searches: Math.max(0, Number(src.searches) || 0),
+    cacheHits: Math.max(0, Number(src.cacheHits) || 0),
+    pagesRead: Math.max(0, Number(src.pagesRead) || 0),
+    models: src.models && typeof src.models === 'object' ? src.models : {},
   };
 }
 
@@ -269,6 +293,7 @@ function readState() {
       lastRequestBytes: Math.max(0, Number(parsed.lastRequestBytes) || 0),
       providers: parsed.providers && typeof parsed.providers === 'object' ? parsed.providers : {},
       latency: parsed.latency && typeof parsed.latency === 'object' ? parsed.latency : {},
+      routerStats: normalizeRouterStats(parsed.routerStats),
       updatedAt: Number(parsed.updatedAt) || Date.now(),
     };
   } catch {
@@ -304,8 +329,19 @@ export function createUsageTracker() {
     }
   }
 
-  function recordChat({ provider, requestBytes = 0, usedWebSearch = false, ttftMs = 0, tokPerSec = 0 }) {
+  function recordChat({ provider, model = '', requestBytes = 0, usedWebSearch = false, ttftMs = 0, tokPerSec = 0 }) {
     state.messages += 1;
+    if (!state.routerStats) state.routerStats = normalizeRouterStats(null);
+    state.routerStats.ok += 1;
+    const modelKey = String(model || provider || '').slice(0, 80);
+    if (modelKey) {
+      const m = state.routerStats.models[modelKey] || { count: 0, ttftMs: 0 };
+      const prevN = m.count || 0;
+      const nextTtft = ttftMs > 0
+        ? (prevN > 0 && m.ttftMs > 0 ? Math.round(m.ttftMs * 0.65 + ttftMs * 0.35) : Math.round(ttftMs))
+        : m.ttftMs;
+      state.routerStats.models[modelKey] = { count: prevN + 1, ttftMs: nextTtft };
+    }
     if (requestBytes > 0) state.lastRequestBytes = Math.round(requestBytes);
     if (usedWebSearch) state.toolCalls += 1;
     const pid = normalizeProviderId(provider);
@@ -358,6 +394,24 @@ export function createUsageTracker() {
         state.providers[pid] = { windowKey: wk, count: count + step, lastUsedAt: Date.now() };
       }
     }
+    writeState(state);
+    emit();
+  }
+
+  function recordRouterEvent({ kind = 'error' } = {}) {
+    if (!state.routerStats) state.routerStats = normalizeRouterStats(null);
+    if (kind === '429' || kind === 'rateLimit') state.routerStats.rateLimits += 1;
+    else if (kind === 'timeout') state.routerStats.timeouts += 1;
+    else state.routerStats.errors += 1;
+    writeState(state);
+    emit();
+  }
+
+  function recordSearchStats({ searches = 0, cacheHits = 0, pagesRead = 0 } = {}) {
+    if (!state.routerStats) state.routerStats = normalizeRouterStats(null);
+    state.routerStats.searches += Math.max(0, Number(searches) || 0);
+    state.routerStats.cacheHits += Math.max(0, Number(cacheHits) || 0);
+    state.routerStats.pagesRead += Math.max(0, Number(pagesRead) || 0);
     writeState(state);
     emit();
   }
@@ -447,6 +501,7 @@ export function createUsageTracker() {
       totalRemaining,
       totalRemainingPct,
       totalColor: getQuotaColor(totalRemainingPct),
+      routerStats: normalizeRouterStats(state.routerStats),
       providers,
     };
   }
@@ -474,6 +529,8 @@ export function createUsageTracker() {
     recordImageUpload,
     recordFileUpload,
     recordToolCall,
+    recordRouterEvent,
+    recordSearchStats,
     resetStats,
     refreshServerHealth,
     getSnapshot,

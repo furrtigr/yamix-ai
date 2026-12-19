@@ -171,15 +171,18 @@ export function rankRouteCandidates(candidates, { isCoolingDown, providerStats }
     const remainingPct = Number.isFinite(st?.remainingPct) ? st.remainingPct : null;
     const lowQuota = remainingPct !== null && remainingPct < 10;
     const emptyQuota = remainingPct !== null && remainingPct <= 0;
-    const ttftPenalty = Number.isFinite(st?.ttftMs) && st.ttftMs > 5000 ? 1 : 0;
+    const ttftMs = Number.isFinite(st?.ttftMs) ? st.ttftMs : null;
+    const verySlow = ttftMs !== null && ttftMs > 5000;
+    const slow = ttftMs !== null && ttftMs > 2500;
 
     // Lower bucket = higher priority.
-    // 0: healthy & plenty of quota; 1: slow; 2: low quota (<10%); 3: cooling down or 0% quota.
-    const bucket = cool || emptyQuota ? 3 : lowQuota ? 2 : ttftPenalty ? 1 : 0;
-    return { target, idx, bucket };
+    // 0: healthy & fast (<2.5s); 1: moderate/slow (2.5–5s); 2: low quota (<10%) or very slow (>5s); 3: cooling down or 0% quota.
+    const bucket = cool || emptyQuota ? 3 : lowQuota || verySlow ? 2 : slow ? 1 : 0;
+    const speedKey = ttftMs !== null && ttftMs > 0 ? Math.round(ttftMs / 500) : 4;
+    return { target, idx, bucket, speedKey };
   });
 
-  scored.sort((a, b) => a.bucket - b.bucket || a.idx - b.idx);
+  scored.sort((a, b) => a.bucket - b.bucket || a.speedKey - b.speedKey || a.idx - b.idx);
   return scored.map((s) => s.target);
 }
 

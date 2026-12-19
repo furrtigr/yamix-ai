@@ -12,7 +12,7 @@ const ALLOWED_POLL_MODELS = [
 const CF_FLUX_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 
 // Best-effort per-isolate edge rate limiter (10 image generations / 60s per IP).
-const IMG_RATE_LIMIT_MAX = 10;
+const IMG_RATE_LIMIT_MAX = 15;
 const IMG_RATE_LIMIT_WINDOW_MS = 60_000;
 const imgIpBuckets = new Map();
 

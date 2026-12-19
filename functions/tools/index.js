@@ -10,8 +10,9 @@ import { textAnalyzerTool } from './text-analyzer.js';
 import { jsonFormatterTool } from './json-formatter.js';
 import { webSearchTool } from './web-search.js';
 import { scratchpadTool, getScratchpadIndex, resetScratchpad } from './scratchpad.js';
+import { pageReaderTool } from './page-reader.js';
 
-export const TOOLS_API_VERSION = '1.89';
+export const TOOLS_API_VERSION = '1.90';
 
 export const BUILTIN_TOOLS = Object.freeze([
   calculatorTool,
@@ -20,6 +21,7 @@ export const BUILTIN_TOOLS = Object.freeze([
   jsonFormatterTool,
   webSearchTool,
   scratchpadTool,
+  pageReaderTool,
 ]);
 
 export { getScratchpadIndex, resetScratchpad };

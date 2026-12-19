@@ -328,7 +328,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.89</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.90</small></div>
       <div class="sidebar-head-actions">
         <button type="button" class="sidebar-search-toggle" id="sidebarGlobalSearchBtn" aria-label="Поиск по сообщениям" aria-expanded="false" title="Поиск по сообщениям">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
@@ -572,13 +572,51 @@
 
         <div class="sheet-group">
           <div class="sheet-label-row">
+            <p class="sheet-label">Голос и озвучка (TTS)</p>
+          </div>
+          <div class="settings-card">
+            <label class="switch-row">
+              <span>
+                <strong>Авто-озвучка ответов</strong>
+                <small>Автоматически читать вслух новые ответы ИИ</small>
+              </span>
+              <input type="checkbox" id="optTtsAutoSpeak" />
+            </label>
+            <label class="switch-row">
+              <span>
+                <strong>Диалог без рук</strong>
+                <small>После озвучки снова включать микрофон (если вопрос был голосом)</small>
+              </span>
+              <input type="checkbox" id="optTtsHandsFree" />
+            </label>
+            <label class="select-row" for="optTtsRate">
+              <span><strong>Скорость речи</strong></span>
+              <select id="optTtsRate" class="sheet-select">
+                <option value="0.8">0.8×</option>
+                <option value="1" selected>1.0×</option>
+                <option value="1.25">1.25×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2.0×</option>
+              </select>
+            </label>
+            <label class="select-row" for="optTtsVoice">
+              <span><strong>Голос</strong></span>
+              <select id="optTtsVoice" class="sheet-select">
+                <option value="">Авто (системный)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="sheet-group">
+          <div class="sheet-label-row">
             <p class="sheet-label" data-i18n="labelLocalData">Локальные данные</p>
             <span class="sheet-meta" id="settingsStats">0 чат. · 0 Б</span>
           </div>
           <div class="settings-card settings-data-card">
             <div class="sheet-btn-row">
-              <button type="button" class="sheet-btn" id="exportBtn" data-i18n="exportBtn">Экспорт .yamix</button>
-              <button type="button" class="sheet-btn" id="importBtn" data-i18n="importBtn">Импорт .yamix</button>
+              <button type="button" class="sheet-btn" id="exportBtn" data-i18n="exportBtn">Экспорт JSON</button>
+              <button type="button" class="sheet-btn" id="importBtn" data-i18n="importBtn">Импорт</button>
               <button type="button" class="sheet-btn is-danger" id="clearAllBtn" data-i18n="clearChatsBtn">Очистить чаты</button>
             </div>
             <input type="file" id="importInput" accept=".yamix,.json,application/json" hidden />
@@ -625,6 +663,27 @@
             </div>
             <div class="provider-limit-bar"><i id="contextFill"></i></div>
             <p class="settings-usage-note" id="contextNote">Сжатие заменяет старые сообщения кратким резюме, сохраняя последние 2 реплики и экономя лимит токенов.</p>
+          </div>
+        </div>
+
+        <div class="sheet-group">
+          <div class="sheet-label-row">
+            <p class="sheet-label" id="routerAnalyticsLabel">Аналитика роутера и поиска</p>
+            <span class="sheet-meta" id="routerAnalyticsMeta">Локально</span>
+          </div>
+          <div class="settings-card router-analytics-card" id="routerAnalyticsCard">
+            <div class="router-stats-row">
+              <div class="router-stat"><span>OK</span><strong id="raOk">0</strong></div>
+              <div class="router-stat"><span>Ошибки</span><strong id="raErr">0</strong></div>
+              <div class="router-stat"><span>429</span><strong id="ra429">0</strong></div>
+              <div class="router-stat"><span>Таймаут</span><strong id="raTimeout">0</strong></div>
+            </div>
+            <div class="router-stats-row router-stats-sub">
+              <div class="router-stat"><span>Поиски</span><strong id="raSearch">0</strong></div>
+              <div class="router-stat"><span>Кэш</span><strong id="raCache">0</strong></div>
+              <div class="router-stat"><span>Страниц</span><strong id="raPages">0</strong></div>
+            </div>
+            <div class="router-top-models" id="raTopModels"></div>
           </div>
         </div>
 

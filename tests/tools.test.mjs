@@ -17,8 +17,8 @@ import {
 import { onRequest as toolsHandler } from '../functions/api/tools.js';
 
 test('Tool Registry enforces all 4 required properties (name, description, parameters, execute)', () => {
-  assert.equal(TOOLS_API_VERSION, '1.89');
-  assert.equal(BUILTIN_TOOLS.length, 6);
+  assert.equal(TOOLS_API_VERSION, '1.90');
+  assert.equal(BUILTIN_TOOLS.length, 7);
   for (const t of BUILTIN_TOOLS) {
     assert.equal(typeof t.name, 'string');
     assert.equal(typeof t.description, 'string');
@@ -35,7 +35,7 @@ test('Tool Registry enforces all 4 required properties (name, description, param
   assert.throws(() => reg2.register({ name: 'dup_tool', description: 'duplicate tool desc', parameters: { type: 'object' }, execute: () => 2 }));
 
   const discovered = defaultRegistry.listPublicTools();
-  assert.equal(discovered.length, 6);
+  assert.equal(discovered.length, 7);
   assert.ok(discovered.every((d) => !('execute' in d)), 'Discovery output must never expose execute');
 });
 
@@ -230,8 +230,8 @@ test('/api/tools endpoint supports GET discovery, POST single & parallel executi
   assert.equal(getRes.status, 200);
   const meta = await getRes.json();
   assert.equal(meta.ok, true);
-  assert.equal(meta.version, '1.89');
-  assert.equal(meta.count, 6);
+  assert.equal(meta.version, '1.90');
+  assert.equal(meta.count, 7);
   assert.equal(meta.sandbox.isolated, true);
   assert.equal(meta.sandbox.noDynamicEval, true);
 
@@ -327,4 +327,49 @@ test('web_search runs sources in parallel with per-source timeouts so a hanging 
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+test('page_reader enforces SSRF protection, extracts clean article text, and sandbox caches repeated calls', async () => {
+  const { validatePublicUrl, extractReadableText } = await import('../functions/tools/page-reader.js');
+  assert.equal(validatePublicUrl('https://example.com/article').ok, true);
+  assert.equal(validatePublicUrl('http://localhost:3000').ok, false);
+  assert.equal(validatePublicUrl('http://127.0.0.1/secret').ok, false);
+  assert.equal(validatePublicUrl('http://192.168.1.1/').ok, false);
+  assert.equal(validatePublicUrl('http://169.254.169.254/latest/meta-data').ok, false);
+  assert.equal(validatePublicUrl('https://user:pass@example.com/').ok, false);
+  assert.equal(validatePublicUrl('file:///etc/passwd').ok, false);
+
+  const html = `<html><head><title>Yamix &amp; AI</title><meta name="description" content="Fast helper"></head>
+    <body><nav>Menu</nav><article><h1>Hello</h1><p>Full article body text.</p><script>alert(1)</script></article><footer>Foot</footer></body></html>`;
+  const extracted = extractReadableText(html, 500);
+  assert.equal(extracted.title, 'Yamix & AI');
+  assert.equal(extracted.description, 'Fast helper');
+  assert.ok(extracted.content.includes('Full article body text.'));
+  assert.ok(!extracted.content.includes('alert(1)'));
+  assert.ok(!extracted.content.includes('Menu'));
+
+  // Verify orchestrator auto-plans page_reader for explicit URLs
+  const planned = planAutoToolCalls('Прочитай https://example.com/docs и объясни кратко', defaultRegistry);
+  assert.ok(planned.some((c) => c.name === 'page_reader' && c.arguments.url === 'https://example.com/docs'));
+
+  // Verify sandbox TTL cache avoids re-executing cacheable tools
+  let runs = 0;
+  const cacheReg = createToolRegistry([
+    {
+      name: 'cached_echo',
+      description: 'Echoes input with TTL caching.',
+      permissions: ['pure'],
+      cacheTtlMs: 60_000,
+      parameters: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] },
+      execute: (args) => ({ q: args.q, run: ++runs }),
+    },
+  ]);
+  const cacheSandbox = createToolSandbox({ allowedPermissions: ['pure'] });
+  const r1 = await cacheSandbox.execute(cacheReg, 'cached_echo', { q: 'hi' });
+  const r2 = await cacheSandbox.execute(cacheReg, 'cached_echo', { q: 'hi' });
+  assert.equal(r1.data.run, 1);
+  assert.equal(r1.cached, undefined);
+  assert.equal(r2.data.run, 1);
+  assert.equal(r2.cached, true);
+  assert.equal(runs, 1);
 });

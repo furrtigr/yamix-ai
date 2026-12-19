@@ -85,3 +85,17 @@ test('shouldEscalateResponse escalates weak Tier 1 replies within budget and sto
   b.consume(2);
   assert.equal(shouldEscalateResponse('', 1, b), false);
 });
+
+test('rankRouteCandidates penalizes slow TTFT (>2.5s / >5s) and orders faster healthy providers ahead', () => {
+  const ranked = rankRouteCandidates(
+    ['groq:a', 'gemini:b', 'cohere:c'],
+    {
+      providerStats: {
+        groq: { ttftMs: 5600, remainingPct: 90 },
+        gemini: { ttftMs: 3100, remainingPct: 90 },
+        cohere: { ttftMs: 420, remainingPct: 90 },
+      },
+    }
+  );
+  assert.deepEqual(ranked, ['cohere:c', 'gemini:b', 'groq:a']);
+});

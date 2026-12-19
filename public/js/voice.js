@@ -100,10 +100,48 @@ export function stripMarkdownForSpeech(md = '') {
     .trim();
 }
 
-const SPEECH_RATES = [1, 1.25, 1.5];
+const SPEECH_RATES = [0.8, 1, 1.25, 1.5, 2];
 let speechRate = 1;
+let preferredVoiceURI = '';
 let lastSpeakArgs = null;
 const speechListeners = new Set();
+
+export function getAvailableVoices() {
+  if (!('speechSynthesis' in window)) return [];
+  try {
+    return (window.speechSynthesis.getVoices?.() || []).map((v) => ({
+      uri: v.voiceURI,
+      name: v.name,
+      lang: v.lang,
+      local: Boolean(v.localService),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export function setSpeechRate(nextRate) {
+  const n = Number(nextRate);
+  if (!Number.isFinite(n)) return speechRate;
+  speechRate = Math.max(0.5, Math.min(2, n));
+  if (currentSpeakId && lastSpeakArgs && 'speechSynthesis' in window) {
+    const { id, text, onEnd } = lastSpeakArgs;
+    stopSpeaking();
+    speakText(id, text, onEnd);
+  } else {
+    notifySpeechState();
+  }
+  return speechRate;
+}
+
+export function getPreferredVoice() {
+  return preferredVoiceURI;
+}
+
+export function setPreferredVoice(uri) {
+  preferredVoiceURI = String(uri || '');
+  return preferredVoiceURI;
+}
 
 function notifySpeechState() {
   const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
@@ -174,7 +212,10 @@ export function speakText(id, text, onEnd) {
   utt.rate = speechRate;
 
   const voices = synth.getVoices?.() || [];
-  const preferred = voices.find((v) => v.lang?.toLowerCase().startsWith(hasCyrillic ? 'ru' : 'en'));
+  const chosen = preferredVoiceURI
+    ? voices.find((v) => v.voiceURI === preferredVoiceURI)
+    : null;
+  const preferred = chosen || voices.find((v) => v.lang?.toLowerCase().startsWith(hasCyrillic ? 'ru' : 'en'));
   if (preferred) utt.voice = preferred;
 
   currentSpeakId = id;

@@ -517,16 +517,30 @@ export function createStore() {
     };
   }
 
-  function exportAll() {
+  function exportAll(extra = {}) {
     return JSON.stringify(
       {
         app: 'yamix-ai',
-        kind: 'yamix-archive',
-        schema: 1,
+        kind: 'yamix-backup',
+        schema: 2,
         exportedAt: new Date().toISOString(),
         prefs: {
           theme: prefs.theme,
+          lang: prefs.lang,
+          displayName: prefs.displayName || '',
+          about: prefs.about || '',
+          agentGender: prefs.agentGender || 'auto',
+          tone: prefs.tone || '',
+          enterToSend: Boolean(prefs.enterToSend),
+          autoScroll: prefs.autoScroll !== false,
+          streaming: prefs.streaming !== false,
+          haptics: prefs.haptics !== false,
+          ttsAutoSpeak: Boolean(prefs.ttsAutoSpeak),
+          ttsHandsFree: Boolean(prefs.ttsHandsFree),
+          ttsRate: Number(prefs.ttsRate) || 1,
+          ttsVoiceURI: String(prefs.ttsVoiceURI || ''),
         },
+        ...(extra && typeof extra === 'object' ? extra : {}),
         chats: chats.map((c) => ({
           ...c,
           messages: (c.messages || []).map((m) => ({
@@ -540,10 +554,25 @@ export function createStore() {
     );
   }
 
-  async function importAll(jsonText) {
+  async function importAll(jsonText, { mode = 'merge' } = {}) {
     const data = JSON.parse(jsonText);
     if (!data || !Array.isArray(data.chats)) {
       throw new Error('Неверный формат файла Yamix');
+    }
+    if (data.prefs && typeof data.prefs === 'object') {
+      const allowed = [
+        'theme', 'lang', 'displayName', 'about', 'agentGender', 'tone',
+        'enterToSend', 'autoScroll', 'streaming', 'haptics',
+        'ttsAutoSpeak', 'ttsHandsFree', 'ttsRate', 'ttsVoiceURI',
+      ];
+      const patch = {};
+      for (const k of allowed) {
+        if (data.prefs[k] !== undefined) patch[k] = data.prefs[k];
+      }
+      if (Object.keys(patch).length) updatePrefs(patch);
+    }
+    if (mode === 'replace') {
+      await clearAllChats();
     }
     let added = 0;
     for (const incoming of data.chats) {

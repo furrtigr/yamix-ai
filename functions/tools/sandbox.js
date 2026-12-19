@@ -121,6 +121,36 @@ export function createToolSandbox({
 } = {}) {
   const permissionSet = new Set(allowedPermissions);
   const logs = [];
+  const resultCache = new Map();
+  const MAX_CACHE_ENTRIES = 40;
+
+  function cacheKeyFor(toolName, args) {
+    try {
+      return `${toolName}:${JSON.stringify(args)}`;
+    } catch {
+      return '';
+    }
+  }
+
+  function getCached(key, now) {
+    if (!key) return null;
+    const hit = resultCache.get(key);
+    if (!hit) return null;
+    if (hit.expiresAt <= now) {
+      resultCache.delete(key);
+      return null;
+    }
+    return hit;
+  }
+
+  function setCached(key, payload, ttlMs, now) {
+    if (!key || !(ttlMs > 0)) return;
+    if (resultCache.size >= MAX_CACHE_ENTRIES) {
+      const oldest = resultCache.keys().next().value;
+      if (oldest !== undefined) resultCache.delete(oldest);
+    }
+    resultCache.set(key, { ...payload, expiresAt: now + ttlMs });
+  }
 
   function pushLog(entry) {
     logs.push(entry);
@@ -216,6 +246,27 @@ export function createToolSandbox({
       return res;
     }
 
+    const cacheTtlMs = Number(tool.cacheTtlMs || 0);
+    const cacheKey = cacheTtlMs > 0 && !options.bypassCache ? cacheKeyFor(tool.name, validated.args) : '';
+    if (cacheKey) {
+      const hit = getCached(cacheKey, nowFn());
+      if (hit) {
+        const durationMs = elapsed();
+        pushLog({ ts: nowFn(), tool: tool.name, status: 'cache_hit', durationMs, summary: hit.summary });
+        return {
+          ok: true,
+          tool: tool.name,
+          status: 'ok',
+          durationMs,
+          args: validated.args,
+          data: hit.data,
+          truncated: hit.truncated,
+          summary: hit.summary,
+          cached: true,
+        };
+      }
+    }
+
     const timeoutMs = Math.min(maxTimeoutMs, Math.max(100, Number(options.timeoutMs || tool.timeoutMs || 4000)));
     const ctrl = new AbortController();
     const externalSignal = options.signal;
@@ -262,6 +313,9 @@ export function createToolSandbox({
 
       const durationMs = elapsed();
       const summary = summarizeResult(tool.name, finalData);
+      if (cacheKey) {
+        setCached(cacheKey, { data: finalData, truncated, summary }, cacheTtlMs, nowFn());
+      }
       pushLog({ ts: nowFn(), tool: tool.name, status: 'ok', durationMs, truncated, summary });
 
       return {

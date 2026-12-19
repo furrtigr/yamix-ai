@@ -6,6 +6,7 @@
 //   3. Sequential multi-step chaining (up to maxSteps) & parallel execution (Promise.allSettled)
 
 const TOOL_CALL_RE = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/gi;
+const URL_IN_TEXT_RE = /https?:\/\/[^\s<>"')\]»]+/gi;
 
 const DATE_TIME_RE = /(?:^|\s)(какой\s+сегодня\s+день|какое\s+сегодня\s+число|какая\s+сегодня\s+дата|который\s+час|сколько\s+сейчас\s+времени|текущая\s+дата|текущее\s+время|день\s+недели|сколько\s+дней\s+до|разница\s+между\s+датами|what\s+(?:is\s+the\s+)?(?:date|time|day)|current\s+(?:date|time)|days\s+(?:until|between)|day\s+of\s+(?:the\s+)?week)/i;
 const TEXT_ANALYZE_RE = /(посчитай\s+(?:количество\s+)?(?:слов|символов|предложений)|сколько\s+(?:слов|символов|предложений|букв)\s+в|анализ\s+текста|word\s+count|count\s+(?:words|chars|characters|sentences)|analyze\s+(?:this\s+)?text)/i;
@@ -71,6 +72,26 @@ function extractTimezoneHint(text) {
   return 'Europe/Minsk';
 }
 
+function extractUrls(text, max = 2) {
+  const matches = String(text || '').match(URL_IN_TEXT_RE) || [];
+  const out = [];
+  const seen = new Set();
+  for (const raw of matches) {
+    const cleaned = raw.replace(/[.,;:!?)]+$/, '');
+    if (!cleaned || seen.has(cleaned)) continue;
+    try {
+      const u = new URL(cleaned);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') continue;
+      seen.add(u.toString());
+      out.push(u.toString());
+      if (out.length >= max) break;
+    } catch {
+      // ignore invalid URL
+    }
+  }
+  return out;
+}
+
 // 1. Decide deterministically which tools should run immediately for this user message.
 export function planAutoToolCalls(userText, registry, { enableWebSearch = false } = {}) {
   const text = String(userText || '').trim();
@@ -122,8 +143,16 @@ export function planAutoToolCalls(userText, registry, { enableWebSearch = false 
     }
   }
 
+  // Auto-read explicit URLs pasted by the user (up to 2 pages in parallel)
+  if (registry.has('page_reader')) {
+    const explicitUrls = extractUrls(text, 2);
+    for (const url of explicitUrls) {
+      calls.push({ name: 'page_reader', arguments: { url, maxChars: 4200 } });
+    }
+  }
+
   // Automatically attach live web_search only when the query asks for current/searchable facts
-  // and no deterministic local tool (datetime/calculator/etc.) already handled it.
+  // and no deterministic local tool (datetime/calculator/etc.) or explicit URL already handled it.
   if (enableWebSearch && registry.has('web_search') && !calls.length) {
     calls.push({ name: 'web_search', arguments: { query: text.slice(0, 180), maxResults: 5 } });
   }
@@ -176,6 +205,7 @@ export function toToolPills(results = []) {
 
     let kind = 'command';
     if (name === 'web_search') kind = 'search';
+    else if (name === 'page_reader') kind = 'read';
     else if (name === 'scratchpad' && (args.action === 'read' || args.action === 'list' || args.action === 'search')) kind = 'read';
     else if (name === 'scratchpad' && (args.action === 'write' || args.action === 'delete')) kind = 'edit';
     else if (name === 'calculator') kind = 'calc';
@@ -191,6 +221,7 @@ export function toToolPills(results = []) {
       durationMs: r.durationMs,
       summary: r.summary || '',
       detail,
+      ...(r.cached ? { cached: true } : {}),
     };
 
     if (kind === 'search') {
@@ -204,10 +235,16 @@ export function toToolPills(results = []) {
       }
     }
     if (kind === 'read' || kind === 'edit') {
-      entry.path = String(args.path || data.path || (args.action === 'search' ? args.query || 'scratchpad' : 'scratchpad'));
-      entry.action = String(args.action || '');
-      if (kind === 'edit' && args.action === 'write' && args.content !== undefined) {
-        entry.content = String(args.content).slice(0, 4000);
+      if (name === 'page_reader') {
+        entry.path = String(data.title || data.host || args.url || 'webpage').slice(0, 90);
+        entry.action = 'read_url';
+        if (data.url || args.url) entry.url = String(data.url || args.url);
+      } else {
+        entry.path = String(args.path || data.path || (args.action === 'search' ? args.query || 'scratchpad' : 'scratchpad'));
+        entry.action = String(args.action || '');
+        if (kind === 'edit' && args.action === 'write' && args.content !== undefined) {
+          entry.content = String(args.content).slice(0, 4000);
+        }
       }
     }
     if (kind === 'calc' && data.result !== undefined) {
@@ -255,6 +292,40 @@ export async function runToolOrchestrator({
     signal,
     allowedPermissions,
   });
+
+  // Auto-read top 2 real web_search result URLs so the model answers from full article text, not just snippets.
+  if (registry.has('page_reader')) {
+    const searchRes = results.find((r) => r.ok && r.tool === 'web_search' && Array.isArray(r.data?.results));
+    if (searchRes) {
+      const seenHosts = new Set();
+      const followUpUrls = [];
+      for (const item of searchRes.data.results) {
+        const u = String(item?.url || '');
+        if (!u || u.includes('duckduckgo.com/c/')) continue;
+        try {
+          const parsed = new URL(u);
+          if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') continue;
+          const host = parsed.hostname.toLowerCase();
+          if (seenHosts.has(host)) continue;
+          seenHosts.add(host);
+          followUpUrls.push(u);
+          if (followUpUrls.length >= 2) break;
+        } catch {
+          // skip invalid
+        }
+      }
+      if (followUpUrls.length) {
+        const pageResults = await sandbox.executeParallel(
+          registry,
+          followUpUrls.map((url) => ({ name: 'page_reader', arguments: { url, maxChars: 2400 } })),
+          { signal, allowedPermissions, timeoutMs: 2600 }
+        );
+        for (const pr of pageResults) {
+          if (pr.ok) results.push(pr);
+        }
+      }
+    }
+  }
 
   const contextMsg = formatToolResultsForModel(results);
   const nextMessages = contextMsg

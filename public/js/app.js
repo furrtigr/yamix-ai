@@ -1,12 +1,12 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.89';
+window.__YAMIX_UI__ = 'yamix-ui-v1.90';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
 import { createStore } from './store.js';
 import { askConfirm, askPrompt } from './utils/dialog.js';
-import { createVoiceController, stopSpeaking, onSpeechState, toggleSpeechPause, cycleSpeechRate, getSpeechRate } from './voice.js';
+import { createVoiceController, speakText, stopSpeaking, onSpeechState, toggleSpeechPause, cycleSpeechRate, getSpeechRate, setSpeechRate, setPreferredVoice } from './voice.js';
 import { createLightbox } from './ui/lightbox.js';
 import { createTextActionsSheet } from './ui/text-actions.js';
 import { createModelPicker } from './ui/model-picker.js';
@@ -603,20 +603,47 @@ async function generateForUser(chat, userMsg, storedAttachments) {
       if (tokPerSec) assistantMsg.tokPerSec = tokPerSec;
       usageTracker.recordChat({
         provider: finalMeta?.provider || 'gemini',
+        model: finalMeta?.model || modelMeta.name,
         requestBytes: approxReqBytes,
         usedWebSearch: Boolean(finalMeta?.webSearch),
         ttftMs,
         tokPerSec,
       });
+      const searches = mergedTools.filter((t) => t.name === 'web_search').length;
+      const pagesRead = mergedTools.filter((t) => t.name === 'page_reader' && t.status === 'ok').length;
+      const cacheHits = mergedTools.filter((t) => t.cached).length;
+      if (searches || pagesRead || cacheHits) {
+        usageTracker.recordSearchStats({ searches, pagesRead, cacheHits });
+      }
       setOfflinePillVisible(false);
+
+      // Auto-speak reply if enabled in Settings (plus hands-free voice loop when turn started via mic)
+      const pNow = store.getPrefs();
+      if (pNow.ttsAutoSpeak && assistantMsg.text.trim()) {
+        setSpeechRate(Number(pNow.ttsRate) || 1);
+        setPreferredVoice(String(pNow.ttsVoiceURI || ''));
+        const restartMic = Boolean(pNow.ttsHandsFree && window.__yamixLastVoiceTurn);
+        window.__yamixLastVoiceTurn = false;
+        speakText(assistantMsg.id, assistantMsg.text, () => {
+          if (restartMic && !generationController && typeof voice?.start === 'function') {
+            try { voice.start(); } catch { /* noop */ }
+          }
+        });
+      } else {
+        window.__yamixLastVoiceTurn = false;
+      }
     } else if (answer.trim()) {
       assistantMsg.text = `${answer.trim()}\n\n${getStrings(store.getPrefs().lang).streamInterrupted}`;
       assistantMsg.tokens = estimateTokens(assistantMsg.text);
       assistantMsg.meta.error = true;
+      usageTracker.recordRouterEvent({ kind: 'timeout' });
     } else {
       assistantMsg.text = describeFailure(lastError);
       assistantMsg.tokens = estimateTokens(assistantMsg.text);
       assistantMsg.meta.error = true;
+      const errTxt = String(lastError?.message || lastError || '');
+      const kind = /429|rate|лимит/i.test(errTxt) ? '429' : /timeout|тайм|abort/i.test(errTxt) ? 'timeout' : 'error';
+      usageTracker.recordRouterEvent({ kind });
     }
     await store.updateMessage(chat.id, assistantMsg.id, assistantMsg);
   } catch (err) {
@@ -624,6 +651,9 @@ async function generateForUser(chat, userMsg, storedAttachments) {
       assistantMsg.text = describeFailure(err);
       assistantMsg.tokens = estimateTokens(assistantMsg.text);
       assistantMsg.meta.error = true;
+      const errTxt = String(err?.message || err || '');
+      const kind = /429|rate|лимит/i.test(errTxt) ? '429' : /timeout|тайм/i.test(errTxt) ? 'timeout' : 'error';
+      usageTracker.recordRouterEvent({ kind });
       await store.updateMessage(chat.id, assistantMsg.id, assistantMsg);
     } else if (assistantMsg.text.trim()) {
       assistantMsg.text = `${assistantMsg.text}\n\n${getStrings(store.getPrefs().lang).streamStopped}`;
@@ -954,6 +984,7 @@ function hideVoiceError() {
 function updateTranscriptViews({ fullText }) {
   // Recognized speech streams live directly into the input field for easy editing.
   if (composer.isRecording()) {
+    if (String(fullText || '').trim()) window.__yamixLastVoiceTurn = true;
     composer.setValue(fullText || '', false);
   }
 }
@@ -1392,14 +1423,40 @@ function closeCodePreview() {
   if (codePreviewFrame) codePreviewFrame.srcdoc = '';
 }
 
+function buildJsSandboxDoc(rawCode) {
+  const safeCode = String(rawCode || '').replace(/<\/script/gi, '<\\/script');
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';"><style>
+    body{margin:0;padding:16px;background:#0e0e0f;color:#e5e7eb;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
+    .line{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+    .warn{color:#f59e0b}.err{color:#f87171}.muted{color:#9ca3af}
+  </style></head><body><div id="out"><div class="muted">Running in isolated sandbox…</div></div><script>
+    (function(){
+      var out=document.getElementById('out');out.textContent='';
+      function fmt(v){try{if(typeof v==='string')return v;return JSON.stringify(v,null,2)}catch(e){return String(v)}}
+      function push(cls,args){var d=document.createElement('div');d.className='line '+cls;d.textContent=Array.prototype.slice.call(args).map(fmt).join(' ');out.appendChild(d)}
+      console.log=function(){push('',arguments)};
+      console.info=function(){push('',arguments)};
+      console.warn=function(){push('warn',arguments)};
+      console.error=function(){push('err',arguments)};
+      window.addEventListener('error',function(ev){push('err',[ev.message||'Error'])});
+      try{
+        ${safeCode}
+        if(!out.childNodes.length){push('muted',['Done (no console output).'])}
+      }catch(err){push('err',[err&&err.stack?err.stack:String(err)])}
+    })();
+  <\/script></body></html>`;
+}
+
 window.addEventListener('yamix:preview-code', (e) => {
   const { lang, code } = e.detail || {};
   if (!codePreviewModal || !codePreviewFrame || !code) return;
   const cleanLang = String(lang || 'html').toLowerCase();
-  if (codePreviewTitle) codePreviewTitle.textContent = cleanLang.toUpperCase();
-  codePreviewFrame.srcdoc =
-    cleanLang === 'svg'
-      ? `<!doctype html><html><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0e0f;color:#fff">${code}</body></html>`
+  const isJs = cleanLang === 'js' || cleanLang === 'javascript' || cleanLang === 'mjs';
+  if (codePreviewTitle) codePreviewTitle.textContent = isJs ? 'JS SANDBOX' : cleanLang.toUpperCase();
+  codePreviewFrame.srcdoc = isJs
+    ? buildJsSandboxDoc(code)
+    : cleanLang === 'svg'
+      ? `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:;"></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0e0f;color:#fff">${code}</body></html>`
       : code;
   setAnimatedVisibility(codePreviewModal, true);
 });

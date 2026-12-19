@@ -24,6 +24,7 @@ import {
 } from '../utils/personality.js';
 import { getStrings, normalizeLang } from '../utils/i18n.js';
 import { createAvatarCropper } from './avatar-cropper.js';
+import { getAvailableVoices, setSpeechRate, setPreferredVoice } from '../voice.js';
 
 const AVATAR_KEY = 'yamix_avatar_v1';
 const TAG_KEY = 'yamix_tag_v1';
@@ -154,6 +155,10 @@ export function createSettings({ store, usageTracker = null, onCompactChat, onAf
   const compressToggle = $('#optCompress');
   const scrollToggle = $('#optAutoScroll');
   const enterSendToggle = $('#optEnterToSend');
+  const ttsAutoSpeakToggle = $('#optTtsAutoSpeak');
+  const ttsHandsFreeToggle = $('#optTtsHandsFree');
+  const ttsRateSelect = $('#optTtsRate');
+  const ttsVoiceSelect = $('#optTtsVoice');
   const appLangGroup = $('#appLangGroup');
 
   const displayNameInput = $('#displayNameInput');
@@ -588,6 +593,41 @@ export function createSettings({ store, usageTracker = null, onCompactChat, onAf
     const provLabel = document.getElementById('providerLimitsLabel');
     if (provLabel) provLabel.textContent = isEn ? 'Provider limits (live)' : 'Лимиты провайдеров (live)';
 
+    // Render Router & Search mini-analytics
+    const rs = snap.routerStats || {};
+    const raLabel = $('#routerAnalyticsLabel');
+    if (raLabel) raLabel.textContent = isEn ? 'Router & search analytics' : 'Аналитика роутера и поиска';
+    const setText = (id, val) => { const n = $(id); if (n) n.textContent = String(val); };
+    setText('#raOk', rs.ok || 0);
+    setText('#raErr', rs.errors || 0);
+    setText('#ra429', rs.rateLimits || 0);
+    setText('#raTimeout', rs.timeouts || 0);
+    setText('#raSearch', rs.searches || 0);
+    setText('#raCache', rs.cacheHits || 0);
+    setText('#raPages', rs.pagesRead || 0);
+    const topEl = $('#raTopModels');
+    if (topEl) {
+      topEl.textContent = '';
+      const rows = Object.entries(rs.models || {})
+        .map(([name, info]) => ({ name, count: Number(info?.count) || 0, ttftMs: Number(info?.ttftMs) || 0 }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 4);
+      if (!rows.length) {
+        topEl.appendChild(el('span', { class: 'settings-meta', text: isEn ? 'No completed routes yet.' : 'Пока нет статистики ответов.' }));
+      } else {
+        for (const r of rows) {
+          topEl.appendChild(
+            el(
+              'div',
+              { class: 'router-model-row' },
+              el('span', { class: 'router-model-name', text: r.name }),
+              el('span', { class: 'router-model-meta', text: `${r.count}×${r.ttftMs > 0 ? ` · ${r.ttftMs}ms` : ''}` })
+            )
+          );
+        }
+      }
+    }
+
     // Update current-chat context meter & compact button state
     const chat = store.getChat();
     const msgs = chat?.messages || [];
@@ -665,6 +705,23 @@ export function createSettings({ store, usageTracker = null, onCompactChat, onAf
     if (compressToggle) compressToggle.checked = Boolean(prefs.compressImages);
     if (scrollToggle) scrollToggle.checked = Boolean(prefs.autoScroll);
     if (enterSendToggle) enterSendToggle.checked = Boolean(prefs.enterToSend);
+    if (ttsAutoSpeakToggle) ttsAutoSpeakToggle.checked = Boolean(prefs.ttsAutoSpeak);
+    if (ttsHandsFreeToggle) ttsHandsFreeToggle.checked = Boolean(prefs.ttsHandsFree);
+    if (ttsRateSelect) ttsRateSelect.value = String(Number(prefs.ttsRate) || 1);
+    setSpeechRate(Number(prefs.ttsRate) || 1);
+    setPreferredVoice(String(prefs.ttsVoiceURI || ''));
+    if (ttsVoiceSelect) {
+      const voices = getAvailableVoices().filter((v) => /^(ru|en)/i.test(v.lang || '')).slice(0, 24);
+      const currentUri = String(prefs.ttsVoiceURI || '');
+      ttsVoiceSelect.textContent = '';
+      ttsVoiceSelect.appendChild(el('option', { value: '', text: prefs.lang === 'en' ? 'Auto (system)' : 'Авто (системный)' }));
+      for (const v of voices) {
+        const opt = el('option', { value: v.uri, text: `${v.name} (${v.lang})` });
+        if (v.uri === currentUri) opt.selected = true;
+        ttsVoiceSelect.appendChild(opt);
+      }
+      if (currentUri && !voices.some((v) => v.uri === currentUri)) ttsVoiceSelect.value = '';
+    }
 
     if (displayNameInput && document.activeElement !== displayNameInput) {
       displayNameInput.value = prefs.displayName || '';
@@ -906,6 +963,25 @@ export function createSettings({ store, usageTracker = null, onCompactChat, onAf
   compressToggle?.addEventListener('change', (e) => store.updatePrefs({ compressImages: e.target.checked }));
   scrollToggle?.addEventListener('change', (e) => store.updatePrefs({ autoScroll: e.target.checked }));
   enterSendToggle?.addEventListener('change', (e) => store.updatePrefs({ enterToSend: e.target.checked }));
+  ttsAutoSpeakToggle?.addEventListener('change', (e) => store.updatePrefs({ ttsAutoSpeak: e.target.checked }));
+  ttsHandsFreeToggle?.addEventListener('change', (e) => store.updatePrefs({ ttsHandsFree: e.target.checked }));
+  ttsRateSelect?.addEventListener('change', (e) => {
+    const rate = Number(e.target.value) || 1;
+    setSpeechRate(rate);
+    store.updatePrefs({ ttsRate: rate });
+  });
+  ttsVoiceSelect?.addEventListener('change', (e) => {
+    const uri = String(e.target.value || '');
+    setPreferredVoice(uri);
+    store.updatePrefs({ ttsVoiceURI: uri });
+  });
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+        if (open) syncUI();
+      });
+    } catch { /* noop */ }
+  }
 
   displayNameInput?.addEventListener('input', () => {
     store.updatePrefs({ displayName: displayNameInput.value.replace(/^\s+/, '').slice(0, 20) });
@@ -928,10 +1004,11 @@ export function createSettings({ store, usageTracker = null, onCompactChat, onAf
 
   exportBtn?.addEventListener('click', () => {
     haptic(6);
-    const json = store.exportAll();
+    const snap = usageTracker?.getSnapshot?.();
+    const json = store.exportAll(snap ? { routerStats: snap.routerStats } : {});
     const date = new Date().toISOString().slice(0, 10);
-    downloadTextFile(`yamix-archive-${date}.yamix`, json);
-    showToast('Архив .yamix сохранён');
+    downloadTextFile(`yamix-backup-${date}.json`, json, 'application/json');
+    showToast('Резервная копия JSON сохранена');
   });
 
   importBtn?.addEventListener('click', () => {
