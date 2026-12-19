@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.77';
+window.__YAMIX_UI__ = 'yamix-ui-v1.78';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -750,7 +750,16 @@ usageTracker.refreshServerHealth();
 
 const textActionsSheet = createTextActionsSheet({
   store,
-  onAction: (actionId) => {
+  onAction: (actionId, target) => {
+    if (actionId === 'rewrite' && target?.text) {
+      composer.setValue(target.text, true);
+      const inputEl = document.getElementById('promptInput');
+      if (inputEl && typeof inputEl.setSelectionRange === 'function') {
+        const end = inputEl.value.length;
+        inputEl.setSelectionRange(end, end);
+      }
+      return;
+    }
     const fn = TEXT_ACTION_PROMPTS[actionId];
     if (!fn) return;
     const isEn = store.getPrefs().lang === 'en';
