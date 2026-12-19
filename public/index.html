@@ -205,6 +205,16 @@
           </button>
         </div>
 
+        <!-- Voice recognition warning card (auto-dismissable, matches screenshot) -->
+        <div class="voice-error-card" id="voiceErrorCard" role="alert" hidden>
+          <span class="voice-error-text" id="voiceErrorText">Yamix AI не совсем расслышал, что вы сказали. Пожалуйста, попробуйте снова.</span>
+          <button type="button" class="voice-error-close" id="voiceErrorCloseBtn" aria-label="Закрыть">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+
         <!-- Smart Morphing Composer -->
         <div class="composer" id="composer" data-recording="false">
           <div class="composer-drop-overlay" id="composerDropOverlay" hidden>
@@ -213,34 +223,14 @@
 
           <div class="attachments" id="attachments" hidden aria-label="Вложения"></div>
 
-          <!-- Compact dictation bar: status + timer + lang + cancel / pause / done -->
+          <!-- Minimal voice waveform bar: smooth fading lines + white square stop button -->
           <div class="voice-bar" id="voiceBar" hidden>
-            <div class="voice-status">
-              <span class="voice-dot" id="voiceStatusDot" aria-hidden="true"></span>
-              <span class="voice-status-text" id="voiceStatusText">Слушаю…</span>
-              <span class="voice-timer" id="voiceTimer">0:00</span>
-            </div>
-            <div class="voice-top-actions">
-              <button type="button" class="voice-lang" id="voiceLangBtn" aria-label="Язык распознавания">RU</button>
-              <button type="button" class="voice-ctrl voice-cancel" id="voiceCancelBtn" aria-label="Отменить запись" title="Отменить">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                  <path d="M6 6l12 12M18 6 6 18" />
-                </svg>
-              </button>
-              <button type="button" class="voice-ctrl voice-pause" id="voicePauseBtn" aria-label="Пауза" title="Пауза">
-                <svg class="icon-pause" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
-                  <path d="M9 6v12M15 6v12" />
-                </svg>
-                <svg class="icon-play" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-                  <path d="M8 5.5v13l11-6.5z" />
-                </svg>
-              </button>
-              <button type="button" class="voice-ctrl voice-done" id="voiceDoneBtn" aria-label="Готово — вставить текст" title="Готово">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="m5 12.5 4.5 4.5L19 7.5" />
-                </svg>
-              </button>
-            </div>
+            <div class="voice-wave" id="voiceWave" aria-hidden="true"></div>
+            <button type="button" class="voice-stop-btn" id="voiceStopBtn" aria-label="Остановить запись" title="Остановить">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="6" width="12" height="12" rx="2.5" />
+              </svg>
+            </button>
           </div>
 
           <div class="composer-input-wrap" id="composerInputWrap">
@@ -337,7 +327,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">2.7.1</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.71</small></div>
       <div class="sidebar-head-actions">
         <button type="button" class="sidebar-search-toggle" id="sidebarGlobalSearchBtn" aria-label="Поиск по сообщениям" aria-expanded="false" title="Поиск по сообщениям">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">

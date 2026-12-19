@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v2.7.1';
+window.__YAMIX_UI__ = 'yamix-ui-v1.71';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -35,15 +35,13 @@ const els = {
   themeMeta: document.querySelector('meta[name="theme-color"]'),
   schemeMeta: document.querySelector('meta[name="color-scheme"]'),
 
-  // Inline ChatGPT+ Voice Dictation Card
+  // Minimal Voice Waveform Bar + Error Card
   voiceBar: $('#voiceBar'),
-  voiceStatusDot: $('#voiceStatusDot'),
-  voiceStatusText: $('#voiceStatusText'),
-  voiceTimer: $('#voiceTimer'),
-  voiceLangBtn: $('#voiceLangBtn'),
-  voiceCancelBtn: $('#voiceCancelBtn'),
-  voicePauseBtn: $('#voicePauseBtn'),
-  voiceDoneBtn: $('#voiceDoneBtn'),
+  voiceWave: $('#voiceWave'),
+  voiceStopBtn: $('#voiceStopBtn'),
+  voiceErrorCard: $('#voiceErrorCard'),
+  voiceErrorText: $('#voiceErrorText'),
+  voiceErrorCloseBtn: $('#voiceErrorCloseBtn'),
 
   chatTitleBtn: $('#chatTitleBtn'),
   chatTitleText: $('#chatTitleText'),
@@ -356,7 +354,7 @@ async function transcribeAudioBlob(blob, mimeType) {
   const form = new FormData();
   const ext = (mimeType || '').includes('mp4') ? 'm4a' : (mimeType || '').includes('ogg') ? 'ogg' : 'webm';
   form.append('audio', blob, `voice.${ext}`);
-  form.append('language', store.getPrefs().lang === 'en' ? 'en' : 'ru');
+  // Automatic listener language: let Whisper detect spoken language.
   const res = await fetch('/api/transcribe', { method: 'POST', body: form });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
@@ -755,101 +753,120 @@ const composer = createComposer({
 });
 
 // ---------------------------------------------------------------------------
-// Voice Dictation Wiring (plain dictation into the composer)
+// Voice Dictation Wiring (auto-lang live transcript + fading waveform bar)
 // ---------------------------------------------------------------------------
+const WAVE_BARS = 44;
+const waveLevels = new Array(WAVE_BARS).fill(0);
+const waveNodes = [];
+if (els.voiceWave) {
+  els.voiceWave.textContent = '';
+  for (let i = 0; i < WAVE_BARS; i++) {
+    const bar = document.createElement('i');
+    els.voiceWave.appendChild(bar);
+    waveNodes.push(bar);
+  }
+}
+
+function paintVoiceWave() {
+  for (let i = 0; i < waveNodes.length; i++) {
+    const lvl = waveLevels[i] || 0;
+    const h = Math.round(3 + lvl * 21);
+    const alpha = lvl > 0.05 ? (0.46 + lvl * 0.42).toFixed(2) : '0.32';
+    waveNodes[i].style.height = `${h}px`;
+    waveNodes[i].style.backgroundColor = `rgba(255, 255, 255, ${alpha})`;
+  }
+}
+
+function resetVoiceWave() {
+  waveLevels.fill(0);
+  paintVoiceWave();
+}
+
+function showVoiceError() {
+  if (!els.voiceErrorCard) return;
+  const isEn = store.getPrefs().lang === 'en';
+  if (els.voiceErrorText) {
+    els.voiceErrorText.textContent = isEn
+      ? "Yamix AI didn't quite catch what you said. Please try again."
+      : 'Yamix AI не совсем расслышал, что вы сказали. Пожалуйста, попробуйте снова.';
+  }
+  els.voiceErrorCard.hidden = false;
+}
+
+function hideVoiceError() {
+  if (els.voiceErrorCard) els.voiceErrorCard.hidden = true;
+}
+
 function updateTranscriptViews({ fullText }) {
-  // Classic dictation: recognized speech lands directly in the input field,
-  // so the user can watch, edit and send the text as usual.
+  // Recognized speech streams live directly into the input field for easy editing.
   if (composer.isRecording()) {
     composer.setValue(fullText || '', false);
   }
 }
 
 const voice = createVoiceController({
-  initialLangIdx: store.getPrefs().voiceLang,
   getInitialDraft: () => composer.getValue(),
-  onLangChange: (idx) => store.updatePrefs({ voiceLang: idx }),
   onTranscript: updateTranscriptViews,
+  onLevel(level) {
+    waveLevels.shift();
+    waveLevels.push(level);
+    paintVoiceWave();
+  },
+  onNoSpeech() {
+    showVoiceError();
+  },
   onDone({ action, fullText }) {
     if (action === 'cancel') {
       composer.setValue(fullText);
       return;
     }
     composer.setValue(fullText);
-    if (action === 'send' && fullText.trim()) {
-      composer.sendNow();
-    } else if (action === 'insert' && fullText.trim()) {
+    if (fullText.trim()) {
       composer.focus();
     }
   },
-  async onAudioClip({ blob, mimeType, durationSec, autoSend }) {
-    const s = getStrings(store.getPrefs().lang);
-    showToast(s.voiceTranscribing);
+  async onAudioClip({ blob, mimeType }) {
     try {
       const transcript = await transcribeAudioBlob(blob, mimeType);
       if (transcript) {
         const current = composer.getValue().trim();
         const combined = current ? `${current} ${transcript}` : transcript;
         composer.setValue(combined, true);
-        showToast(s.voiceTranscribed);
-        if (autoSend) composer.sendNow();
+        composer.focus();
         return;
       }
-      showToast(s.voiceNoSpeech);
+      showVoiceError();
     } catch {
-      showToast(s.voiceTranscribeFailed);
-      composer.addAudioClip(blob, mimeType, durationSec, autoSend);
+      showVoiceError();
     }
   },
   onHint: (text) => composer.setHint(text),
-  onToast: (t) => showToast(t),
-  onStateChange({ active, mode, paused, isSpeaking, isFallback, elapsedSec, langLabel, message }) {
-    const formattedTime = voice.formatDuration(elapsedSec);
-    els.voiceLangBtn.textContent = langLabel;
-    els.voiceTimer.textContent = formattedTime;
-
+  onStateChange({ active, mode }) {
     const inlineOn = active && mode === 'inline';
     if (inlineOn) {
+      hideVoiceError();
+      resetVoiceWave();
       composer.setRecording(true);
       setAnimatedVisibility(els.voiceBar, true);
     } else if (composer.isRecording()) {
       setAnimatedVisibility(els.voiceBar, false, {
-        duration: 240,
+        duration: 200,
         animationName: 'yamix-voice-exit',
         onClosed: () => composer.setRecording(false),
       });
     } else {
       composer.setRecording(false);
       setAnimatedVisibility(els.voiceBar, false, {
-        duration: 240,
+        duration: 200,
         animationName: 'yamix-voice-exit',
       });
     }
-
-    const vs = getStrings(store.getPrefs().lang);
-    const stateLabel = paused
-      ? vs.voicePaused
-      : isFallback
-      ? vs.voiceAudioClip
-      : isSpeaking
-      ? vs.voiceSpeaking
-      : message || vs.voiceListening;
-
-    if (els.voiceStatusText) els.voiceStatusText.textContent = stateLabel;
-    if (els.voiceStatusDot) {
-      els.voiceStatusDot.classList.toggle('is-speaking', active && !paused && isSpeaking);
-      els.voiceStatusDot.classList.toggle('is-paused', active && paused);
-    }
-    els.voicePauseBtn.classList.toggle('is-paused', paused);
-    els.voicePauseBtn.setAttribute('aria-label', paused ? vs.voiceResume : vs.voicePaused);
   },
 });
 
-// Dictation bar actions
-els.voiceCancelBtn.addEventListener('click', () => voice.stop({ action: 'cancel' }));
-els.voicePauseBtn.addEventListener('click', () => voice.togglePause());
-els.voiceLangBtn.addEventListener('click', () => voice.cycleLang());
-els.voiceDoneBtn.addEventListener('click', () => voice.stop({ action: 'insert' }));
+// Dictation actions: white square stops recording and leaves text editable in input
+els.voiceStopBtn?.addEventListener('click', () => voice.stop({ action: 'insert' }));
+els.voiceErrorCloseBtn?.addEventListener('click', () => hideVoiceError());
 
 // ---------------------------------------------------------------------------
 // Global UI Events & Mobile Viewport Sync

@@ -151,12 +151,12 @@ export function getSpeakingId() {
 }
 
 // ---------------------------------------------------------------------------
-// Voice Controller — plain dictation (SpeechRecognition + MediaRecorder fallback)
+// Voice Controller — auto-language live dictation + smooth mic level meter
+// (No pause button, no send button during recording; user stops with square
+//  and edits the live-inserted text inside the composer textarea.)
 // ---------------------------------------------------------------------------
 export function createVoiceController(callbacks) {
-  let langIdx = Math.max(0, Math.min(LANGS.length - 1, callbacks.initialLangIdx || 0));
   let active = false;
-  let paused = false;
   let useRecorderFallback = false;
 
   let baseDraft = '';
@@ -166,23 +166,22 @@ export function createVoiceController(callbacks) {
   let recognition = null;
   let restartTimer = null;
   let timerId = null;
+  let meterRaf = 0;
+  let lastMeterAt = 0;
   let startedAt = 0;
-  let pausedAt = 0;
-  let totalPausedMs = 0;
   let wakeLock = null;
   let lastResultAt = 0;
   let stopping = false;
 
   let stream = null;
+  let audioCtx = null;
+  let analyser = null;
+  let freqBuf = null;
   let recorder = null;
   let recChunks = [];
 
-  function currentLang() {
-    return LANGS[langIdx];
-  }
-
   function isSpeakingNow() {
-    return active && !paused && !useRecorderFallback && performance.now() - lastResultAt < 1200;
+    return active && !useRecorderFallback && performance.now() - lastResultAt < 1200;
   }
 
   function formattedParts() {
@@ -210,17 +209,13 @@ export function createVoiceController(callbacks) {
   }
 
   function emitState(extra = {}) {
-    const elapsedSec = active
-      ? Math.max(0, ((paused ? pausedAt : performance.now()) - startedAt - totalPausedMs) / 1000)
-      : 0;
+    const elapsedSec = active ? Math.max(0, (performance.now() - startedAt) / 1000) : 0;
     callbacks.onStateChange?.({
       active,
       mode: active ? 'inline' : null,
-      paused,
       isSpeaking: isSpeakingNow(),
       isFallback: useRecorderFallback,
       elapsedSec,
-      langLabel: currentLang().label,
       ...extra,
     });
   }
@@ -245,6 +240,77 @@ export function createVoiceController(callbacks) {
       // ignore
     }
     wakeLock = null;
+  }
+
+  function startLevelMeter(micStream) {
+    stopLevelMeter();
+    if (!micStream) {
+      // Gentle synthetic pulse only when speech results arrive without mic analyser access.
+      const tick = (now) => {
+        if (!active) return;
+        if (now - lastMeterAt >= 55) {
+          lastMeterAt = now;
+          const level = isSpeakingNow() ? 0.35 + Math.random() * 0.45 : 0;
+          callbacks.onLevel?.(level);
+        }
+        meterRaf = requestAnimationFrame(tick);
+      };
+      meterRaf = requestAnimationFrame(tick);
+      return;
+    }
+
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      const src = audioCtx.createMediaStreamSource(micStream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 128;
+      analyser.smoothingTimeConstant = 0.55;
+      src.connect(analyser);
+      freqBuf = new Uint8Array(analyser.frequencyBinCount);
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume?.().catch(() => {});
+      }
+      const tick = (now) => {
+        if (!active) return;
+        if (now - lastMeterAt >= 55 && analyser && freqBuf) {
+          lastMeterAt = now;
+          analyser.getByteTimeDomainData(freqBuf);
+          let sum = 0;
+          for (let i = 0; i < freqBuf.length; i++) {
+            const v = (freqBuf[i] - 128) / 128;
+            sum += v * v;
+          }
+          const rms = Math.sqrt(sum / freqBuf.length);
+          // Silence stays strictly flat (dots); speech maps smoothly 0..1
+          const level = rms < 0.018 ? 0 : Math.min(1, (rms - 0.018) * 7.5);
+          callbacks.onLevel?.(level);
+        }
+        meterRaf = requestAnimationFrame(tick);
+      };
+      meterRaf = requestAnimationFrame(tick);
+    } catch {
+      analyser = null;
+      freqBuf = null;
+    }
+  }
+
+  function stopLevelMeter() {
+    if (meterRaf) {
+      cancelAnimationFrame(meterRaf);
+      meterRaf = 0;
+    }
+    analyser = null;
+    freqBuf = null;
+    if (audioCtx) {
+      try {
+        audioCtx.close?.();
+      } catch {
+        // ignore
+      }
+      audioCtx = null;
+    }
   }
 
   async function openMicStream() {
@@ -283,7 +349,7 @@ export function createVoiceController(callbacks) {
 
   function startSpeechRecognition() {
     const SR = getSpeechRecognition();
-    if (!SR || !active || paused || useRecorderFallback || stopping) return;
+    if (!SR || !active || useRecorderFallback || stopping) return;
 
     try {
       recognition = new SR();
@@ -293,7 +359,7 @@ export function createVoiceController(callbacks) {
       return;
     }
 
-    recognition.lang = currentLang().code;
+    // Automatic listener language: leave browser/system auto-detection intact.
     recognition.interimResults = true;
     recognition.continuous = true;
     recognition.maxAlternatives = 1;
@@ -323,26 +389,25 @@ export function createVoiceController(callbacks) {
         stop({ action: 'cancel' });
         return;
       }
-      if (event.error === 'language-not-supported') {
-        callbacks.onToast?.(`Язык ${currentLang().label} не поддерживается браузером`);
-      }
       if (event.error === 'network' && !useRecorderFallback) {
-        callbacks.onHint?.('Распознавание недоступно без сети — переключаюсь на запись аудио.');
         useRecorderFallback = true;
-        emitState({ message: 'Запись голоса…' });
+        emitState();
         detachRecognition();
-        openMicStream().then((s) => {
-          if (s && active) startFallbackRecorder();
+        (stream ? Promise.resolve(stream) : openMicStream()).then((s) => {
+          if (s && active) {
+            startLevelMeter(s);
+            startFallbackRecorder();
+          }
         });
       }
     };
 
     recognition.onend = () => {
       recognition = null;
-      if (!active || paused || useRecorderFallback || stopping) return;
+      if (!active || useRecorderFallback || stopping) return;
       clearTimeout(restartTimer);
       restartTimer = setTimeout(() => {
-        if (active && !paused && !useRecorderFallback && !stopping) {
+        if (active && !useRecorderFallback && !stopping) {
           startSpeechRecognition();
         }
       }, 150);
@@ -370,7 +435,7 @@ export function createVoiceController(callbacks) {
         if (e.data && e.data.size > 0) recChunks.push(e.data);
       };
       recorder.start(250);
-      emitState({ message: 'Запись голоса…' });
+      emitState();
     } catch {
       callbacks.onHint?.('Голосовой ввод не поддерживается в этом браузере.');
     }
@@ -379,10 +444,9 @@ export function createVoiceController(callbacks) {
   function teardownMedia() {
     clearTimeout(restartTimer);
     clearInterval(timerId);
+    stopLevelMeter();
     releaseWakeLock();
-
     detachRecognition();
-
     if (stream) {
       stream.getTracks().forEach((t) => t.stop());
       stream = null;
@@ -396,103 +460,53 @@ export function createVoiceController(callbacks) {
     haptic(12);
     active = true;
     stopping = false;
-    paused = false;
     finalText = '';
     interimText = '';
     lastResultAt = 0;
+    lastMeterAt = 0;
     baseDraft = callbacks.getInitialDraft?.() || '';
     useRecorderFallback = !getSpeechRecognition();
     startedAt = performance.now();
-    totalPausedMs = 0;
-    pausedAt = 0;
     callbacks.onHint?.('');
 
-    emitState({ message: useRecorderFallback ? 'Запись голоса…' : 'Слушаю…' });
+    emitState();
     emitTranscript();
 
     requestWakeLock();
-    timerId = setInterval(() => emitState(), 250);
+    timerId = setInterval(() => emitState(), 350);
+
+    // Open mic stream for smooth real-time level waveform (and recorder fallback if needed).
+    const micStream = await openMicStream();
+    if (!active) {
+      teardownMedia();
+      return;
+    }
 
     if (useRecorderFallback) {
-      const micStream = await openMicStream();
-      if (!active) {
-        teardownMedia();
-        return;
-      }
       if (!micStream) {
         callbacks.onHint?.('Микрофон недоступен — проверьте разрешение в браузере.');
         stop({ action: 'cancel' });
         return;
       }
+      startLevelMeter(micStream);
       startFallbackRecorder();
     } else {
+      startLevelMeter(micStream);
       startSpeechRecognition();
     }
     emitState();
   }
 
-  function togglePause() {
-    if (!active) return;
-    haptic(8);
-    paused = !paused;
-    if (paused) {
-      pausedAt = performance.now();
-      detachRecognition();
-      if (recorder && recorder.state === 'recording') {
-        try {
-          recorder.pause();
-        } catch {
-          // ignore
-        }
-      }
-      emitState({ message: 'Пауза' });
-    } else {
-      totalPausedMs += performance.now() - pausedAt;
-      pausedAt = 0;
-      if (useRecorderFallback) {
-        if (recorder && recorder.state === 'paused') {
-          try {
-            recorder.resume();
-          } catch {
-            // ignore
-          }
-        }
-      } else {
-        startSpeechRecognition();
-      }
-      emitState({ message: useRecorderFallback ? 'Запись голоса…' : 'Слушаю…' });
-    }
-  }
-
-  function cycleLang() {
-    langIdx = (langIdx + 1) % LANGS.length;
-    callbacks.onLangChange?.(langIdx);
-    haptic(6);
-    emitState();
-    callbacks.onToast?.(`Язык голоса: ${currentLang().label}`);
-    if (active && !paused && !useRecorderFallback) {
-      detachRecognition();
-      setTimeout(() => {
-        if (active && !paused && !useRecorderFallback && !stopping) {
-          startSpeechRecognition();
-        }
-      }, 140);
-    }
-  }
-
   /**
    * Stops voice input.
-   * action: 'insert' (keep text in composer) | 'cancel' (discard) | 'send' (commit & send)
+   * action: 'insert' (keep text in composer for editing) | 'cancel' (discard)
    */
   function stop({ action = 'insert', commit } = {}) {
     if (!active) return;
     const resolvedAction = commit === false ? 'cancel' : action;
-    haptic(resolvedAction === 'send' ? [8, 22, 12] : resolvedAction === 'insert' ? 10 : 6);
+    haptic(resolvedAction === 'insert' ? 10 : 6);
 
-    const elapsedSec = Math.max(
-      0,
-      ((paused ? pausedAt : performance.now()) - startedAt - totalPausedMs) / 1000
-    );
+    const elapsedSec = Math.max(0, (performance.now() - startedAt) / 1000);
     const savedRecorder = recorder;
     const wasFallback = useRecorderFallback;
     const parts = formattedParts();
@@ -511,8 +525,10 @@ export function createVoiceController(callbacks) {
             blob,
             mimeType,
             durationSec: elapsedSec,
-            autoSend: resolvedAction === 'send',
+            autoSend: false,
           });
+        } else if (resolvedAction !== 'cancel') {
+          callbacks.onNoSpeech?.();
         }
         recChunks = [];
       };
@@ -526,24 +542,22 @@ export function createVoiceController(callbacks) {
       if (resolvedAction === 'cancel') {
         callbacks.onDone?.({ action: 'cancel', fullText: savedBase });
       } else {
-        callbacks.onDone?.({ action: resolvedAction, fullText: parts.fullText });
+        callbacks.onDone?.({ action: 'insert', fullText: parts.fullText });
+        if (!parts.draft.trim()) {
+          callbacks.onNoSpeech?.();
+        }
       }
     }
 
     teardownMedia();
-    paused = false;
-    pausedAt = 0;
-    totalPausedMs = 0;
     finalText = '';
     interimText = '';
-    emitState({ elapsedSec: 0, message: '' });
+    emitState({ elapsedSec: 0 });
   }
 
   return {
     start,
     stop,
-    togglePause,
-    cycleLang,
     isActive: () => active,
     formatDuration,
   };
