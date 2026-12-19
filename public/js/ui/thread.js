@@ -16,6 +16,28 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
   const scrollBtn = $('#scrollBottomBtn');
 
   let activeSpeakBtn = null;
+  let revealedUserWrap = null;
+  let revealTimer = null;
+
+  function hideRevealedUserActions() {
+    clearTimeout(revealTimer);
+    revealTimer = null;
+    if (revealedUserWrap) {
+      revealedUserWrap.classList.remove('is-revealed');
+      revealedUserWrap = null;
+    }
+  }
+
+  function revealUserActions(wrap) {
+    if (!wrap) return;
+    clearTimeout(revealTimer);
+    if (revealedUserWrap && revealedUserWrap !== wrap) {
+      revealedUserWrap.classList.remove('is-revealed');
+    }
+    revealedUserWrap = wrap;
+    wrap.classList.add('is-revealed');
+    revealTimer = setTimeout(hideRevealedUserActions, 4000);
+  }
 
   function syncScrollBtn() {
     if (!scrollBtn || thread.hidden || thread.classList.contains('is-closing')) {
@@ -140,6 +162,8 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
       ? el('div', { class: 'msg-user-bubble' }, el('div', { class: 'msg-user-text', text: msg.text }))
       : null;
 
+    const wrap = el('article', { class: 'msg msg-user-wrap', dataset: { id: msg.id } });
+
     const actions = el(
       'div',
       { class: 'msg-actions msg-actions-user' },
@@ -151,8 +175,10 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
               class: 'msg-action-btn',
               'aria-label': 'Скопировать',
               title: 'Копировать',
-              onclick: async () => {
+              onclick: async (e) => {
+                e.stopPropagation();
                 haptic(5);
+                revealUserActions(wrap);
                 const ok = await copyToClipboard(msg.text);
                 if (ok) showToast('Скопировано');
               },
@@ -168,8 +194,10 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
               class: 'msg-action-btn',
               'aria-label': 'Изменить и вернуть в поле ввода',
               title: 'Изменить',
-              onclick: () => {
+              onclick: (e) => {
+                e.stopPropagation();
                 haptic(5);
+                hideRevealedUserActions();
                 onEditUser?.(msg.text);
               },
             },
@@ -178,7 +206,22 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
         : null
     );
 
-    return el('article', { class: 'msg msg-user-wrap', dataset: { id: msg.id } }, media, bubble, actions);
+    if (bubble) {
+      bubble.addEventListener('click', () => {
+        if (window.getSelection?.()?.toString()) return;
+        if (revealedUserWrap === wrap && wrap.classList.contains('is-revealed')) {
+          hideRevealedUserActions();
+        } else {
+          haptic(4);
+          revealUserActions(wrap);
+        }
+      });
+    }
+
+    if (media) wrap.appendChild(media);
+    if (bubble) wrap.appendChild(bubble);
+    wrap.appendChild(actions);
+    return wrap;
   }
 
   function renderThinkingBlock(thinkingText, defaultOpen = false) {

@@ -305,7 +305,7 @@ test('v1.1.1 removes all shadows, places attachments above prompt, and centers s
   assert.ok(anchorIdx > 0 && scrollIdx > anchorIdx);
 
   const threadSrc = fs.readFileSync('public/js/ui/thread.js', 'utf8');
-  assert.match(threadSrc, /msg-user-wrap',\s*dataset:\s*\{\s*id:\s*msg\.id\s*\}\s*\},\s*media,\s*bubble,\s*actions/);
+  assert.match(threadSrc, /wrap\.appendChild\(media\)[\s\S]*wrap\.appendChild\(bubble\)[\s\S]*wrap\.appendChild\(actions\)/);
 });
 
 test('v1.1.2 adds gallery/PDF/code lightbox and global sidebar message search button', () => {
@@ -332,4 +332,12 @@ test('v1.1.4 adds offline status pill wired to online/offline events', () => {
   assert.match(appSrc, /addEventListener\('offline'/);
   assert.equal(getStrings('ru').offlineLabel, 'Оффлайн');
   assert.equal(getStrings('en').offlineLabel, 'Offline');
+});
+
+test('v1.1.6 reveals user message actions on tap and auto-hides after 4s', () => {
+  const threadSrc = fs.readFileSync('public/js/ui/thread.js', 'utf8');
+  assert.match(threadSrc, /classList\.add\('is-revealed'\)/);
+  assert.match(threadSrc, /setTimeout\(hideRevealedUserActions,\s*4000\)/);
+  const cssSrc = fs.readFileSync('public/styles.css', 'utf8');
+  assert.match(cssSrc, /\.msg-user-wrap\.is-revealed\s+\.msg-actions-user/);
 });
