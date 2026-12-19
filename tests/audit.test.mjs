@@ -760,7 +760,7 @@ test("v1.78 changes pencil Rewrite action to insert reply text directly into the
   assert.equal(getStrings("en").taRewrite, "Insert into input");
 
   const appSrc = fs.readFileSync("public/js/app.js", "utf8");
-  assert.match(appSrc, /if (actionId === 'rewrite' && target?.text)/);
-  assert.match(appSrc, /composer.setValue(target.text, true)/);
-  assert.match(appSrc, /setSelectionRange(end, end)/);
+  assert.ok(appSrc.includes("if (actionId === 'rewrite' && target?.text)"));
+  assert.ok(appSrc.includes("composer.setValue(target.text, true)"));
+  assert.ok(appSrc.includes("setSelectionRange(end, end)"));
 });
