@@ -476,7 +476,6 @@ export function createSettings({ store, usageTracker = null, onAfterClear, onAft
       text.textContent =
         `${formatBytes(q.usage)} из ${formatBytes(q.quota)} (${q.percent}%) · ` +
         (q.persisted ? 'защищено от автоочистки' : 'может быть очищено браузером при нехватке места');
-      $('#statMemoryStorage')?.replaceChildren(document.createTextNode(`${formatBytes(q.usage)} / ${formatBytes(q.quota)}`));
     }).catch(() => {
       meter.hidden = true;
     });
