@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.22)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.23)
  * Graphite — единственная тема.
  */
 
@@ -3858,8 +3858,9 @@ button:active:not(:disabled) {
 .add-btn { width: 32px; height: 32px; background: transparent; }
 .add-btn svg { width: 21px; height: 21px; }
 
-/* Mic remains visible beside the send arrow; while streaming, a white stop
-   square takes its place and aborts the active request when tapped. */
+/* Send arrow sits in front (right edge) as a plain white arrow without a
+   background; the mic slides left beside it when there is a draft. While
+   streaming, a white stop square replaces both controls. */
 .composer-input-wrap { position: relative; }
 .mic-btn,
 .primary-btn {
@@ -3878,18 +3879,41 @@ button:active:not(:disabled) {
   color: var(--text-secondary);
 }
 .mic-btn:active { transform: translateY(-50%) scale(.92); }
-.primary-btn { right: 44px; }
-.primary-btn[data-mode="send"],
+.primary-btn {
+  right: 4px;
+  background: transparent;
+}
+.primary-btn[data-mode="send"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #f5f4f1;
+}
+.primary-btn[data-mode="send"]:active {
+  transform: translateY(-50%) scale(.88);
+  background: transparent;
+  box-shadow: none;
+}
+.primary-btn[data-mode="send"] .icon-send { display: block; width: 22px; height: 22px; }
 .primary-btn[data-mode="stop"] {
   display: inline-flex;
+  right: 4px;
   width: 32px;
   height: 32px;
   border-radius: 7px;
   background: #f5f4f1;
   color: #171717;
 }
-.primary-btn[data-mode="send"] .icon-send { display: block; }
-.primary-btn[data-mode="stop"] { right: 4px; }
+.primary-btn[data-mode="stop"]:active {
+  transform: translateY(-50%) scale(.92);
+  background: #f5f4f1;
+}
 .primary-btn[data-mode="stop"] .icon-stop { display: block; width: 18px; height: 18px; }
 .primary-btn[data-mode="voice"],
 .primary-btn[hidden],
@@ -3961,7 +3985,7 @@ button:active:not(:disabled) {
   .composer-controls { margin-right: -10px; margin-left: -10px; padding-right: 11px; padding-left: 11px; }
   .controls-left { gap: 8px; }
 }
-.composer[data-has-draft="true"] .mic-btn { right: 0; }
+.composer[data-has-draft="true"] .mic-btn { right: 44px; }
 
 
 
