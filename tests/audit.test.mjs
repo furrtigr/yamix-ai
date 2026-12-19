@@ -217,11 +217,12 @@ test('profile tags allow strictly 3 digits and enforce 7-day cooldown', () => {
 
 test('personality normalization clamps traits and gateway applies sanitized instructions', async () => {
   assert.deepEqual(
-    normalizePersonality({ tone: 'unknown', warmth: 9, enthusiasm: -3, formatting: 2, emoji: 'bad' }),
-    { tone: 'default', warmth: 2, enthusiasm: 0, formatting: 2, emoji: 1 },
+    normalizePersonality({ tone: 'unknown', gender: 'invalid', warmth: 9, enthusiasm: -3, formatting: 2, emoji: 'bad' }),
+    { tone: 'default', gender: 'male', warmth: 2, enthusiasm: 0, formatting: 2, emoji: 1 },
   );
   assert.equal(isDefaultPersonality(DEFAULT_PERSONALITY), true);
-  assert.equal(isDefaultPersonality({ tone: 'cynical', warmth: 1, enthusiasm: 1, formatting: 1, emoji: 1 }), false);
+  assert.equal(isDefaultPersonality({ tone: 'cynical', gender: 'male', warmth: 1, enthusiasm: 1, formatting: 1, emoji: 1 }), false);
+  assert.equal(isDefaultPersonality({ tone: 'default', gender: 'female', warmth: 1, enthusiasm: 1, formatting: 1, emoji: 1 }), false);
 
   let defaultSystem = '';
   await callGateway(
@@ -229,18 +230,28 @@ test('personality normalization clamps traits and gateway applies sanitized inst
     async (_model, input) => { defaultSystem = input.messages[0].content; return { response: 'ok' }; },
   );
   assert.doesNotMatch(defaultSystem, /Тон:|Дружелюбие:|Эмодзи:/);
+  assert.match(defaultSystem, /мужском роде/);
+  assert.match(defaultSystem, /Род собеседника определяй сам/);
 
   let customSystem = '';
   await callGateway(
     {
       messages: [{ role: 'user', content: 'hi' }],
-      personality: { tone: 'cynical', warmth: 0, enthusiasm: 2, formatting: 2, emoji: 0 },
+      personality: { tone: 'cynical', gender: 'female', warmth: 0, enthusiasm: 2, formatting: 2, emoji: 0 },
     },
     async (_model, input) => { customSystem = input.messages[0].content; return { response: 'ok' }; },
   );
+  assert.match(customSystem, /женском роде/);
   assert.match(customSystem, /ироничный/);
   assert.match(customSystem, /Дружелюбие: минимальное/);
   assert.match(customSystem, /Энтузиазм: энергичная/);
   assert.match(customSystem, /заголовки и структурированные списки/);
   assert.match(customSystem, /не используй эмодзи/);
+});
+
+test('dom svg helper preserves extra class attribute', () => {
+  const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
+  assert.match(domSrc, /if \(extra\.class\) node\.setAttribute\('class', extra\.class\)/);
+  const cssSrc = fs.readFileSync('public/styles.css', 'utf8');
+  assert.match(cssSrc, /\.customize-tone-group\s*\{[^}]*z-index:\s*30/);
 });

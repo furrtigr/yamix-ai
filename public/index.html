@@ -319,7 +319,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.0.27</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.0.28</small></div>
       <button type="button" class="icon-btn" id="closeDrawerBtn" aria-label="Закрыть меню">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
           <path d="M6 6l12 12M18 6 6 18" />
@@ -635,7 +635,16 @@
           </div>
         </div>
 
-        <div class="sheet-group">
+        <div class="sheet-group customize-gender-group">
+          <p class="sheet-label">Род агента</p>
+          <div class="settings-card customize-gender-card" id="agentGenderGroup" role="radiogroup" aria-label="Род агента">
+            <button type="button" class="customize-gender-btn is-active" role="radio" data-agent-gender="male" aria-checked="true">Мужской</button>
+            <button type="button" class="customize-gender-btn" role="radio" data-agent-gender="female" aria-checked="false">Женский</button>
+          </div>
+          <p class="settings-usage-note customize-gender-note">Агент сам определит по контексту, как обращаться к тебе.</p>
+        </div>
+
+        <div class="sheet-group customize-traits-group">
           <div class="sheet-label-row">
             <p class="sheet-label">Характер</p>
             <button type="button" class="customize-reset-btn" id="personalityResetBtn" hidden>Сбросить</button>

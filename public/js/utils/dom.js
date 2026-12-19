@@ -41,6 +41,7 @@ export function svg(viewBox, paths, size = 18, extra = {}) {
   node.setAttribute('stroke-linecap', 'round');
   node.setAttribute('stroke-linejoin', 'round');
   node.setAttribute('aria-hidden', 'true');
+  if (extra.class) node.setAttribute('class', extra.class);
   for (const p of paths) {
     const child = document.createElementNS(SVG_NS, p.tag || 'path');
     for (const [k, v] of Object.entries(p)) {

@@ -165,6 +165,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   const toneTriggerBtn = $('#toneTriggerBtn');
   const toneValueText = $('#toneValueText');
   const toneMenu = $('#toneMenu');
+  const agentGenderGroup = $('#agentGenderGroup');
   const traitsCard = $('#traitsCard');
   const personalityResetBtn = $('#personalityResetBtn');
 
@@ -298,6 +299,11 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
       const selected = btn.dataset.toneId === p.tone;
       btn.classList.toggle('is-selected', selected);
       btn.setAttribute('aria-selected', String(selected));
+    });
+    agentGenderGroup?.querySelectorAll('[data-agent-gender]').forEach((btn) => {
+      const active = btn.dataset.agentGender === p.gender;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-checked', String(active));
     });
     for (const trait of TRAIT_SLIDERS) {
       const ctrl = traitControls.get(trait.key);
@@ -541,6 +547,12 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     e.stopPropagation();
     haptic(5);
     setToneMenuOpen(!toneMenuOpen);
+  });
+  agentGenderGroup?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-agent-gender]');
+    if (!btn) return;
+    haptic(6);
+    updatePersonality({ gender: btn.dataset.agentGender });
   });
   modal?.addEventListener('pointerdown', (e) => {
     if (toneMenuOpen && toneWrap && !toneWrap.contains(e.target)) {

@@ -12,6 +12,13 @@ export const TONE_OPTIONS = [
 
 export const VALID_TONE_IDS = new Set(TONE_OPTIONS.map((t) => t.id));
 
+export const GENDER_OPTIONS = [
+  { id: 'male', label: 'Мужской' },
+  { id: 'female', label: 'Женский' },
+];
+
+export const VALID_GENDER_IDS = new Set(GENDER_OPTIONS.map((g) => g.id));
+
 export const TRAIT_SLIDERS = [
   { key: 'warmth', label: 'Дружелюбие' },
   { key: 'enthusiasm', label: 'Энтузиазм' },
@@ -21,6 +28,7 @@ export const TRAIT_SLIDERS = [
 
 export const DEFAULT_PERSONALITY = {
   tone: 'default',
+  gender: 'male',
   warmth: 1,
   enthusiasm: 1,
   formatting: 1,
@@ -36,8 +44,10 @@ function clampLevel(value, fallback = 1) {
 export function normalizePersonality(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const tone = VALID_TONE_IDS.has(src.tone) ? src.tone : DEFAULT_PERSONALITY.tone;
+  const gender = VALID_GENDER_IDS.has(src.gender) ? src.gender : DEFAULT_PERSONALITY.gender;
   return {
     tone,
+    gender,
     warmth: clampLevel(src.warmth ?? DEFAULT_PERSONALITY.warmth),
     enthusiasm: clampLevel(src.enthusiasm ?? DEFAULT_PERSONALITY.enthusiasm),
     formatting: clampLevel(src.formatting ?? DEFAULT_PERSONALITY.formatting),
@@ -49,6 +59,7 @@ export function isDefaultPersonality(raw) {
   const p = normalizePersonality(raw);
   return (
     p.tone === DEFAULT_PERSONALITY.tone &&
+    p.gender === DEFAULT_PERSONALITY.gender &&
     p.warmth === DEFAULT_PERSONALITY.warmth &&
     p.enthusiasm === DEFAULT_PERSONALITY.enthusiasm &&
     p.formatting === DEFAULT_PERSONALITY.formatting &&

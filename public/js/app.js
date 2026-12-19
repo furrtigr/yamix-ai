@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.27)
+// Yamix AI — Thin Orchestrator (UI v1.0.28)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.27';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.28';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { createStore } from './store.js';

@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.27)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.28)
  * Graphite — единственная тема.
  */
 
@@ -4353,11 +4353,42 @@ button:active:not(:disabled) {
 }
 
 /* -------------------------------------------------------------------------
- * Customize Yamix: Style & Tone dropdown + Character pill sliders (v1.0.27)
+ * Customize Yamix: Style & Tone dropdown + Agent Gender + Character sliders (v1.0.28)
  * ---------------------------------------------------------------------- */
+.customize-tone-group {
+  position: relative;
+  z-index: 30;
+}
+.customize-gender-group,
+.customize-traits-group {
+  position: relative;
+  z-index: 1;
+}
 .customize-tone-wrap {
   position: relative;
+  z-index: 30;
 }
+.customize-gender-card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  gap: 4px;
+}
+.customize-gender-btn {
+  height: 40px;
+  border-radius: 12px;
+  background: transparent;
+  color: rgba(245, 244, 241, 0.68);
+  font-size: 14.5px;
+  font-weight: 500;
+  transition: background-color 160ms ease, color 160ms ease, transform 140ms ease;
+}
+.customize-gender-btn:active { transform: scale(.97); }
+.customize-gender-btn.is-active {
+  background: rgba(255, 255, 255, 0.11);
+  color: #f5f4f1;
+}
+.customize-gender-note { margin-top: 2px; }
 .customize-tone-trigger {
   width: 100%;
   min-height: 54px;
@@ -4397,13 +4428,15 @@ button:active:not(:disabled) {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  z-index: 40;
+  z-index: 60;
   width: min(280px, 100%);
+  max-height: 360px;
+  overflow-y: auto;
   padding: 8px;
   border-radius: 18px;
   background: #232220;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.72);
   display: flex;
   flex-direction: column;
   gap: 2px;
