@@ -106,9 +106,8 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   const backdrop = $('#settingsBackdrop');
   const closeBtn = $('#settingsCloseBtn');
 
-  const navWrap = $('#settingsNavWrap');
   const tabsBar = $('#settingsTabs');
-  const comingSoonTip = $('#settingsComingSoon');
+  const sheetBody = modal?.querySelector('.settings-body');
   const panelGeneral = $('#tabPanelGeneral');
   const panelLimits = $('#tabPanelLimits');
 
@@ -139,48 +138,19 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
 
   let clearArmed = false;
   let clearTimer = null;
-  let soonTimer = 0;
   let open = false;
   let activeTab = 'general';
   let avatar = loadAvatar();
   let avatarMenuOpen = false;
   let emojiPanelOpen = false;
 
-  function hideSoonTip() {
-    window.clearTimeout(soonTimer);
-    if (!comingSoonTip || comingSoonTip.hidden) return;
-    setAnimatedVisibility(comingSoonTip, false, {
-      duration: 110,
-      animationName: 'yamix-popover-exit',
-    });
-  }
-
-  function showSoonTip(anchorBtn) {
-    if (!comingSoonTip || !navWrap || !anchorBtn) return;
-    window.clearTimeout(soonTimer);
-    haptic(5);
-    const wrapRect = navWrap.getBoundingClientRect();
-    const btnRect = anchorBtn.getBoundingClientRect();
-      setAnimatedVisibility(comingSoonTip, true);
-    const tipWidth = comingSoonTip.offsetWidth || 136;
-    const center = btnRect.left - wrapRect.left + btnRect.width / 2;
-    const minLeft = 12;
-    const maxLeft = Math.max(minLeft, wrapRect.width - tipWidth - 12);
-    const left = Math.min(maxLeft, Math.max(minLeft, center - tipWidth / 2));
-    const arrowOffset = Math.min(tipWidth - 20, Math.max(18, center - left));
-
-    comingSoonTip.style.left = `${Math.round(left)}px`;
-    comingSoonTip.style.setProperty('--tip-arrow-left', `${Math.round(arrowOffset)}px`);
-    soonTimer = window.setTimeout(hideSoonTip, 2000);
-  }
-
   function switchTab(tab) {
     if (tab !== 'general' && tab !== 'limits') return;
-    hideSoonTip();
     activeTab = tab;
     const isGeneral = tab === 'general';
     if (panelGeneral) panelGeneral.hidden = !isGeneral;
     if (panelLimits) panelLimits.hidden = isGeneral;
+    if (sheetBody) sheetBody.scrollTop = 0;
     tabsBar?.querySelectorAll('[data-settings-tab]').forEach((btn) => {
       const active = btn.dataset.settingsTab === tab;
       btn.classList.toggle('is-active', active);
@@ -257,7 +227,6 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
       return;
     }
     haptic(6);
-    hideSoonTip();
     setAnimatedVisibility(modal, open, {
       duration: 280,
       animationName: 'yamix-sheet-exit',
@@ -352,7 +321,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     const btn = e.target.closest('.settings-tab');
     if (!btn) return;
     if (btn.dataset.settingsSoon === 'true') {
-      showSoonTip(btn);
+      haptic(4);
       return;
     }
     const target = btn.dataset.settingsTab;
@@ -360,12 +329,6 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
       haptic(5);
       switchTab(target);
     }
-  });
-  tabsBar?.addEventListener('scroll', hideSoonTip, { passive: true });
-  modal?.addEventListener('pointerdown', (e) => {
-    if (comingSoonTip?.hidden) return;
-    if (comingSoonTip.contains(e.target) || e.target.closest('[data-settings-soon="true"]')) return;
-    hideSoonTip();
   });
 
   // Events: local profile avatar
