@@ -263,7 +263,7 @@ test('/api/tools endpoint supports GET discovery, POST single & parallel executi
   assert.ok(!/setAttribute\('sandbox',[^)]*allow-same-origin/.test(sandboxSrc));
   assert.ok(sandboxSrc.includes("default-src 'none'"));
 
-  const calcSrc = fs.readFileSync('functions/tools/calculator.js', 'utf8');
-  assert.ok(!/\beval\s*\(/.test(calcSrc));
-  assert.ok(!/\bnew\s+Function\b/.test(calcSrc));
+  const calcCode = fs.readFileSync('functions/tools/calculator.js', 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert.ok(!/\beval\s*\(/.test(calcCode));
+  assert.ok(!/\bnew\s+Function\b/.test(calcCode));
 });
