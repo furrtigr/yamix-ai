@@ -274,6 +274,7 @@ export function createModelPicker({ store, usageTracker = null, onSelect }) {
   let open = false;
   let activeTab = 'text';
   let query = '';
+  const expandedGroups = new Set();
 
   function getSelectedId() {
     const raw = store.getPrefs().selectedModel || 'auto';
@@ -283,7 +284,11 @@ export function createModelPicker({ store, usageTracker = null, onSelect }) {
   function syncTrigger() {
     const info = findModelById(getSelectedId());
     const text = info.router ? 'Max' : info.name;
-    const aria = info.router ? 'Max Router' : info.name;
+    const aria = info.router
+      ? 'Max Router'
+      : info.isBackup && info.providerLabel
+        ? `${info.name} (${info.providerLabel})`
+        : info.name;
     if (composerTriggerLabel) composerTriggerLabel.textContent = text;
     composerTriggerBtn?.setAttribute('aria-label', aria);
   }
@@ -346,8 +351,17 @@ export function createModelPicker({ store, usageTracker = null, onSelect }) {
 
     const q = query.trim().toLowerCase();
     const source = MODEL_CATALOG[activeTab] || [];
+    const matchesModel = (m) =>
+      m.name.toLowerCase().includes(q) ||
+      m.id.toLowerCase().includes(q) ||
+      m.brand.toLowerCase().includes(q) ||
+      (m.providerLabel && m.providerLabel.toLowerCase().includes(q));
     const items = q
-      ? source.filter((m) => m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q) || m.brand.toLowerCase().includes(q))
+      ? source.filter(
+          (m) =>
+            matchesModel(m) ||
+            (m.backups || []).some((b) => matchesModel(b) || 'резервная модель backup'.includes(q))
+        )
       : source;
 
     listEl.textContent = '';
@@ -358,8 +372,7 @@ export function createModelPicker({ store, usageTracker = null, onSelect }) {
       return;
     }
 
-    for (const m of items) {
-      const isSelected = m.id === selectedId;
+    const buildRightMeta = (m) => {
       const right = el('span', { class: 'model-row-meta' });
       for (const cap of m.caps || []) {
         const iconWrap = el('span', { class: 'model-cap-icon', title: cap });
@@ -372,22 +385,115 @@ export function createModelPicker({ store, usageTracker = null, onSelect }) {
         pctEl.style.color = getQuotaColor(pct);
         right.appendChild(pctEl);
       }
+      return right;
+    };
 
-      listEl.appendChild(
-        el(
-          'button',
-          {
-            type: 'button',
-            class: `model-row${isSelected ? ' is-selected' : ''}`,
-            role: 'option',
-            'aria-selected': String(isSelected),
-            onclick: () => selectModel(m),
+    for (const m of items) {
+      const isSelected = m.id === selectedId;
+      const backups = m.backups || [];
+
+      if (!backups.length) {
+        listEl.appendChild(
+          el(
+            'button',
+            {
+              type: 'button',
+              class: `model-row${isSelected ? ' is-selected' : ''}`,
+              role: 'option',
+              'aria-selected': String(isSelected),
+              onclick: () => selectModel(m),
+            },
+            createBrandBadge(m.brand),
+            el('span', { class: 'model-row-name', text: m.name }),
+            buildRightMeta(m)
+          )
+        );
+        continue;
+      }
+
+      const groupKey = `${activeTab}:${m.id}`;
+      const hasSelectedBackup = backups.some((b) => b.id === selectedId);
+      const searchMatchesBackup =
+        Boolean(q) &&
+        backups.some((b) => matchesModel(b) || 'резервная модель backup'.includes(q));
+      const isExpanded = expandedGroups.has(groupKey) || hasSelectedBackup || searchMatchesBackup;
+
+      const toggleBtn = el(
+        'button',
+        {
+          type: 'button',
+          class: `model-backup-toggle${isExpanded ? ' is-open' : ''}`,
+          'aria-expanded': String(isExpanded),
+          'aria-label': isEn
+            ? `${isExpanded ? 'Hide' : 'Show'} backup model for ${m.name}`
+            : `${isExpanded ? 'Скрыть' : 'Показать'} резервную модель для ${m.name}`,
+          title: isEn ? 'Backup model' : 'Резервная модель',
+          onclick: (e) => {
+            e.stopPropagation();
+            haptic(4);
+            if (expandedGroups.has(groupKey)) expandedGroups.delete(groupKey);
+            else expandedGroups.add(groupKey);
+            render();
           },
-          createBrandBadge(m.brand),
-          el('span', { class: 'model-row-name', text: m.name }),
-          right
+        },
+        el('span', { class: 'model-backup-count', text: `+${backups.length}` }),
+        svg('0 0 24 24', [{ d: 'm6 9 6 6 6-6' }], 14)
+      );
+
+      const groupEl = el('div', { class: `model-group${isExpanded ? ' is-open' : ''}` });
+      groupEl.appendChild(
+        el(
+          'div',
+          { class: 'model-group-head' },
+          el(
+            'button',
+            {
+              type: 'button',
+              class: `model-row${isSelected ? ' is-selected' : ''}`,
+              role: 'option',
+              'aria-selected': String(isSelected),
+              onclick: () => selectModel(m),
+            },
+            createBrandBadge(m.brand),
+            el('span', { class: 'model-row-name', text: m.name }),
+            buildRightMeta(m)
+          ),
+          toggleBtn
         )
       );
+
+      if (isExpanded) {
+        const subList = el('div', { class: 'model-backups-list' });
+        for (const b of backups) {
+          const isBackupSelected = b.id === selectedId;
+          const subLabel = isEn
+            ? `Backup model${b.providerLabel ? ` · ${b.providerLabel}` : ''}`
+            : `Резервная модель${b.providerLabel ? ` · ${b.providerLabel}` : ''}`;
+          subList.appendChild(
+            el(
+              'button',
+              {
+                type: 'button',
+                class: `model-row model-row-backup${isBackupSelected ? ' is-selected' : ''}`,
+                role: 'option',
+                'aria-selected': String(isBackupSelected),
+                onclick: () => selectModel(b),
+              },
+              createBrandBadge(b.brand),
+              el(
+                'span',
+                { class: 'model-row-text' },
+                el('span', { class: 'model-row-name', text: b.name }),
+                el('span', { class: 'model-backup-sub', text: subLabel })
+              ),
+              buildRightMeta(b)
+            )
+          );
+        }
+        groupEl.appendChild(subList);
+      }
+
+      listEl.appendChild(groupEl);
     }
   }
 

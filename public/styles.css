@@ -5649,3 +5649,81 @@ button:active:not(:disabled) {
   background: rgba(8, 8, 7, 0.76);
 }
 
+/* =========================================================================
+ * v2.7.0 — Collapsible Backup Models (duplicate models across providers)
+ * ========================================================================= */
+.model-group {
+  display: flex;
+  flex-direction: column;
+}
+.model-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.model-group-head > .model-row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.model-backup-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 36px;
+  padding: 0 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.72);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.model-backup-toggle:active {
+  background: rgba(255, 255, 255, 0.09);
+}
+.model-backup-toggle svg {
+  transition: transform 180ms ease;
+}
+.model-backup-toggle.is-open {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+.model-backup-toggle.is-open svg {
+  transform: rotate(180deg);
+}
+.model-backups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 4px 16px;
+  padding-left: 10px;
+  border-left: 1.5px solid rgba(255, 255, 255, 0.14);
+}
+.model-row-backup {
+  background: rgba(255, 255, 255, 0.025);
+  border-radius: 11px;
+}
+.model-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  text-align: left;
+}
+.model-backup-sub {
+  font-size: 11px;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.48);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+

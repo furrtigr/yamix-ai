@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">2\.6\.0</);
+  assert.match(html, /id="appVersion">2\.7\.0</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -542,7 +542,7 @@ test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, l
   });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, "2.6.0");
+  assert.equal(health.version, "2.7.0");
   assert.equal(health.providers.ovhKeyless, true);
   assert.equal(health.providers.blockrunKeyless, true);
 
@@ -551,13 +551,13 @@ test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, l
   assert.match(chatSrc, /ovh:DeepSeek-V4\.1-Flash-1017/);
   assert.match(chatSrc, /blockrun:poolside\/laguna-xs-2\.1/);
 
-  const { MODEL_CATALOG } = await import("../public/js/models.js");
-  assert.ok(MODEL_CATALOG.text.some((m) => m.id === "ovh:DeepSeek-V4.1-Flash-1017"));
+  const { MODEL_CATALOG, findModelById } = await import("../public/js/models.js");
   assert.ok(MODEL_CATALOG.text.some((m) => m.id === "ovh:Qwen3.5-397B-A17B"));
-  assert.ok(MODEL_CATALOG.text.some((m) => m.id === "ovh:gpt-oss-120b"));
   assert.ok(MODEL_CATALOG.text.some((m) => m.id === "blockrun:poolside/laguna-xs-2.1"));
-  assert.ok(MODEL_CATALOG.code.some((m) => m.id === "ovh:DeepSeek-V4.1-Flash-1017"));
   assert.ok(MODEL_CATALOG.code.some((m) => m.id === "blockrun:poolside/laguna-xs-2.1"));
+  assert.equal(findModelById("ovh:DeepSeek-V4.1-Flash-1017").isBackup, true);
+  assert.equal(findModelById("ovh:gpt-oss-120b").isBackup, true);
+  assert.equal(findModelById("img:cf/@cf/black-forest-labs/flux-1-schnell").isBackup, true);
 
   const pickerSrc = fs.readFileSync("public/js/ui/model-picker.js", "utf8");
   assert.match(pickerSrc, /brand === 'ovh'/);
@@ -570,4 +570,36 @@ test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, l
   assert.equal(snap.totalLimit, 19425);
   assert.equal(tracker.getModelRemainingPct("ovh:DeepSeek-V4.1-Flash-1017"), 100);
   assert.equal(tracker.getModelRemainingPct("blockrun:poolside/laguna-xs-2.1"), 100);
+});
+
+test("v2.7.0 groups duplicate models with collapsible backup model toggle and label", async () => {
+  const { MODEL_CATALOG, findModelById } = await import("../public/js/models.js");
+  // No duplicate top-level rows for models that have backups
+  assert.ok(!MODEL_CATALOG.text.some((m) => m.id === "ovh:DeepSeek-V4.1-Flash-1017"));
+  assert.ok(!MODEL_CATALOG.text.some((m) => m.id === "ovh:gpt-oss-120b"));
+  assert.ok(!MODEL_CATALOG.code.some((m) => m.id === "ovh:DeepSeek-V4.1-Flash-1017"));
+  assert.ok(!MODEL_CATALOG.image.some((m) => m.id === "img:cf/@cf/black-forest-labs/flux-1-schnell"));
+
+  // Backups attached under primary models
+  const dsText = MODEL_CATALOG.text.find((m) => m.id === "poll:deepseek/deepseek-v4.1-flash-1017");
+  assert.equal(dsText?.backups?.[0]?.id, "ovh:DeepSeek-V4.1-Flash-1017");
+  const gptText = MODEL_CATALOG.text.find((m) => m.id === "groq:openai/gpt-oss-120b");
+  assert.equal(gptText?.backups?.[0]?.id, "ovh:gpt-oss-120b");
+  const fluxImg = MODEL_CATALOG.image.find((m) => m.id === "img:black-forest-labs/flux.1-schnell");
+  assert.equal(fluxImg?.backups?.[0]?.id, "img:cf/@cf/black-forest-labs/flux-1-schnell");
+
+  // findModelById resolves backups with category and providerLabel
+  const resolved = findModelById("ovh:DeepSeek-V4.1-Flash-1017");
+  assert.equal(resolved.isBackup, true);
+  assert.equal(resolved.providerLabel, "OVHcloud");
+  assert.equal(resolved.category, "text");
+
+  const pickerSrc = fs.readFileSync("public/js/ui/model-picker.js", "utf8");
+  assert.match(pickerSrc, /model-backup-toggle/);
+  assert.match(pickerSrc, /Резервная модель/);
+  assert.match(pickerSrc, /Backup model/);
+
+  const css = fs.readFileSync("public/styles.css", "utf8");
+  assert.match(css, /.model-backups-list/);
+  assert.match(css, /.model-row-backup/);
 });
