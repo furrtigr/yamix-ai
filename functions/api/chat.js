@@ -15,6 +15,59 @@ const MAX_IMAGES = 3;
 const MAX_IMAGE_CHARS = 350_000;
 const IMAGE_DATA_URL = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
 
+// Best-effort per-isolate edge rate limiter (30 requests / 60s per client IP).
+const RATE_LIMIT_MAX = 30;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const ipBuckets = new Map();
+
+function checkRateLimit(request) {
+  const ip =
+    request.headers.get('cf-connecting-ip') ||
+    (request.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+  if (!ip) return { ok: true };
+  const now = Date.now();
+  if (ipBuckets.size > 2000) {
+    for (const [k, v] of ipBuckets) {
+      if (now >= v.resetAt) ipBuckets.delete(k);
+    }
+  }
+  let bucket = ipBuckets.get(ip);
+  if (!bucket || now >= bucket.resetAt) {
+    bucket = { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
+    ipBuckets.set(ip, bucket);
+  }
+  bucket.count += 1;
+  const remaining = Math.max(0, RATE_LIMIT_MAX - bucket.count);
+  const resetSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+  const headers = {
+    'X-RateLimit-Limit': String(RATE_LIMIT_MAX),
+    'X-RateLimit-Remaining': String(remaining),
+    'X-RateLimit-Reset': String(Math.ceil(bucket.resetAt / 1000)),
+  };
+  if (bucket.count > RATE_LIMIT_MAX) {
+    return {
+      ok: false,
+      response: new Response(
+        JSON.stringify({
+          error: 'Too many requests. Please wait a minute.',
+          code: 'rate_limited',
+          retryAfter: resetSec,
+        }),
+        {
+          status: 429,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+            'Retry-After': String(resetSec),
+            ...headers,
+          },
+        }
+      ),
+    };
+  }
+  return { ok: true, headers };
+}
+
 const SYSTEM_PROMPT = [
   'Ты — Yamix AI, быстрый минималистичный мультимодальный мини-агент.',
   'Отвечай на русском, если пользователь пишет по-русски; иначе — на его языке.',
@@ -679,7 +732,8 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '2.4.0',
+      version: '2.4.1',
+      rateLimit: { chatPerMin: RATE_LIMIT_MAX, windowSec: 60 },
       providers: {
         gemini: splitKeys(env.GEMINI_API_KEYS).length,
         groq: splitKeys(env.GROQ_API_KEYS).length,
@@ -695,6 +749,9 @@ export async function onRequest(context) {
     });
   }
   if (request.method !== 'POST') return json({ error: 'Method not allowed', code: 'method' }, 405);
+
+  const rl = checkRateLimit(request);
+  if (!rl.ok) return rl.response;
 
   let input;
   try {

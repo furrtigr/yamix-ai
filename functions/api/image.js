@@ -11,6 +11,54 @@ const ALLOWED_POLL_MODELS = [
 ];
 const CF_FLUX_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 
+// Best-effort per-isolate edge rate limiter (10 image generations / 60s per IP).
+const IMG_RATE_LIMIT_MAX = 10;
+const IMG_RATE_LIMIT_WINDOW_MS = 60_000;
+const imgIpBuckets = new Map();
+
+function checkImageRateLimit(request) {
+  const ip =
+    request.headers.get('cf-connecting-ip') ||
+    (request.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+  if (!ip) return { ok: true };
+  const now = Date.now();
+  if (imgIpBuckets.size > 1000) {
+    for (const [k, v] of imgIpBuckets) {
+      if (now >= v.resetAt) imgIpBuckets.delete(k);
+    }
+  }
+  let bucket = imgIpBuckets.get(ip);
+  if (!bucket || now >= bucket.resetAt) {
+    bucket = { count: 0, resetAt: now + IMG_RATE_LIMIT_WINDOW_MS };
+    imgIpBuckets.set(ip, bucket);
+  }
+  bucket.count += 1;
+  const resetSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+  if (bucket.count > IMG_RATE_LIMIT_MAX) {
+    return {
+      ok: false,
+      response: new Response(
+        JSON.stringify({
+          error: 'Too many image requests. Please wait a minute.',
+          code: 'rate_limited',
+          retryAfter: resetSec,
+        }),
+        {
+          status: 429,
+          headers: {
+            'content-type': 'application/json; charset=utf-8',
+            'cache-control': 'no-store',
+            'retry-after': String(resetSec),
+            'x-ratelimit-limit': String(IMG_RATE_LIMIT_MAX),
+            'x-ratelimit-remaining': '0',
+          },
+        }
+      ),
+    };
+  }
+  return { ok: true };
+}
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -55,6 +103,7 @@ export async function onRequestGet() {
   return json({
     ok: true,
     service: 'yamix-ai /api/image',
+    rateLimit: { imagePerMin: IMG_RATE_LIMIT_MAX, windowSec: 60 },
     models: ALLOWED_POLL_MODELS,
     fallback: CF_FLUX_MODEL,
   });
@@ -62,6 +111,8 @@ export async function onRequestGet() {
 
 export async function onRequestPost(context) {
   const { request, env } = context;
+  const rl = checkImageRateLimit(request);
+  if (!rl.ok) return rl.response;
   let body;
   try {
     body = await request.json();

@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">2\.4\.0</);
+  assert.match(html, /id="appVersion">2\.4\.1</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -474,4 +474,39 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(appSrc, /generateImage\(/);
   assert.match(appSrc, /isImagePrompt\(/);
   assert.match(appSrc, /TEXT_ACTION_PROMPTS/);
+});
+
+test("v2.4.1 adds edge rate limiting on /api/chat and /api/image, live usage tracker, and cleans up repo layout", async () => {
+  const chatFn = await import("../functions/api/chat.js");
+  const imgFn = await import("../functions/api/image.js");
+
+  const chatH = await (await chatFn.onRequest({ request: new Request("https://x/api/chat"), env: {} })).json();
+  assert.equal(chatH.rateLimit.chatPerMin, 30);
+  const imgH = await (await imgFn.onRequestGet()).json();
+  assert.equal(imgH.rateLimit.imagePerMin, 10);
+
+  // Trigger image rate limit on a dedicated test IP (invalid JSON avoids network calls)
+  let lastStatus = 0;
+  for (let i = 0; i < 11; i++) {
+    const res = await imgFn.onRequestPost({
+      request: new Request("https://x/api/image", {
+        method: "POST",
+        headers: { "cf-connecting-ip": "203.0.113.99" },
+        body: "{bad",
+      }),
+      env: {},
+    });
+    lastStatus = res.status;
+  }
+  assert.equal(lastStatus, 429);
+
+  // Verify usage tracker math
+  const u = await import("../public/js/usage-tracker.js");
+  assert.equal(u.PROVIDER_LIMITS.length, 9);
+  assert.equal(u.formatCountdown(u.getMsUntilReset("minute", new Date("2026-12-19T14:20:30Z"))), "00:30");
+
+  // Verify cleaned repo layout
+  assert.ok(fs.existsSync("docs/AUDIT.md"));
+  assert.ok(!fs.existsSync("AUDIT.md"));
+  assert.ok(!fs.existsSync("public/assets/yamix-logo-dark.webp"));
 });
