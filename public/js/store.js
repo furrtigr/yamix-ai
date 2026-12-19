@@ -52,47 +52,11 @@ const DEFAULT_PREFS = {
   compressImages: true,
   autoScroll: true,
   enterToSend: false,
-  memory: {
-    enabled: true,
-    sensitive: false,
-    items: [],
-  },
   displayName: '',
   about: '',
   voiceLang: 0,
   personality: { ...DEFAULT_PERSONALITY },
 };
-
-export const MEMORY_MAX_CHARS = 500;
-const MEMORY_MAX_ITEMS = 25;
-
-export function normalizeMemory(raw) {
-  const src = raw && typeof raw === 'object' ? raw : {};
-  const enabled = typeof src.enabled === 'boolean' ? src.enabled : true;
-  const sensitive = typeof src.sensitive === 'boolean' ? src.sensitive : false;
-  const items = [];
-  let used = 0;
-  if (Array.isArray(src.items)) {
-    for (const entry of src.items) {
-      if (items.length >= MEMORY_MAX_ITEMS) break;
-      const text = typeof entry === 'string'
-        ? entry.trim()
-        : typeof entry?.text === 'string'
-        ? entry.text.trim()
-        : '';
-      if (!text) continue;
-      const clean = text.replace(/\s+/g, ' ').slice(0, 160);
-      if (used + clean.length > MEMORY_MAX_CHARS) continue;
-      used += clean.length;
-      items.push({
-        id: (entry && typeof entry === 'object' && typeof entry.id === 'string' && entry.id) || uid('mem'),
-        text: clean,
-        ts: (entry && typeof entry === 'object' && Number(entry.ts)) || Date.now(),
-      });
-    }
-  }
-  return { enabled, sensitive, items };
-}
 
 function loadPrefs() {
   try {
@@ -106,14 +70,14 @@ function loadPrefs() {
       ...parsed,
       lang: normalizeLang(parsed?.lang),
       enterToSend: Boolean(parsed?.enterToSend),
-      memory: normalizeMemory(parsed?.memory),
       displayName: typeof parsed?.displayName === 'string' ? parsed.displayName.slice(0, 20) : '',
       about: typeof parsed?.about === 'string' ? parsed.about.slice(0, 500) : '',
       personality: normalizePersonality(parsed?.personality),
     };
-    // Legacy cleanup: unused model-tool toggles and agent modes were UI stubs.
+    // Legacy cleanup: unused model-tool toggles, agent modes, and removed global memory tab.
     delete merged.tools;
     delete merged.agent;
+    delete merged.memory;
     return merged;
   } catch {
     return structuredClone(DEFAULT_PREFS);
