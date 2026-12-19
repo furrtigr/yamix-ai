@@ -189,6 +189,13 @@ export function createChatSearch({ getHasMessages, onEnsureChatView }) {
 
   return {
     setOpen,
+    openWithQuery: (q) => {
+      const value = String(q || '').trim();
+      if (!value) return;
+      setOpen(true);
+      input.value = value;
+      runSearch();
+    },
     isOpen: () => open,
     refresh: () => {
       if (open && input.value.trim()) runSearch();

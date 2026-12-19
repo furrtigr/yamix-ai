@@ -307,3 +307,19 @@ test('v1.1.1 removes all shadows, places attachments above prompt, and centers s
   const threadSrc = fs.readFileSync('public/js/ui/thread.js', 'utf8');
   assert.match(threadSrc, /msg-user-wrap',\s*dataset:\s*\{\s*id:\s*msg\.id\s*\}\s*\},\s*media,\s*bubble,\s*actions/);
 });
+
+test('v1.1.2 adds gallery/PDF/code lightbox and global sidebar message search button', () => {
+  const lightboxSrc = fs.readFileSync('public/js/ui/lightbox.js', 'utf8');
+  assert.match(lightboxSrc, /openGallery/);
+  assert.match(lightboxSrc, /isPdfItem/);
+  assert.match(lightboxSrc, /lightbox-code-lines/);
+
+  const html = fs.readFileSync('public/index.html', 'utf8');
+  assert.match(html, /id="sidebarGlobalSearchBtn"/);
+  assert.match(html, /id="lightboxNav"/);
+  assert.match(html, /id="lightboxCopyBtn"/);
+
+  const sidebarSrc = fs.readFileSync('public/js/ui/sidebar.js', 'utf8');
+  assert.match(sidebarSrc, /history-match-mark/);
+  assert.match(sidebarSrc, /onSelectChat\?\.\(hit\.chat\.id,\s*rawQuery\)/);
+});

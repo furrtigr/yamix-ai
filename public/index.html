@@ -320,12 +320,20 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.1.1</small></div>
-      <button type="button" class="icon-btn" id="closeDrawerBtn" aria-label="Закрыть меню">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
-          <path d="M6 6l12 12M18 6 6 18" />
-        </svg>
-      </button>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.1.2</small></div>
+      <div class="sidebar-head-actions">
+        <button type="button" class="sidebar-search-toggle" id="sidebarGlobalSearchBtn" aria-label="Поиск по сообщениям" aria-expanded="false" title="Поиск по сообщениям">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="m20 20-4.2-4.2" />
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="closeDrawerBtn" aria-label="Закрыть меню">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div class="sidebar-search-wrap">
@@ -724,6 +732,7 @@
         <span id="lightboxMeta"></span>
       </div>
       <div class="lightbox-actions">
+        <button type="button" class="sheet-btn" id="lightboxCopyBtn" hidden>Копировать</button>
         <button type="button" class="sheet-btn" id="lightboxActionBtn">Скачать</button>
         <button type="button" class="icon-btn" id="lightboxCloseBtn" aria-label="Закрыть просмотр">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
@@ -733,6 +742,15 @@
       </div>
     </div>
     <div class="lightbox-body" id="lightboxBody"></div>
+    <div class="lightbox-nav" id="lightboxNav" hidden>
+      <button type="button" class="lightbox-nav-btn" id="lightboxPrevBtn" aria-label="Предыдущий файл">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+      </button>
+      <span class="lightbox-counter" id="lightboxCounter">1 / 1</span>
+      <button type="button" class="lightbox-nav-btn" id="lightboxNextBtn" aria-label="Следующий файл">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+      </button>
+    </div>
   </div>
 
   <!-- Subtle toast -->

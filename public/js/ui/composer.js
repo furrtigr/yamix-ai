@@ -235,23 +235,29 @@ export function createComposer({
     setAnimatedVisibility(attachmentsEl, true);
     attachmentsEl.textContent = '';
 
-    for (const item of attachments) {
+    const gallery = attachments.map((a) => ({
+      kind: a.kind,
+      url: a.url,
+      blob: a.blob,
+      name: a.name,
+      mimeType: a.mimeType,
+      size: a.size,
+      originalSize: a.originalSize,
+      width: a.width,
+      height: a.height,
+      textSnippet: a.textSnippet,
+      truncated: a.truncated,
+    }));
+
+    attachments.forEach((item, idx) => {
       const chip = el('div', {
         class: `chip chip-${item.kind === 'image' ? 'img' : item.kind === 'audio' ? 'audio' : 'file'}`,
       });
+      const openAt = () => lightbox.openGallery(gallery, idx);
 
       if (item.kind === 'image') {
         const img = el('img', { src: item.url, alt: '', title: 'Открыть изображение' });
-        img.addEventListener('click', () => {
-          lightbox.openImage({
-            url: item.url,
-            name: item.name,
-            size: item.size,
-            originalSize: item.originalSize,
-            width: item.width,
-            height: item.height,
-          });
-        });
+        img.addEventListener('click', openAt);
         chip.append(
           img,
           el(
@@ -270,21 +276,12 @@ export function createComposer({
           'div',
           {
             class: 'chip-meta',
-            onclick: () => {
-              if (item.textSnippet !== null && item.textSnippet !== undefined) {
-                lightbox.openText({
-                  name: item.name,
-                  size: item.size,
-                  text: item.textSnippet,
-                  truncated: item.truncated,
-                });
-              }
-            },
+            onclick: openAt,
           },
           el('span', { class: 'chip-name', text: item.name }),
           el('span', { class: 'chip-size', text: formatBytes(item.size) })
         );
-        if (item.textSnippet !== null && item.textSnippet !== undefined) chip.classList.add('is-clickable');
+        chip.classList.add('is-clickable');
         chip.appendChild(
           svg('0 0 24 24', [
             { d: 'M14 3.5H7.5A2.5 2.5 0 0 0 5 6v12a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18V8.5z' },
@@ -307,7 +304,7 @@ export function createComposer({
         })
       );
       attachmentsEl.appendChild(chip);
-    }
+    });
   }
 
   async function addFiles(fileList) {

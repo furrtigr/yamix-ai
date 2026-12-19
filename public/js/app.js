@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.1.1)
+// Yamix AI — Thin Orchestrator (UI v1.1.2)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.1.1';
+window.__YAMIX_UI__ = 'yamix-ui-v1.1.2';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -616,7 +616,7 @@ const thread = createThread({
 
 const sidebar = createSidebar({
   store,
-  onSelectChat: async (chatId) => {
+  onSelectChat: async (chatId, query = '') => {
     stopGeneration();
     chatSearch.reset();
     store.setActiveChat(chatId);
@@ -624,6 +624,9 @@ const sidebar = createSidebar({
     switchTab('chat');
     await thread.renderChat(store.getChat(chatId));
     syncHeaderAndHero();
+    if (query) {
+      requestAnimationFrame(() => chatSearch.openWithQuery(query));
+    }
   },
   onNewChat: () => startNewChat(),
   onSettings: () => openSettingsSheet(),

@@ -9,6 +9,7 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
   const backdrop = $('#drawerBackdrop');
   const menuBtn = $('#menuBtn');
   const closeBtn = $('#closeDrawerBtn');
+  const globalSearchBtn = $('#sidebarGlobalSearchBtn');
   const newChatBtn = $('#newChatBtn');
   const settingsBtn = $('#sidebarSettingsBtn');
   const searchInput = $('#sidebarSearch');
@@ -266,22 +267,104 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
     renderHistoryNow();
   }
 
+  function makeHighlightedSnippet(text, rawQuery) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    const lower = clean.toLowerCase();
+    const needle = rawQuery.toLowerCase();
+    const idx = lower.indexOf(needle);
+    const wrap = el('span', { class: 'history-match-snippet' });
+    if (idx < 0) {
+      wrap.textContent = clean.slice(0, 96);
+      return wrap;
+    }
+    const start = Math.max(0, idx - 26);
+    const end = Math.min(clean.length, idx + needle.length + 58);
+    if (start > 0) wrap.appendChild(document.createTextNode('…'));
+    if (idx > start) wrap.appendChild(document.createTextNode(clean.slice(start, idx)));
+    wrap.appendChild(el('mark', { class: 'history-match-mark', text: clean.slice(idx, idx + needle.length) }));
+    if (end > idx + needle.length) wrap.appendChild(document.createTextNode(clean.slice(idx + needle.length, end)));
+    if (end < clean.length) wrap.appendChild(document.createTextNode('…'));
+    return wrap;
+  }
+
   function renderHistoryNow() {
     if (!historyBox) return;
     historyBox.textContent = '';
-    const query = searchQuery.trim().toLowerCase();
+    const rawQuery = searchQuery.trim();
+    const query = rawQuery.toLowerCase();
     const activeId = store.getActiveChatId();
     const allChats = store.getChats();
-    const chats = allChats.filter((chat) => {
-      if (!query) return true;
-      if ((chat.title || '').toLowerCase().includes(query)) return true;
-      return (chat.messages || []).some((message) => (message.text || '').toLowerCase().includes(query));
-    });
-
     const s = getStrings(store.getPrefs().lang);
+
+    if (globalSearchBtn) {
+      globalSearchBtn.classList.toggle('is-active', Boolean(query));
+      globalSearchBtn.setAttribute('aria-expanded', String(Boolean(query)));
+    }
+
+    if (query) {
+      if (historyTitle) historyTitle.textContent = s.sidebarMsgMatches;
+      if (showAllBtn) showAllBtn.hidden = true;
+
+      const msgHits = [];
+      const titleHits = [];
+      for (const chat of allChats) {
+        if ((chat.title || '').toLowerCase().includes(query)) {
+          titleHits.push(chat);
+        }
+        for (const message of chat.messages || []) {
+          if (message.kind === 'local_status' || message.kind === 'preview' || message.isDemo) continue;
+          const text = String(message.text || '');
+          if (text && text.toLowerCase().includes(query)) {
+            msgHits.push({ chat, message, text });
+            if (msgHits.length >= 60) break;
+          }
+        }
+        if (msgHits.length >= 60) break;
+      }
+
+      if (!titleHits.length && !msgHits.length) {
+        historyBox.appendChild(el('p', { class: 'sidebar-empty', text: s.sidebarNoMatch }));
+        return;
+      }
+
+      if (msgHits.length) {
+        historyBox.appendChild(el('p', { class: 'sidebar-group-label', text: `${s.sidebarMsgMatches} · ${msgHits.length}` }));
+        for (const hit of msgHits) {
+          const role = hit.message.role === 'user' ? s.sidebarRoleUser : s.sidebarRoleAssistant;
+          const btn = el(
+            'button',
+            {
+              type: 'button',
+              class: 'history-match-item',
+              onclick: () => {
+                haptic(5);
+                onSelectChat?.(hit.chat.id, rawQuery);
+                setOpen(false);
+              },
+            },
+            el(
+              'span',
+              { class: 'history-match-head' },
+              el('strong', { text: hit.chat.title || 'Без названия' }),
+              el('span', { class: 'history-match-role', text: role })
+            ),
+            makeHighlightedSnippet(hit.text, rawQuery)
+          );
+          historyBox.appendChild(btn);
+        }
+      }
+
+      if (titleHits.length) {
+        historyBox.appendChild(el('p', { class: 'sidebar-group-label', text: s.sidebarRecent }));
+        for (const chat of titleHits) historyBox.appendChild(buildChatRow(chat, activeId));
+      }
+      return;
+    }
+
+    const chats = allChats;
     if (historyTitle) historyTitle.textContent = s.sidebarRecent;
     if (showAllBtn) {
-      setAnimatedVisibility(showAllBtn, !query && chats.length > 6, {
+      setAnimatedVisibility(showAllBtn, chats.length > 6, {
         duration: 180,
         animationName: 'yamix-show-all-exit',
       });
@@ -293,12 +376,12 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
     if (!chats.length) {
       historyBox.appendChild(el('p', {
         class: 'sidebar-empty',
-        text: query ? s.sidebarNoMatch : s.sidebarEmpty,
+        text: s.sidebarEmpty,
       }));
       return;
     }
 
-    const visibleChats = query || showAll ? chats : chats.slice(0, 6);
+    const visibleChats = showAll ? chats : chats.slice(0, 6);
     const groups = new Map();
     for (const chat of visibleChats) {
       const label = chat.pinned && !chat.archived ? 'Закреплённые' : formatRelativeDay(chat.updatedAt || chat.createdAt || Date.now());
@@ -327,6 +410,17 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
 
   menuBtn?.addEventListener('click', () => setOpen(!open));
   closeBtn?.addEventListener('click', () => setOpen(false));
+  globalSearchBtn?.addEventListener('click', () => {
+    haptic(5);
+    if (!searchInput) return;
+    if (document.activeElement === searchInput && searchQuery.trim()) {
+      searchQuery = '';
+      searchInput.value = '';
+      renderHistory();
+    }
+    searchInput.focus();
+    searchInput.select?.();
+  });
   backdrop?.addEventListener('click', () => setOpen(false));
   newChatBtn?.addEventListener('click', () => {
     haptic(7);
