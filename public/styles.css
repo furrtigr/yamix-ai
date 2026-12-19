@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.26)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.27)
  * Graphite — единственная тема.
  */
 
@@ -4350,4 +4350,212 @@ button:active:not(:disabled) {
 @media (max-width: 360px) {
   .avatar-emoji-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .settings-tab { padding: 0 10px; font-size: 13px; }
+}
+
+/* -------------------------------------------------------------------------
+ * Customize Yamix: Style & Tone dropdown + Character pill sliders (v1.0.27)
+ * ---------------------------------------------------------------------- */
+.customize-tone-wrap {
+  position: relative;
+}
+.customize-tone-trigger {
+  width: 100%;
+  min-height: 54px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #f5f4f1;
+  text-align: left;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.customize-tone-trigger:active {
+  background: rgba(255, 255, 255, 0.06);
+}
+.customize-tone-trigger.is-open .customize-tone-chevron {
+  transform: rotate(180deg);
+}
+.customize-row-label {
+  font-size: 15.5px;
+  font-weight: 500;
+  color: #f5f4f1;
+}
+.customize-tone-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  color: rgba(245, 244, 241, 0.62);
+  white-space: nowrap;
+}
+.customize-tone-chevron {
+  transition: transform 180ms var(--motion-spring);
+  opacity: 0.78;
+}
+.customize-tone-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  width: min(280px, 100%);
+  padding: 8px;
+  border-radius: 18px;
+  background: #232220;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: model-tooltip-in 150ms var(--motion-snap) both;
+}
+.customize-tone-menu[hidden] { display: none; }
+.customize-tone-option {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: transparent;
+  color: #f5f4f1;
+  font-size: 15.5px;
+  font-weight: 500;
+  text-align: left;
+  transition: background-color 140ms ease;
+}
+.customize-tone-option:active,
+.customize-tone-option.is-selected {
+  background: rgba(255, 255, 255, 0.08);
+}
+.customize-tone-check {
+  opacity: 0;
+  color: #f5f4f1;
+  flex-shrink: 0;
+}
+.customize-tone-option.is-selected .customize-tone-check {
+  opacity: 1;
+}
+
+.customize-reset-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(245, 244, 241, 0.62);
+  font-size: 12px;
+  font-weight: 500;
+}
+.customize-reset-btn:active {
+  color: #f5f4f1;
+  background: rgba(255, 255, 255, 0.08);
+}
+.customize-reset-btn[hidden] { display: none; }
+
+.customize-traits-card {
+  display: flex;
+  flex-direction: column;
+}
+.customize-trait-row {
+  min-height: 58px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.customize-trait-row + .customize-trait-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* 3-step smooth tactile pill slider */
+.pill-slider {
+  --thumb-x: 42px;
+  --fill-w: 68px;
+  position: relative;
+  flex: 0 0 114px;
+  width: 114px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pill-slider[data-value="0"] {
+  --thumb-x: -2px;
+  --fill-w: 24px;
+}
+.pill-slider[data-value="1"] {
+  --thumb-x: 42px;
+  --fill-w: 68px;
+}
+.pill-slider[data-value="2"] {
+  --thumb-x: 86px;
+  --fill-w: 114px;
+}
+.pill-slider-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 24px;
+  width: var(--fill-w);
+  border-radius: 999px;
+  background: #ffffff;
+  transition: width 220ms cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+}
+.pill-slider-dot {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 255, 255, 0.78);
+  transition: background-color 180ms ease, opacity 180ms ease;
+  pointer-events: none;
+  z-index: 2;
+}
+.pill-slider-dot.is-left { left: 12px; }
+.pill-slider-dot.is-center { left: 57px; }
+.pill-slider-dot.is-right { left: 102px; }
+.pill-slider[data-value="0"] .pill-slider-dot.is-left,
+.pill-slider[data-value="1"] .pill-slider-dot.is-center,
+.pill-slider[data-value="2"] .pill-slider-dot.is-right {
+  opacity: 0;
+}
+.pill-slider[data-value="1"] .pill-slider-dot.is-left,
+.pill-slider[data-value="2"] .pill-slider-dot.is-left,
+.pill-slider[data-value="2"] .pill-slider-dot.is-center {
+  background: #171614;
+}
+.pill-slider-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+  transform: translate3d(var(--thumb-x), -50%, 0);
+  transition: transform 220ms cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+  z-index: 3;
+}
+.pill-slider-input {
+  position: absolute;
+  inset: -10px -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 20px);
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 4;
+  touch-action: pan-y;
+}
+@media (max-width: 360px) {
+  .customize-trait-row { padding: 0 12px; }
+  .customize-row-label { font-size: 14.5px; }
 }

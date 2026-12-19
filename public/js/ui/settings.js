@@ -11,6 +11,14 @@ import {
   normalizeNumericTag,
   stripNonEmoji,
 } from '../utils/profile.js';
+import {
+  DEFAULT_PERSONALITY,
+  TONE_OPTIONS,
+  TRAIT_SLIDERS,
+  getToneLabel,
+  isDefaultPersonality,
+  normalizePersonality,
+} from '../utils/personality.js';
 
 const AVATAR_KEY = 'yamix_avatar_v1';
 const TAG_KEY = 'yamix_tag_v1';
@@ -151,6 +159,14 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   const sheetBody = modal?.querySelector('.settings-body');
   const panelGeneral = $('#tabPanelGeneral');
   const panelLimits = $('#tabPanelLimits');
+  const panelCustomize = $('#tabPanelCustomize');
+
+  const toneWrap = $('#customizeToneWrap');
+  const toneTriggerBtn = $('#toneTriggerBtn');
+  const toneValueText = $('#toneValueText');
+  const toneMenu = $('#toneMenu');
+  const traitsCard = $('#traitsCard');
+  const personalityResetBtn = $('#personalityResetBtn');
 
   const avatarBtn = $('#profileAvatarBtn');
   const avatarPreview = $('#profileAvatarPreview');
@@ -193,20 +209,123 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   let tagState = maybeClaimDevTagFromUrl() || loadTagState();
   let activeSubPanel = null; // null | 'emoji' | 'tag'
   let profileMenuOpen = false;
+  let toneMenuOpen = false;
+  const traitControls = new Map();
+
+  function getPersonality() {
+    return normalizePersonality(store.getPrefs().personality);
+  }
+
+  function updatePersonality(patch) {
+    const next = normalizePersonality({ ...getPersonality(), ...patch });
+    store.updatePrefs({ personality: next });
+    renderPersonality();
+  }
+
+  function setToneMenuOpen(next) {
+    toneMenuOpen = Boolean(next);
+    if (toneMenu) toneMenu.hidden = !toneMenuOpen;
+    toneTriggerBtn?.setAttribute('aria-expanded', String(toneMenuOpen));
+    toneTriggerBtn?.classList.toggle('is-open', toneMenuOpen);
+  }
+
+  function buildToneMenu() {
+    if (!toneMenu || toneMenu.childElementCount) return;
+    for (const option of TONE_OPTIONS) {
+      const item = el(
+        'button',
+        {
+          type: 'button',
+          class: 'customize-tone-option',
+          role: 'option',
+          dataset: { toneId: option.id },
+          'aria-selected': 'false',
+          onclick: () => {
+            haptic(6);
+            updatePersonality({ tone: option.id });
+            setToneMenuOpen(false);
+          },
+        },
+        el('span', { text: option.label }),
+        svg('0 0 24 24', [{ d: 'm5 12.5 4.5 4.5L19 7.5' }], 18, { class: 'customize-tone-check' })
+      );
+      toneMenu.appendChild(item);
+    }
+  }
+
+  function buildTraitsCard() {
+    if (!traitsCard || traitsCard.childElementCount) return;
+    for (const trait of TRAIT_SLIDERS) {
+      const input = el('input', {
+        type: 'range',
+        min: '0',
+        max: '2',
+        step: '1',
+        value: '1',
+        class: 'pill-slider-input',
+        'aria-label': trait.label,
+      });
+      const slider = el(
+        'div',
+        { class: 'pill-slider', dataset: { value: '1' } },
+        el('span', { class: 'pill-slider-fill', 'aria-hidden': 'true' }),
+        el('span', { class: 'pill-slider-dot is-left', 'aria-hidden': 'true' }),
+        el('span', { class: 'pill-slider-dot is-center', 'aria-hidden': 'true' }),
+        el('span', { class: 'pill-slider-dot is-right', 'aria-hidden': 'true' }),
+        el('span', { class: 'pill-slider-thumb', 'aria-hidden': 'true' }),
+        input
+      );
+      input.addEventListener('input', () => {
+        const val = Number(input.value);
+        if (slider.dataset.value !== String(val)) haptic(5);
+        updatePersonality({ [trait.key]: val });
+      });
+      const row = el(
+        'div',
+        { class: 'customize-trait-row' },
+        el('span', { class: 'customize-row-label', text: trait.label }),
+        slider
+      );
+      traitControls.set(trait.key, { slider, input });
+      traitsCard.appendChild(row);
+    }
+  }
+
+  function renderPersonality() {
+    const p = getPersonality();
+    if (toneValueText) toneValueText.textContent = getToneLabel(p.tone);
+    toneMenu?.querySelectorAll('.customize-tone-option').forEach((btn) => {
+      const selected = btn.dataset.toneId === p.tone;
+      btn.classList.toggle('is-selected', selected);
+      btn.setAttribute('aria-selected', String(selected));
+    });
+    for (const trait of TRAIT_SLIDERS) {
+      const ctrl = traitControls.get(trait.key);
+      if (!ctrl) continue;
+      const val = String(p[trait.key]);
+      ctrl.slider.dataset.value = val;
+      if (ctrl.input.value !== val) ctrl.input.value = val;
+    }
+    if (personalityResetBtn) {
+      personalityResetBtn.hidden = isDefaultPersonality(p);
+    }
+  }
 
   function switchTab(tab) {
-    if (tab !== 'general' && tab !== 'limits') return;
+    if (tab !== 'general' && tab !== 'limits' && tab !== 'customize') return;
+    setToneMenuOpen(false);
     activeTab = tab;
-    const isGeneral = tab === 'general';
-    if (panelGeneral) panelGeneral.hidden = !isGeneral;
-    if (panelLimits) panelLimits.hidden = isGeneral;
+    if (panelGeneral) panelGeneral.hidden = tab !== 'general';
+    if (panelLimits) panelLimits.hidden = tab !== 'limits';
+    if (panelCustomize) panelCustomize.hidden = tab !== 'customize';
     if (sheetBody) sheetBody.scrollTop = 0;
     tabsBar?.querySelectorAll('[data-settings-tab]').forEach((btn) => {
       const active = btn.dataset.settingsTab === tab;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-selected', String(active));
     });
-    if (!isGeneral) renderQuota();
+    if (tab === 'limits') renderQuota();
+    if (tab === 'customize') renderPersonality();
   }
 
   function renderAvatar() {
@@ -330,6 +449,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
       syncUI();
     } else if (wasOpen) {
       setProfilePanel(false);
+      setToneMenuOpen(false);
       onClose?.();
     }
   }
@@ -379,6 +499,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
 
     renderAvatar();
     renderTag();
+    renderPersonality();
 
     const usage = store.getStats();
     $('#usageChats')?.replaceChildren(document.createTextNode(String(usage.chats)));
@@ -413,6 +534,30 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
       haptic(5);
       switchTab(target);
     }
+  });
+
+  // Events: customize tone dropdown & reset
+  toneTriggerBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    haptic(5);
+    setToneMenuOpen(!toneMenuOpen);
+  });
+  modal?.addEventListener('pointerdown', (e) => {
+    if (toneMenuOpen && toneWrap && !toneWrap.contains(e.target)) {
+      setToneMenuOpen(false);
+    }
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && toneMenuOpen) {
+      e.stopPropagation();
+      setToneMenuOpen(false);
+    }
+  });
+  personalityResetBtn?.addEventListener('click', () => {
+    haptic(6);
+    store.updatePrefs({ personality: { ...DEFAULT_PERSONALITY } });
+    renderPersonality();
+    showToast('Настройки характера сброшены');
   });
 
   // Events: local profile avatar & tags
@@ -601,8 +746,11 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   });
 
   buildEmojiGrid();
+  buildToneMenu();
+  buildTraitsCard();
   renderAvatar();
   renderTag();
+  renderPersonality();
 
   return {
     setOpen,

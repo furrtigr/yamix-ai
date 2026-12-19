@@ -13,12 +13,14 @@ function errorText(value, fallback) {
   return fallback;
 }
 
-export async function streamChat({ messages, images = [], signal, onDelta }) {
+export async function streamChat({ messages, images = [], personality = null, signal, onDelta }) {
+  const body = { messages, images };
+  if (personality && typeof personality === 'object') body.personality = personality;
   const res = await fetch('/api/chat', {
     method: 'POST',
     signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages, images }),
+    body: JSON.stringify(body),
   });
   if (!res.ok || !res.body) {
     let payload = {};

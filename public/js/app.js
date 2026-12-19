@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.26)
+// Yamix AI — Thin Orchestrator (UI v1.0.27)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.26';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.27';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -412,6 +412,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
         finalMeta = await streamChat({
           messages,
           images,
+          personality: store.getPrefs().personality,
           signal: controller.signal,
           onDelta: (_delta, full) => {
             answer = full;

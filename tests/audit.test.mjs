@@ -13,6 +13,11 @@ import {
   normalizeNumericTag,
   stripNonEmoji,
 } from '../public/js/utils/profile.js';
+import {
+  DEFAULT_PERSONALITY,
+  isDefaultPersonality,
+  normalizePersonality,
+} from '../public/js/utils/personality.js';
 
 const encoder = new TextEncoder();
 
@@ -208,4 +213,34 @@ test('profile tags allow strictly 3 digits and enforce 7-day cooldown', () => {
   assert.equal(blocked.allowed, false);
   assert.match(blocked.label, /6 дн\./);
   assert.equal(getTagChangeStatus({ tag: '007', updatedAt: now }, now + TAG_COOLDOWN_MS).allowed, true);
+});
+
+test('personality normalization clamps traits and gateway applies sanitized instructions', async () => {
+  assert.deepEqual(
+    normalizePersonality({ tone: 'unknown', warmth: 9, enthusiasm: -3, formatting: 2, emoji: 'bad' }),
+    { tone: 'default', warmth: 2, enthusiasm: 0, formatting: 2, emoji: 1 },
+  );
+  assert.equal(isDefaultPersonality(DEFAULT_PERSONALITY), true);
+  assert.equal(isDefaultPersonality({ tone: 'cynical', warmth: 1, enthusiasm: 1, formatting: 1, emoji: 1 }), false);
+
+  let defaultSystem = '';
+  await callGateway(
+    { messages: [{ role: 'user', content: 'hi' }], personality: DEFAULT_PERSONALITY },
+    async (_model, input) => { defaultSystem = input.messages[0].content; return { response: 'ok' }; },
+  );
+  assert.doesNotMatch(defaultSystem, /Тон:|Дружелюбие:|Эмодзи:/);
+
+  let customSystem = '';
+  await callGateway(
+    {
+      messages: [{ role: 'user', content: 'hi' }],
+      personality: { tone: 'cynical', warmth: 0, enthusiasm: 2, formatting: 2, emoji: 0 },
+    },
+    async (_model, input) => { customSystem = input.messages[0].content; return { response: 'ok' }; },
+  );
+  assert.match(customSystem, /ироничный/);
+  assert.match(customSystem, /Дружелюбие: минимальное/);
+  assert.match(customSystem, /Энтузиазм: энергичная/);
+  assert.match(customSystem, /заголовки и структурированные списки/);
+  assert.match(customSystem, /не используй эмодзи/);
 });

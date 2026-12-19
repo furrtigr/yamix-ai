@@ -25,6 +25,46 @@ const SYSTEM_PROMPT = [
   'Если видишь изображение — опиши именно то, что на нём, без догадок.',
 ].join(' ');
 
+const TONE_INSTRUCTIONS = {
+  professional: 'Тон: деловой, точный и сдержанный.',
+  friendly: 'Тон: тёплый, доброжелательный и поддерживающий.',
+  candid: 'Тон: прямой, честный и без лишних реверансов.',
+  quirky: 'Тон: живой, слегка необычный и остроумный.',
+  efficient: 'Тон: максимально сжатый, только суть без воды.',
+  cynical: 'Тон: сухой, ироничный и слегка скептический, но полезный.',
+};
+
+function clampTrait(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 1;
+  return Math.max(0, Math.min(2, Math.round(n)));
+}
+
+function buildSystemPrompt(personality) {
+  if (!personality || typeof personality !== 'object') return SYSTEM_PROMPT;
+  const extras = [];
+  const tone = typeof personality.tone === 'string' ? personality.tone : 'default';
+  if (TONE_INSTRUCTIONS[tone]) extras.push(TONE_INSTRUCTIONS[tone]);
+
+  const warmth = clampTrait(personality.warmth);
+  if (warmth === 0) extras.push('Дружелюбие: минимальное, держись нейтрально.');
+  else if (warmth === 2) extras.push('Дружелюбие: повышенное, отвечай тепло и с участием.');
+
+  const enthusiasm = clampTrait(personality.enthusiasm);
+  if (enthusiasm === 0) extras.push('Энтузиазм: сдержанный, спокойная подача.');
+  else if (enthusiasm === 2) extras.push('Энтузиазм: энергичная и воодушевлённая подача.');
+
+  const formatting = clampTrait(personality.formatting);
+  if (formatting === 0) extras.push('Форматирование: минимум заголовков и списков, пиши связным текстом.');
+  else if (formatting === 2) extras.push('Форматирование: активно используй заголовки и структурированные списки.');
+
+  const emoji = clampTrait(personality.emoji);
+  if (emoji === 0) extras.push('Эмодзи: не используй эмодзи.');
+  else if (emoji === 2) extras.push('Эмодзи: умеренно добавляй подходящие эмодзи.');
+
+  return extras.length ? `${SYSTEM_PROMPT} ${extras.join(' ')}` : SYSTEM_PROMPT;
+}
+
 class HttpError extends Error {
   constructor(status, code, message) {
     super(message);
@@ -201,7 +241,7 @@ function contentToText(content) {
 
 function buildMessages(input) {
   const raw = Array.isArray(input.messages) ? input.messages.slice(-MAX_MESSAGES) : [];
-  const messages = [{ role: 'system', content: SYSTEM_PROMPT }];
+  const messages = [{ role: 'system', content: buildSystemPrompt(input.personality) }];
   for (const m of raw) {
     if (!m || (m.role !== 'user' && m.role !== 'assistant')) continue;
     const content = contentToText(m.content).slice(0, MAX_CHARS_PER_MSG);

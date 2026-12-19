@@ -2,6 +2,7 @@
 // Zero-cost, instant offline boot, private by default.
 
 import { uid, clampText, setHapticsEnabled } from './utils/dom.js';
+import { DEFAULT_PERSONALITY, normalizePersonality } from './utils/personality.js';
 
 const DB_NAME = 'yamix_ai_db';
 const DB_VERSION = 1;
@@ -19,6 +20,7 @@ const DEFAULT_PREFS = {
   autoScroll: true,
   displayName: '',
   voiceLang: 0,
+  personality: { ...DEFAULT_PERSONALITY },
 };
 
 function loadPrefs() {
@@ -31,6 +33,7 @@ function loadPrefs() {
     const merged = {
       ...DEFAULT_PREFS,
       ...parsed,
+      personality: normalizePersonality(parsed?.personality),
     };
     // Legacy cleanup: unused model-tool toggles and agent modes were UI stubs;
     // Enter always inserts a newline, so the old enterToSend preference is obsolete.
