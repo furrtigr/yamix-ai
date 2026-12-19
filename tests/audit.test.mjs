@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 import { tryLocal } from '../public/js/local-engine.js';
 import { streamChat } from '../public/js/chat-api.js';
@@ -144,4 +145,29 @@ test('client rejects an SSE done event containing an error', async (t) => {
     streamChat({ messages: [] }),
     (error) => error.status === 502 && error.code === 'stream_error',
   );
+});
+
+test('version markers stay locked and SW avoids redirected /index.html and /sw.js interception', () => {
+  const sw = fs.readFileSync('public/sw.js', 'utf8');
+  const app = fs.readFileSync('public/js/app.js', 'utf8');
+  const guard = fs.readFileSync('public/js/boot-guard.js', 'utf8');
+  const html = fs.readFileSync('public/index.html', 'utf8');
+  const headers = fs.readFileSync('public/_headers', 'utf8');
+
+  const swVersion = sw.match(/const CACHE_NAME = '([^']+)'/)?.[1];
+  const appVersion = app.match(/window\.__YAMIX_UI__ = '([^']+)'/)?.[1];
+  const guardVersion = guard.match(/EXPECTED = '([^']+)'/)?.[1];
+  const sidebarVersion = html.match(/id="appVersion">([^<]+)<\/small>/)?.[1];
+
+  assert.ok(swVersion, 'SW CACHE_NAME missing');
+  assert.equal(appVersion, swVersion);
+  assert.equal(guardVersion, swVersion);
+  assert.equal(sidebarVersion, swVersion.replace(/^yamix-ui-v/, ''));
+  assert.match(app, /getElementById\('appVersion'\)/);
+
+  const shellBlock = sw.match(/const APP_SHELL = \[([\s\S]*?)\];/)?.[1] || '';
+  assert.doesNotMatch(shellBlock, /'\/index\.html'/);
+  assert.match(sw, /url\.pathname === '\/sw\.js'/);
+  assert.match(sw, /!res\.redirected/);
+  assert.match(headers, /\/sw\.js\s+Cache-Control:\s*no-store/);
 });

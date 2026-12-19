@@ -8,8 +8,8 @@
 // In a clean state the guard costs one promise and immediately imports the app.
 
 (function () {
-  var EXPECTED = 'yamix-ui-v1.0.21'; // must equal SW CACHE_NAME and app.js __YAMIX_UI__
-  var RELOAD_FLAG = 'yamix_boot_reload_v1';
+  var EXPECTED = 'yamix-ui-v1.0.22'; // must equal SW CACHE_NAME and app.js __YAMIX_UI__
+  var RELOAD_FLAG = 'yamix_boot_reload_v2';
 
   function readFlag() {
     try {
@@ -19,9 +19,9 @@
     }
   }
 
-  function writeFlag() {
+  function writeFlag(value) {
     try {
-      sessionStorage.setItem(RELOAD_FLAG, '1');
+      sessionStorage.setItem(RELOAD_FLAG, value || EXPECTED);
     } catch (e) {
       /* ignore */
     }
@@ -39,8 +39,8 @@
     clearFlag();
     import('/js/app.js').catch(function () {
       // Last resort: if the module graph failed to load, try one clean reload.
-      if (!readFlag()) {
-        writeFlag();
+      if (readFlag() !== EXPECTED) {
+        writeFlag(EXPECTED);
         location.reload();
       }
     });
@@ -117,9 +117,9 @@
       var stale = await staleKeys();
       if (stale.length) {
         await healMixedState();
-        if (!readFlag()) {
+        if (readFlag() !== EXPECTED) {
           // One clean reload: now the fresh SW + fresh cache serve a coherent set.
-          writeFlag();
+          writeFlag(EXPECTED);
           location.reload();
           return; // do not boot the app against stale assets
         }

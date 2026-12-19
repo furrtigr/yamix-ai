@@ -1,17 +1,16 @@
-// Yamix AI — Offline-First Service Worker (UI v1.0.21)
+// Yamix AI — Offline-First Service Worker (UI v1.0.22)
 // Guarantees a coherent app shell:
 //   1. Precache is fetched with cache: 'reload' — never from the HTTP cache,
 //      so an old CSS/JS pair can never leak into a new version.
-//   2. Every static asset is network-first (with cache fallback for offline),
-//      so a deploy is picked up on the very next request.
-//   3. Old 'yamix-*' caches are removed on activate.
-// Never caches /api/*.
+//   2. Redirected URLs (like /index.html -> / on Cloudflare Pages) are never
+//      stored or served by the SW — prevents Safari/mobile navigation stalls.
+//   3. /sw.js and /api/* always bypass the SW fetch handler.
+//   4. Old 'yamix-*' caches are removed on activate.
 
-const CACHE_NAME = 'yamix-ui-v1.0.21';
+const CACHE_NAME = 'yamix-ui-v1.0.22';
 
 const APP_SHELL = [
   '/',
-  '/index.html',
   '/styles.css',
   '/manifest.webmanifest',
   '/assets/yamix-logo.webp',
@@ -38,20 +37,34 @@ const APP_SHELL = [
   '/js/ui/lightbox.js',
 ];
 
+const CORE_SHELL = new Set(['/', '/styles.css', '/js/boot-guard.js', '/js/app.js']);
+
+function isCacheable(res) {
+  return Boolean(res && res.ok && !res.redirected && res.type === 'basic');
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
       .then((cache) =>
         Promise.all(
-          APP_SHELL.map((url) =>
-            fetch(new Request(url, { cache: 'reload' }))
-              .then((res) => {
-                if (res && res.ok) return cache.put(url, res);
-                return null;
-              })
-              .catch(() => null)
-          )
+          APP_SHELL.map(async (url) => {
+            try {
+              const res = await fetch(new Request(url, { cache: 'reload' }));
+              if (isCacheable(res)) {
+                await cache.put(url, res);
+                return true;
+              }
+              if (CORE_SHELL.has(url)) {
+                throw new Error(`Uncacheable core asset: ${url} (${res?.status || 'none'})`);
+              }
+              return false;
+            } catch (err) {
+              if (CORE_SHELL.has(url)) throw err;
+              return false;
+            }
+          })
         )
       )
       .then(() => self.skipWaiting())
@@ -85,31 +98,30 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
+  // Never intercept API calls or the Service Worker script itself.
+  if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
 
-  // Navigation requests: network-first, cached shell as instant offline fallback
+  // Navigation requests: always bypass HTTP cache when online; fall back to '/'.
   if (request.mode === 'navigate') {
     event.respondWith(
-      // Bypass the browser HTTP cache for navigations: a stale document can otherwise
-      // keep an outdated static version badge even after the Worker itself updates.
       fetch(request, { cache: 'no-store' })
         .then((res) => {
-          if (res.ok) {
+          if (isCacheable(res)) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put('/index.html', copy)).catch(() => {});
+            caches.open(CACHE_NAME).then((c) => c.put('/', copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match('/index.html').then((r) => r || caches.match('/')))
+        .catch(() => caches.match('/'))
     );
     return;
   }
 
-  // Static assets: network-first (always fresh when online), cache fallback offline
+  // Static assets: network-first (always fresh when online), cache fallback offline.
   event.respondWith(
     fetch(request, { cache: 'no-cache' })
       .then((res) => {
-        if (res && res.ok) {
+        if (isCacheable(res)) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(request, copy)).catch(() => {});
         }

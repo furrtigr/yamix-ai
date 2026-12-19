@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.21)
+// Yamix AI — Thin Orchestrator (UI v1.0.22)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.21';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.22';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -804,7 +804,19 @@ store.subscribe((reason) => {
 // impossible to keep: whenever a new sw.js takes control (a deploy landed),
 // the page reloads exactly once and the new SW's cache:'reload' precache
 // replaces every shell file coherently.
-const SW_RELOAD_KEY = 'yamix_sw_reload_v1';
+const SW_RELOAD_KEY = 'yamix_sw_reload_v2';
+
+function readSwReloadFlag() {
+  try { return sessionStorage.getItem(SW_RELOAD_KEY); } catch { return null; }
+}
+
+function writeSwReloadFlag(value) {
+  try { sessionStorage.setItem(SW_RELOAD_KEY, value); } catch { /* ignore */ }
+}
+
+function clearSwReloadFlag() {
+  try { sessionStorage.removeItem(SW_RELOAD_KEY); } catch { /* ignore */ }
+}
 
 async function fetchSwSignature() {
   const res = await fetch('/sw.js', { cache: 'no-store' });
@@ -816,14 +828,45 @@ async function fetchSwSignature() {
 
 if ('serviceWorker' in navigator && window.isSecureContext) {
   const hadController = Boolean(navigator.serviceWorker.controller);
+  let swReg = null;
+  let checkingBuild = false;
+
+  const reloadOnceFor = (target) => {
+    const marker = target || 'pending';
+    if (readSwReloadFlag() === marker) return;
+    writeSwReloadFlag(marker);
+    window.location.reload();
+  };
+
+  const checkForNewBuild = async () => {
+    if (checkingBuild || !navigator.onLine) return;
+    checkingBuild = true;
+    try {
+      const live = await fetchSwSignature();
+      if (!live || !window.__YAMIX_UI__ || live === window.__YAMIX_UI__) return;
+      await swReg?.update().catch(() => {});
+      reloadOnceFor(live);
+    } catch {
+      // network hiccup — ignore
+    } finally {
+      checkingBuild = false;
+    }
+  };
 
   const bootSw = () => {
-    // If we just reloaded because of a new SW version, wipe the marker.
-    sessionStorage.removeItem(SW_RELOAD_KEY);
+    // Clear the reload marker once the fresh page has loaded so future deploys
+    // in the same session can still trigger a single coherent reload.
+    const flag = readSwReloadFlag();
+    if (flag === window.__YAMIX_UI__ || flag === 'pending' || flag === 'controllerchange') {
+      clearSwReloadFlag();
+    }
 
     navigator.serviceWorker
       .register('/sw.js', { updateViaCache: 'none' })
-      .then((reg) => reg.update().catch(() => {}))
+      .then((reg) => {
+        swReg = reg;
+        return reg.update().catch(() => {});
+      })
       .catch(() => {});
   };
   if (document.readyState === 'complete') bootSw();
@@ -832,9 +875,8 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   // A new SW took control while an old one was serving this page:
   // reload once so HTML/CSS/JS come from the same version.
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || sessionStorage.getItem(SW_RELOAD_KEY)) return;
-    sessionStorage.setItem(SW_RELOAD_KEY, '1');
-    window.location.reload();
+    if (!hadController) return;
+    reloadOnceFor('controllerchange');
   });
 
   // The SW tells us when a fresh version activated.
@@ -842,25 +884,16 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     const data = event.data || {};
     if (data.type !== 'yamix:sw-activated') return;
     if (!data.cache || data.cache === window.__YAMIX_UI__) return;
-    if (sessionStorage.getItem(SW_RELOAD_KEY)) return;
-    sessionStorage.setItem(SW_RELOAD_KEY, '1');
-    window.location.reload();
+    reloadOnceFor(data.cache);
   });
 
-  // Returning to the app (mobile bfcache / tab switch): compare the running
-  // build marker with the live sw.js. If a new deploy landed, reload once.
-  document.addEventListener('visibilitychange', async () => {
-    if (document.visibilityState !== 'visible' || !navigator.onLine) return;
-    if (sessionStorage.getItem(SW_RELOAD_KEY)) return;
-    try {
-      const live = await fetchSwSignature();
-      if (live && window.__YAMIX_UI__ && live !== window.__YAMIX_UI__) {
-        sessionStorage.setItem(SW_RELOAD_KEY, '1');
-        window.location.reload();
-      }
-    } catch {
-      // network hiccup — ignore
-    }
+  // Returning to the app (tab switch or mobile bfcache restore): compare the
+  // running build marker with the live sw.js and reload once if outdated.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkForNewBuild();
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) checkForNewBuild();
   });
 }
 
