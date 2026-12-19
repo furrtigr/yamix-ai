@@ -305,7 +305,7 @@ export function createVoiceController(callbacks) {
     freqBuf = null;
     if (audioCtx) {
       try {
-        audioCtx.close?.();
+        if (audioCtx.state !== 'closed') audioCtx.close?.().catch?.(() => {});
       } catch {
         // ignore
       }

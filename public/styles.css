@@ -5747,3 +5747,72 @@ button:active:not(:disabled) {
   max-width: 100%;
 }
 
+/* =========================================================================
+ * v1.73 — Smooth Micro-Animations, Overscroll Containment & Polish
+ * ========================================================================= */
+@keyframes yamix-expand-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes yamix-pop-in {
+  0% { opacity: 0.2; transform: scale(0.68); }
+  70% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes yamix-slide-up-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.model-backups-list {
+  animation: yamix-expand-in 210ms var(--ease-spring) both;
+}
+.model-picker-icon.is-pop {
+  animation: yamix-pop-in 240ms var(--ease-spring) both;
+}
+.voice-error-card {
+  animation: yamix-slide-up-in 210ms var(--ease-spring) both;
+}
+.model-row {
+  transition: background-color 150ms var(--ease), transform 130ms var(--ease);
+}
+.model-row:active {
+  transform: scale(0.985);
+}
+.model-picker {
+  transition: background-color 150ms var(--ease), transform 120ms var(--ease), opacity 150ms var(--ease);
+}
+.model-picker:active {
+  transform: scale(0.96);
+}
+.model-sheet-body,
+.settings-body {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.model-sheet,
+.settings-sheet {
+  will-change: transform, opacity;
+}
+.voice-error-card.is-closing,
+.voice-bar.is-closing {
+  opacity: 0;
+  transform: translateY(6px) scale(0.985);
+  transition: opacity 160ms var(--ease), transform 160ms var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .model-backups-list,
+  .model-picker-icon.is-pop,
+  .voice-error-card,
+  .voice-bar {
+    animation: none !important;
+  }
+  .model-row,
+  .model-picker,
+  .voice-wave > i,
+  .switch-row input[type="checkbox"],
+  .switch-row input[type="checkbox"]::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+

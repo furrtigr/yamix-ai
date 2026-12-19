@@ -482,14 +482,18 @@ export function createSettings({ store, usageTracker = null, onAfterClear, onAft
   }
 
   let limitsTimer = null;
+  let lastHeroGaugePct = null;
   function renderLimitsDashboard() {
     if (!usageTracker) return;
     const isEn = store.getPrefs().lang === 'en';
     const snap = usageTracker.getSnapshot();
 
-    // Render hero total quota speedometer card
+    // Render hero total quota speedometer card only when percentage changes
     const totalGauge = $('#totalQuotaGauge');
-    if (totalGauge) totalGauge.innerHTML = buildGaugeSvg(snap.totalRemainingPct, 74);
+    if (totalGauge && lastHeroGaugePct !== snap.totalRemainingPct) {
+      lastHeroGaugePct = snap.totalRemainingPct;
+      totalGauge.innerHTML = buildGaugeSvg(snap.totalRemainingPct, 74, 'hero');
+    }
     const totalVal = $('#totalQuotaValue');
     if (totalVal) {
       totalVal.textContent = `${snap.totalRemainingPct}%`;
@@ -567,6 +571,7 @@ export function createSettings({ store, usageTracker = null, onAfterClear, onAft
     renderLimitsDashboard();
     limitsTimer = setInterval(() => {
       if (!open) { stopLimitsTicker(); return; }
+      if (activeTab !== 'limits') return;
       renderLimitsDashboard();
     }, 1000);
   }

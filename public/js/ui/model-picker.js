@@ -291,8 +291,15 @@ export function createModelPicker({ store, usageTracker = null, onSelect }) {
         ? `${info.name} (${info.providerLabel})`
         : info.name;
     if (composerTriggerIcon) {
+      const prevBrand = composerTriggerIcon.dataset.brand;
       composerTriggerIcon.textContent = '';
       composerTriggerIcon.appendChild(createBrandBadge(info.brand));
+      composerTriggerIcon.dataset.brand = info.brand || '';
+      if (prevBrand && prevBrand !== info.brand) {
+        composerTriggerIcon.classList.remove('is-pop');
+        void composerTriggerIcon.offsetWidth;
+        composerTriggerIcon.classList.add('is-pop');
+      }
     }
     if (composerTriggerLabel) composerTriggerLabel.textContent = text;
     composerTriggerBtn?.setAttribute('aria-label', aria);
@@ -513,6 +520,7 @@ export function createModelPicker({ store, usageTracker = null, onSelect }) {
       sheet.hidden = true;
       backdrop.classList.remove('is-closing');
       backdrop.hidden = true;
+      composerTriggerBtn?.setAttribute('aria-expanded', 'false');
       return;
     }
     if (open) {

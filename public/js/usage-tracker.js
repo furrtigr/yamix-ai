@@ -142,9 +142,10 @@ export function getQuotaColor(remainingPct) {
   return '#22c55e';
 }
 
-export function buildGaugeSvg(remainingPct, size = 34) {
+export function buildGaugeSvg(remainingPct, size = 34, uid = 'qg') {
   const p = Math.max(0, Math.min(100, Math.round(Number(remainingPct) || 0)));
   const color = getQuotaColor(p);
+  const gradId = `qgTrack-${String(uid).replace(/[^a-zA-Z0-9_-]/g, '') || 'qg'}`;
   // 220-degree speedometer arc centered at (24, 26), radius 16
   const cx = 24;
   const cy = 26;
@@ -169,13 +170,13 @@ export function buildGaugeSvg(remainingPct, size = 34) {
   return (
     `<svg class="quota-gauge-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 38" width="${size}" height="${height}" aria-hidden="true">` +
     `<defs>` +
-    `<linearGradient id="qgTrack" x1="0" y1="0" x2="0" y2="1">` +
+    `<linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">` +
     `<stop offset="0%" stop-color="rgba(255,255,255,0.20)"/>` +
     `<stop offset="100%" stop-color="rgba(255,255,255,0.06)"/>` +
     `</linearGradient>` +
     `</defs>` +
     `<path d="${trackD}" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="6.5" stroke-linecap="round"/>` +
-    `<path d="${trackD}" fill="none" stroke="url(#qgTrack)" stroke-width="4.4" stroke-linecap="round"/>` +
+    `<path d="${trackD}" fill="none" stroke="url(#${gradId})" stroke-width="4.4" stroke-linecap="round"/>` +
     (valD ? `<path d="${valD}" fill="none" stroke="${color}" stroke-width="4.4" stroke-linecap="round" style="transition:all 260ms ease"/>` : '') +
     `<text x="24" y="29" text-anchor="middle" fill="${color}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11.5" font-weight="700">${p}</text>` +
     `</svg>`

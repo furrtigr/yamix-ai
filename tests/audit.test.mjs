@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">1\.72</);
+  assert.match(html, /id="appVersion">1\.73</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -542,7 +542,7 @@ test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, l
   });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, "1.72");
+  assert.equal(health.version, "1.73");
   assert.equal(health.providers.ovhKeyless, true);
   assert.equal(health.providers.blockrunKeyless, true);
 
@@ -643,4 +643,26 @@ test("v1.72 displays selected model brand icon inside composer model picker butt
   assert.match(pickerSrc, /composerTriggerIcon\.appendChild\(createBrandBadge\(info\.brand\)\)/);
   const css = fs.readFileSync("public/styles.css", "utf8");
   assert.match(css, /\.model-picker-icon/);
+});
+
+test("v1.73 fixes duplicate gauge gradient IDs, guards AudioContext close, skips idle limits re-renders, and adds smooth animations", async () => {
+  const { buildGaugeSvg } = await import("../public/js/usage-tracker.js");
+  const g1 = buildGaugeSvg(80, 36, "composer");
+  const g2 = buildGaugeSvg(80, 74, "hero");
+  assert.match(g1, /id="qgTrack-composer"/);
+  assert.match(g2, /id="qgTrack-hero"/);
+
+  const settingsSrc = fs.readFileSync("public/js/ui/settings.js", "utf8");
+  assert.match(settingsSrc, /if \(activeTab !== 'limits'\) return;/);
+  assert.match(settingsSrc, /lastHeroGaugePct !== snap\.totalRemainingPct/);
+
+  const voiceSrc = fs.readFileSync("public/js/voice.js", "utf8");
+  assert.match(voiceSrc, /audioCtx\.state !== 'closed'/);
+
+  const css = fs.readFileSync("public/styles.css", "utf8");
+  assert.match(css, /@keyframes yamix-expand-in/);
+  assert.match(css, /@keyframes yamix-pop-in/);
+  assert.match(css, /@keyframes yamix-slide-up-in/);
+  assert.match(css, /overscroll-behavior:\s*contain/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
 });

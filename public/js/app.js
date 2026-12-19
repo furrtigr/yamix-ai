@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.72';
+window.__YAMIX_UI__ = 'yamix-ui-v1.73';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -678,14 +678,18 @@ const modelPicker = createModelPicker({
 });
 
 const quotaGaugeBtn = $('#quotaGaugeBtn');
+let lastComposerGaugePct = null;
 function renderComposerGauge() {
   if (!quotaGaugeBtn) return;
   const selectedId = store.getPrefs().selectedModel || 'auto';
   const pct = usageTracker.getModelRemainingPct(selectedId);
-  quotaGaugeBtn.innerHTML = buildGaugeSvg(pct, 36);
-  const color = getQuotaColor(pct);
-  quotaGaugeBtn.setAttribute('aria-label', `Остаток квоты ${pct}%`);
-  quotaGaugeBtn.style.setProperty('--gauge-color', color);
+  if (lastComposerGaugePct !== pct) {
+    lastComposerGaugePct = pct;
+    quotaGaugeBtn.innerHTML = buildGaugeSvg(pct, 36, 'composer');
+    const color = getQuotaColor(pct);
+    quotaGaugeBtn.setAttribute('aria-label', `Остаток квоты ${pct}%`);
+    quotaGaugeBtn.style.setProperty('--gauge-color', color);
+  }
 }
 quotaGaugeBtn?.addEventListener('click', () => {
   haptic(6);
@@ -790,11 +794,12 @@ function showVoiceError() {
       ? "Yamix AI didn't quite catch what you said. Please try again."
       : 'Yamix AI не совсем расслышал, что вы сказали. Пожалуйста, попробуйте снова.';
   }
-  els.voiceErrorCard.hidden = false;
+  setAnimatedVisibility(els.voiceErrorCard, true, { duration: 190 });
 }
 
 function hideVoiceError() {
-  if (els.voiceErrorCard) els.voiceErrorCard.hidden = true;
+  if (!els.voiceErrorCard || els.voiceErrorCard.hidden) return;
+  setAnimatedVisibility(els.voiceErrorCard, false, { duration: 160 });
 }
 
 function updateTranscriptViews({ fullText }) {
