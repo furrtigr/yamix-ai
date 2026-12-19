@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/styles.css" />
   <link rel="modulepreload" href="/js/app.js" />
   <link rel="modulepreload" href="/js/models.js" />
+  <link rel="modulepreload" href="/js/usage-tracker.js" />
   <link rel="modulepreload" href="/js/local-engine.js" />
   <link rel="modulepreload" href="/js/chat-api.js" />
   <link rel="modulepreload" href="/js/store.js" />
@@ -329,7 +330,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">2.3.2</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">2.4.0</small></div>
       <div class="sidebar-head-actions">
         <button type="button" class="sidebar-search-toggle" id="sidebarGlobalSearchBtn" aria-label="Поиск по сообщениям" aria-expanded="false" title="Поиск по сообщениям">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
@@ -587,9 +588,9 @@
         </div>
       </div>
 
-      <!-- Tab: Models Limits -->
+      <!-- Tab: Models Limits (Real-Time Usage & Provider Quotas) -->
       <div class="settings-panel" id="tabPanelLimits" role="tabpanel" aria-labelledby="tabBtnLimits" hidden>
-        <p class="settings-section-sub" data-i18n="subLimits">Использование локального хранилища и экономия ресурсов.</p>
+        <p class="settings-section-sub" data-i18n="subLimits">Использование, лимиты операций и реальное время сброса провайдеров.</p>
 
         <div class="sheet-group">
           <div class="settings-usage-grid">
@@ -602,7 +603,53 @@
             <div class="quota-bar"><i id="quotaFill"></i></div>
             <p class="settings-usage-note" id="quotaText"></p>
           </div>
-          <p class="settings-usage-note" data-i18n="limitsNote">Данные хранятся только на этом устройстве.</p>
+        </div>
+
+        <div class="sheet-group">
+          <div class="sheet-label-row">
+            <p class="sheet-label" id="limitsTypesLabel">Лимиты операций</p>
+            <button type="button" class="customize-reset-btn" id="resetUsageStatsBtn">Сбросить статистику</button>
+          </div>
+          <div class="settings-card limits-table-card" id="limitsTableCard">
+            <div class="limit-row">
+              <div class="limit-row-main"><strong>Messages</strong><span>Запросы к AI</span></div>
+              <span class="limit-row-val" id="statAiMessages">0</span>
+            </div>
+            <div class="limit-row">
+              <div class="limit-row-main"><strong>Image Uploads</strong><span>Загрузка изображений</span></div>
+              <span class="limit-row-val" id="statImageUploads">0</span>
+            </div>
+            <div class="limit-row">
+              <div class="limit-row-main"><strong>File Uploads</strong><span>Загрузка документов</span></div>
+              <span class="limit-row-val" id="statFileUploads">0</span>
+            </div>
+            <div class="limit-row">
+              <div class="limit-row-main"><strong>Tool Calls</strong><span>Веб-поиск, фото и голос</span></div>
+              <span class="limit-row-val" id="statToolCalls">0</span>
+            </div>
+            <div class="limit-row">
+              <div class="limit-row-main"><strong>Memory Storage</strong><span>Объём памяти браузера</span></div>
+              <span class="limit-row-val" id="statMemoryStorage">0 Б</span>
+            </div>
+            <div class="limit-row">
+              <div class="limit-row-main"><strong>Chat Storage</strong><span>Размер истории чатов</span></div>
+              <span class="limit-row-val" id="statChatStorage">0 Б</span>
+            </div>
+            <div class="limit-row">
+              <div class="limit-row-main"><strong>Request Size</strong><span>Последний / макс. запрос</span></div>
+              <span class="limit-row-val" id="statRequestSize">0 Б / 2.5 МБ</span>
+            </div>
+          </div>
+          <p class="settings-usage-note" id="limitsResetNote">Статистика сохраняется между перезагрузками. Сброс статистики не удаляет переписки.</p>
+        </div>
+
+        <div class="sheet-group">
+          <div class="sheet-label-row">
+            <p class="sheet-label" id="providerLimitsLabel">Лимиты провайдеров (live)</p>
+            <span class="sheet-meta" id="providerLimitsUpdated">UTC</span>
+          </div>
+          <div class="provider-limits-list" id="providerLimitsList"></div>
+          <p class="settings-usage-note" data-i18n="limitsNote">Лимиты на клиенте — ориентиры для этого браузера. Реальные серверные квоты проверяются на стороне каждого провайдера.</p>
         </div>
       </div>
 

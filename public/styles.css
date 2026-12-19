@@ -5447,3 +5447,111 @@ button:active:not(:disabled) {
   object-fit: cover;
 }
 
+/* =========================================================================
+ * v2.4.0 — Real-Time Usage & Provider Limits Dashboard (zero shadows)
+ * ========================================================================= */
+.limits-table-card {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 14px;
+}
+.limit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.limit-row:last-child {
+  border-bottom: 0;
+}
+.limit-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.limit-row-main strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.limit-row-main span {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.48);
+}
+.limit-row-val {
+  flex: 0 0 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.provider-limits-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.provider-limit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 13px;
+}
+.provider-limit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.provider-limit-head strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.provider-limit-keys {
+  font-size: 11.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: rgba(255, 255, 255, 0.56);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.provider-limit-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.provider-limit-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #e5e5e0;
+  transition: width 260ms ease;
+}
+.provider-limit-bar > i.is-high {
+  background: #f59e0b;
+}
+.provider-limit-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.78);
+}
+.provider-limit-reset {
+  color: rgba(255, 255, 255, 0.52);
+  white-space: nowrap;
+}
+.provider-limit-rate {
+  margin: 0;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.42);
+}
+

@@ -679,7 +679,7 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '2.3.2',
+      version: '2.4.0',
       providers: {
         gemini: splitKeys(env.GEMINI_API_KEYS).length,
         groq: splitKeys(env.GROQ_API_KEYS).length,

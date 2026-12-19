@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v2.3.2';
+window.__YAMIX_UI__ = 'yamix-ui-v2.4.0';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -16,8 +16,11 @@ import { createChatSearch } from './ui/search.js';
 import { createSidebar } from './ui/sidebar.js';
 import { createSettings } from './ui/settings.js';
 import { findModelById, isImageModel, isImagePrompt } from './models.js';
+import { createUsageTracker } from './usage-tracker.js';
 import { tryLocal } from './local-engine.js';
 import { streamChat, generateImage, blobToDataUrl } from './chat-api.js';
+
+const usageTracker = createUsageTracker();
 
 // Display the version of the JavaScript that actually booted, not just the HTML shell.
 const versionBadge = document.getElementById('appVersion');
@@ -357,6 +360,7 @@ async function transcribeAudioBlob(blob, mimeType) {
   const res = await fetch('/api/transcribe', { method: 'POST', body: form });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
+  usageTracker.recordToolCall({ provider: 'workers-ai', kind: 'stt' });
   return String(data?.text || '').trim();
 }
 
@@ -420,6 +424,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
       assistantMsg.modelLabel = imgRes.model || modelMeta.name;
       assistantMsg.durationMs = Date.now() - startedAt;
       assistantMsg.provider = imgRes.provider || '';
+      usageTracker.recordToolCall({ provider: imgRes.provider || 'pollinations', kind: 'image' });
       assistantMsg.pending = false;
       assistantMsg.error = false;
       await store.updateMessage(chat.id, assistantMsg.id, {
@@ -515,6 +520,14 @@ async function generateForUser(chat, userMsg, storedAttachments) {
       if (finalMeta?.webSearch) {
         assistantMsg.tools = [{ label: store.getPrefs().lang === 'en' ? 'Web search' : 'Поиск в сети' }];
       }
+      const approxReqBytes =
+        new TextEncoder().encode(JSON.stringify(messages)).byteLength +
+        images.reduce((acc, s) => acc + s.length, 0);
+      usageTracker.recordChat({
+        provider: finalMeta?.provider || 'gemini',
+        requestBytes: approxReqBytes,
+        usedWebSearch: Boolean(finalMeta?.webSearch),
+      });
     } else if (answer.trim()) {
       assistantMsg.text = `${answer.trim()}\n\n${getStrings(store.getPrefs().lang).streamInterrupted}`;
       assistantMsg.tokens = estimateTokens(assistantMsg.text);
@@ -571,6 +584,10 @@ async function handleSend({ text, attachments }) {
   if (storedAttachments.some((a) => a.kind === 'audio')) {
     showToast(getStrings(store.getPrefs().lang).audioSavedToast);
   }
+  const imgCount = storedAttachments.filter((a) => a.kind === 'image').length;
+  const fileCount = storedAttachments.filter((a) => a.kind === 'file').length;
+  if (imgCount) usageTracker.recordImageUpload(imgCount);
+  if (fileCount) usageTracker.recordFileUpload(fileCount);
 
   const userMsg = {
     id: uid('msg'), role: 'user', text,
@@ -629,6 +646,7 @@ const chatSearch = createChatSearch({
 
 const settings = createSettings({
   store,
+  usageTracker,
   onClose: () => syncSectionLinks(activeView),
   onAfterClear: () => startNewChat(),
   onAfterImport: async () => {

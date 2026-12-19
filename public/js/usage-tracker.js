@@ -1,0 +1,312 @@
+// Yamix AI — Persistent Real-Time Usage & Provider Limits Tracker
+// Technical guarantees:
+//   1. Counters increment strictly when real operations execute.
+//   2. Persisted in localStorage independently of chat IndexedDB (survives reloads).
+//   3. Resetting stats NEVER deletes chats or profile data.
+//   4. Client-side limits are informative guides; real quotas are enforced server-side.
+
+const STORAGE_KEY = 'yamix_usage_stats_v1';
+export const MAX_REQUEST_BYTES = 2_500_000;
+
+export const PROVIDER_LIMITS = [
+  {
+    id: 'gemini',
+    name: 'Google Gemini',
+    windowType: 'day',
+    limitPerKey: 1500,
+    rateLabelRu: '15 запр./мин · в день (00:00 UTC)',
+    rateLabelEn: '15 RPM · daily (00:00 UTC)',
+    defaultKeys: 7,
+  },
+  {
+    id: 'groq',
+    name: 'Groq Cloud',
+    windowType: 'day',
+    limitPerKey: 1000,
+    rateLabelRu: '30 запр./мин · в день (00:00 UTC)',
+    rateLabelEn: '30 RPM · daily (00:00 UTC)',
+    defaultKeys: 5,
+  },
+  {
+    id: 'openrouter',
+    name: 'OpenRouter :free',
+    windowType: 'day',
+    limitPerKey: 50,
+    rateLabelRu: '20 запр./мин · 50/день на ключ',
+    rateLabelEn: '20 RPM · 50/day per key',
+    defaultKeys: 5,
+  },
+  {
+    id: 'cohere',
+    name: 'Cohere Trial',
+    windowType: 'month',
+    limitPerKey: 1000,
+    rateLabelRu: '20 запр./мин · 1 000/мес на ключ',
+    rateLabelEn: '20 RPM · 1,000/mo per key',
+    defaultKeys: 3,
+  },
+  {
+    id: 'unorouter',
+    name: 'UnoRouter :free',
+    windowType: 'minute',
+    limitPerKey: 1,
+    sharedAccount: true,
+    rateLabelRu: '1–5 запр./мин на аккаунт',
+    rateLabelEn: '1–5 RPM per account',
+    defaultKeys: 3,
+  },
+  {
+    id: 'pollinations',
+    name: 'Pollinations (text + image)',
+    windowType: 'minute',
+    limitPerKey: 4,
+    rateLabelRu: 'Окно 1 мин · текст и FLUX-фото',
+    rateLabelEn: '1-min window · text & FLUX images',
+    defaultKeys: 3,
+  },
+  {
+    id: 'cheapllm',
+    name: 'CheapLLM',
+    windowType: 'hour',
+    limitPerKey: 30,
+    rateLabelRu: 'Почасовое окно (бета)',
+    rateLabelEn: 'Hourly window (beta)',
+    defaultKeys: 2,
+  },
+  {
+    id: 'kilo',
+    name: 'Kilo AI',
+    windowType: 'day',
+    limitPerKey: 100,
+    rateLabelRu: 'Суточный пул (kilo-auto/free)',
+    rateLabelEn: 'Daily pool (kilo-auto/free)',
+    defaultKeys: 1,
+  },
+  {
+    id: 'workers-ai',
+    name: 'CF Workers AI',
+    windowType: 'day',
+    limitPerKey: 10000,
+    unitRu: 'нейрон.',
+    unitEn: 'neurons',
+    rateLabelRu: '10 000 нейрон./день (резерв)',
+    rateLabelEn: '10,000 neurons/day (fallback)',
+    defaultKeys: 1,
+  },
+];
+
+function getWindowKey(windowType, now = new Date()) {
+  const y = now.getUTCFullYear();
+  const m = String(now.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(now.getUTCDate()).padStart(2, '0');
+  const h = String(now.getUTCHours()).padStart(2, '0');
+  const min = String(now.getUTCMinutes()).padStart(2, '0');
+  if (windowType === 'minute') return `${y}-${m}-${d}T${h}:${min}`;
+  if (windowType === 'hour') return `${y}-${m}-${d}T${h}`;
+  if (windowType === 'month') return `${y}-${m}`;
+  return `${y}-${m}-${d}`;
+}
+
+export function getMsUntilReset(windowType, now = new Date()) {
+  const t = now.getTime();
+  let next;
+  if (windowType === 'minute') {
+    next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours(), now.getUTCMinutes() + 1, 0, 0);
+  } else if (windowType === 'hour') {
+    next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours() + 1, 0, 0, 0);
+  } else if (windowType === 'month') {
+    next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0, 0);
+  } else {
+    next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0, 0);
+  }
+  return Math.max(0, next - t);
+}
+
+export function formatCountdown(ms, isEn = false) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  if (days > 0) return isEn ? `${days}d ${hours}h` : `${days} дн. ${hours} ч`;
+  if (hours > 0) return isEn ? `${hours}h ${pad(mins)}m` : `${hours} ч ${pad(mins)} мин`;
+  if (mins > 0) return `${pad(mins)}:${pad(secs)}`;
+  return `00:${pad(secs)}`;
+}
+
+function emptyState() {
+  return {
+    messages: 0,
+    imageUploads: 0,
+    fileUploads: 0,
+    toolCalls: 0,
+    lastRequestBytes: 0,
+    providers: {},
+    updatedAt: Date.now(),
+  };
+}
+
+function readState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return emptyState();
+    const parsed = JSON.parse(raw);
+    return {
+      messages: Math.max(0, Number(parsed.messages) || 0),
+      imageUploads: Math.max(0, Number(parsed.imageUploads) || 0),
+      fileUploads: Math.max(0, Number(parsed.fileUploads) || 0),
+      toolCalls: Math.max(0, Number(parsed.toolCalls) || 0),
+      lastRequestBytes: Math.max(0, Number(parsed.lastRequestBytes) || 0),
+      providers: parsed.providers && typeof parsed.providers === 'object' ? parsed.providers : {},
+      updatedAt: Number(parsed.updatedAt) || Date.now(),
+    };
+  } catch {
+    return emptyState();
+  }
+}
+
+function writeState(state) {
+  state.updatedAt = Date.now();
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors in restricted browsing modes.
+  }
+}
+
+function normalizeProviderId(provider) {
+  const p = String(provider || '').toLowerCase();
+  if (p === 'poll') return 'pollinations';
+  if (p === 'cf' || p.startsWith('workers')) return 'workers-ai';
+  return p;
+}
+
+export function createUsageTracker() {
+  let state = readState();
+  let liveKeyCounts = null;
+  let listeners = new Set();
+
+  function emit() {
+    for (const fn of listeners) {
+      try { fn(getSnapshot()); } catch { /* noop */ }
+    }
+  }
+
+  function recordChat({ provider, requestBytes = 0, usedWebSearch = false }) {
+    state.messages += 1;
+    if (requestBytes > 0) state.lastRequestBytes = Math.round(requestBytes);
+    if (usedWebSearch) state.toolCalls += 1;
+    const pid = normalizeProviderId(provider);
+    const meta = PROVIDER_LIMITS.find((x) => x.id === pid);
+    if (meta) {
+      const wk = getWindowKey(meta.windowType);
+      const cur = state.providers[pid];
+      const count = cur && cur.windowKey === wk ? (Number(cur.count) || 0) : 0;
+      const step = pid === 'workers-ai' ? 25 : 1;
+      state.providers[pid] = { windowKey: wk, count: count + step, lastUsedAt: Date.now() };
+    }
+    writeState(state);
+    emit();
+  }
+
+  function recordImageUpload(count = 1) {
+    if (count <= 0) return;
+    state.imageUploads += count;
+    writeState(state);
+    emit();
+  }
+
+  function recordFileUpload(count = 1) {
+    if (count <= 0) return;
+    state.fileUploads += count;
+    writeState(state);
+    emit();
+  }
+
+  function recordToolCall({ provider = '', kind = '' } = {}) {
+    state.toolCalls += 1;
+    if (provider) {
+      const pid = normalizeProviderId(provider);
+      const meta = PROVIDER_LIMITS.find((x) => x.id === pid);
+      if (meta) {
+        const wk = getWindowKey(meta.windowType);
+        const cur = state.providers[pid];
+        const count = cur && cur.windowKey === wk ? (Number(cur.count) || 0) : 0;
+        const step = pid === 'workers-ai' && kind === 'image' ? 45 : 1;
+        state.providers[pid] = { windowKey: wk, count: count + step, lastUsedAt: Date.now() };
+      }
+    }
+    writeState(state);
+    emit();
+  }
+
+  function resetStats() {
+    state = emptyState();
+    writeState(state);
+    emit();
+  }
+
+  async function refreshServerHealth() {
+    try {
+      const r = await fetch('/api/chat', { cache: 'no-store' });
+      if (!r.ok) return;
+      const data = await r.json();
+      if (data?.providers && typeof data.providers === 'object') {
+        liveKeyCounts = data.providers;
+        emit();
+      }
+    } catch {
+      // Offline or unreachable — keep cached defaults.
+    }
+  }
+
+  function getSnapshot(now = new Date()) {
+    const providers = PROVIDER_LIMITS.map((meta) => {
+      const wk = getWindowKey(meta.windowType, now);
+      const rec = state.providers[meta.id];
+      const used = rec && rec.windowKey === wk ? (Number(rec.count) || 0) : 0;
+      const serverCount =
+        meta.id === 'workers-ai'
+          ? (liveKeyCounts?.workersAiBinding === false ? 0 : 1)
+          : (typeof liveKeyCounts?.[meta.id] === 'number' ? liveKeyCounts[meta.id] : meta.defaultKeys);
+      const effectiveKeys = meta.sharedAccount ? 1 : Math.max(1, serverCount);
+      const limit = meta.limitPerKey * effectiveKeys;
+      const resetMs = getMsUntilReset(meta.windowType, now);
+      return {
+        ...meta,
+        keys: serverCount,
+        used,
+        limit,
+        resetMs,
+        pct: Math.min(100, limit > 0 ? Math.round((used / limit) * 100) : 0),
+      };
+    });
+
+    return {
+      messages: state.messages,
+      imageUploads: state.imageUploads,
+      fileUploads: state.fileUploads,
+      toolCalls: state.toolCalls,
+      lastRequestBytes: state.lastRequestBytes,
+      maxRequestBytes: MAX_REQUEST_BYTES,
+      providers,
+    };
+  }
+
+  function subscribe(fn) {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }
+
+  return {
+    recordChat,
+    recordImageUpload,
+    recordFileUpload,
+    recordToolCall,
+    resetStats,
+    refreshServerHealth,
+    getSnapshot,
+    subscribe,
+  };
+}

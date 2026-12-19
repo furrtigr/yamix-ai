@@ -2,6 +2,8 @@
 
 import { $, el, svg, formatBytes, downloadTextFile, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { savingsPercent } from '../utils/media.js';
+import { formatCountdown } from '../usage-tracker.js';
+import { askConfirm } from '../utils/dialog.js';
 import { attachSheetSwipeDismiss } from './text-actions.js';
 import {
   DEV_TAG,
@@ -108,7 +110,7 @@ function maybeClaimDevTagFromUrl() {
   }
 }
 
-export function createSettings({ store, onAfterClear, onAfterImport, onClose }) {
+export function createSettings({ store, usageTracker = null, onAfterClear, onAfterImport, onClose }) {
   const modal = $('#settingsSheet');
   const backdrop = $('#settingsBackdrop');
   const closeBtn = $('#settingsCloseBtn');
@@ -437,7 +439,10 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     if (open) {
       switchTab(activeTab);
       syncUI();
+      usageTracker?.refreshServerHealth?.();
+      startLimitsTicker();
     } else if (wasOpen) {
+      stopLimitsTicker();
       setProfilePanel(false);
       setToneMenuOpen(false);
       onClose?.();
@@ -471,10 +476,126 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
       text.textContent =
         `${formatBytes(q.usage)} из ${formatBytes(q.quota)} (${q.percent}%) · ` +
         (q.persisted ? 'защищено от автоочистки' : 'может быть очищено браузером при нехватке места');
+      $('#statMemoryStorage')?.replaceChildren(document.createTextNode(`${formatBytes(q.usage)} / ${formatBytes(q.quota)}`));
     }).catch(() => {
       meter.hidden = true;
     });
   }
+
+  let limitsTimer = null;
+  function renderLimitsDashboard() {
+    if (!usageTracker) return;
+    const isEn = store.getPrefs().lang === 'en';
+    const snap = usageTracker.getSnapshot();
+    const usage = store.getStats();
+
+    $('#statAiMessages')?.replaceChildren(document.createTextNode(String(snap.messages)));
+    $('#statImageUploads')?.replaceChildren(document.createTextNode(String(snap.imageUploads)));
+    $('#statFileUploads')?.replaceChildren(document.createTextNode(String(snap.fileUploads)));
+    $('#statToolCalls')?.replaceChildren(document.createTextNode(String(snap.toolCalls)));
+    $('#statChatStorage')?.replaceChildren(document.createTextNode(formatBytes(usage.storageBytes)));
+    $('#statRequestSize')?.replaceChildren(
+      document.createTextNode(`${formatBytes(snap.lastRequestBytes)} / 2.5 ${isEn ? 'MB' : 'МБ'}`)
+    );
+
+    const list = $('#providerLimitsList');
+    if (list) {
+      list.textContent = '';
+      for (const p of snap.providers) {
+        const unit = isEn ? (p.unitEn || '') : (p.unitRu || '');
+        const keyLabel = p.id === 'workers-ai'
+          ? (p.keys ? 'binding' : 'off')
+          : `${p.keys} ${isEn ? (p.keys === 1 ? 'key' : 'keys') : (p.keys === 1 ? 'ключ' : p.keys < 5 ? 'ключа' : 'ключей')}`;
+        const usedText = unit
+          ? `${p.used.toLocaleString('ru-RU')} / ${p.limit.toLocaleString('ru-RU')} ${unit}`
+          : `${p.used.toLocaleString('ru-RU')} / ${p.limit.toLocaleString('ru-RU')}`;
+        const resetStr = formatCountdown(p.resetMs, isEn);
+
+        const barFill = el('i', { class: p.pct >= 80 ? 'is-high' : '' });
+        barFill.style.width = `${p.used > 0 ? Math.max(3, p.pct) : 0}%`;
+
+        list.appendChild(
+          el(
+            'div',
+            { class: 'settings-card provider-limit-card' },
+            el(
+              'div',
+              { class: 'provider-limit-head' },
+              el('strong', { text: p.name }),
+              el('span', { class: 'provider-limit-keys', text: keyLabel })
+            ),
+            el('div', { class: 'provider-limit-bar' }, barFill),
+            el(
+              'div',
+              { class: 'provider-limit-meta' },
+              el('span', { text: usedText }),
+              el('span', { class: 'provider-limit-reset', text: `${isEn ? 'Resets in' : 'Сброс через'} ${resetStr}` })
+            ),
+            el('p', {
+              class: 'provider-limit-rate',
+              text: isEn ? p.rateLabelEn : p.rateLabelRu,
+            })
+          )
+        );
+      }
+    }
+
+    const updatedEl = $('#providerLimitsUpdated');
+    if (updatedEl) {
+      const now = new Date();
+      updatedEl.textContent = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')}:${String(now.getUTCSeconds()).padStart(2, '0')} UTC`;
+    }
+
+    const labels = {
+      limitsTypesLabel: isEn ? 'Operation limits' : 'Лимиты операций',
+      resetUsageStatsBtn: isEn ? 'Reset stats' : 'Сбросить статистику',
+      limitsResetNote: isEn
+        ? 'Stats persist across reloads. Resetting stats never deletes chats.'
+        : 'Статистика сохраняется между перезагрузками. Сброс статистики не удаляет переписки.',
+      providerLimitsLabel: isEn ? 'Provider limits (live)' : 'Лимиты провайдеров (live)',
+    };
+    for (const [id, text] of Object.entries(labels)) {
+      const node = document.getElementById(id);
+      if (node) node.textContent = text;
+    }
+  }
+
+  function startLimitsTicker() {
+    stopLimitsTicker();
+    renderLimitsDashboard();
+    limitsTimer = setInterval(() => {
+      if (!open) { stopLimitsTicker(); return; }
+      renderLimitsDashboard();
+    }, 1000);
+  }
+
+  function stopLimitsTicker() {
+    if (limitsTimer) {
+      clearInterval(limitsTimer);
+      limitsTimer = null;
+    }
+  }
+
+  usageTracker?.subscribe?.(() => {
+    if (open) renderLimitsDashboard();
+  });
+
+  $('#resetUsageStatsBtn')?.addEventListener('click', async () => {
+    haptic(8);
+    const isEn = store.getPrefs().lang === 'en';
+    const ok = await askConfirm({
+      title: isEn ? 'Reset statistics?' : 'Сбросить статистику?',
+      message: isEn
+        ? 'Counters will be reset to zero. Your chats will remain untouched.'
+        : 'Счётчики будут обнулены. Все ваши переписки останутся на месте.',
+      confirmText: isEn ? 'Reset' : 'Сбросить',
+      cancelText: isEn ? 'Cancel' : 'Отмена',
+    });
+    if (ok) {
+      usageTracker?.resetStats?.();
+      renderLimitsDashboard();
+    }
+  });
 
   function syncUI() {
     const prefs = store.getPrefs();
@@ -518,6 +639,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     }
 
     renderQuota();
+    renderLimitsDashboard();
   }
 
   // Events: sheet & tabs
