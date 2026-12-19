@@ -1,8 +1,25 @@
-// Yamix Tools API — 5. Web Search Tool (v1.87 multi-source keyless fallback)
-// Sources (tried in order until results are found, strict timeout & URL sanitization):
+// Yamix Tools API — 5. Web Search Tool (v1.89 parallel multi-source keyless fallback)
+// Sources (run in parallel with per-source timeouts so a single tarpitted host never eats the whole budget):
 //   1. DuckDuckGo Instant Answer JSON API
 //   2. DuckDuckGo HTML Lite results (real web links, unwraps uddg redirect)
 //   3. Wikipedia Query API (ru for Cyrillic queries, en otherwise)
+
+function withSourceTimeout(run, timeoutMs, parentSignal) {
+  const ctrl = new AbortController();
+  const onParentAbort = () => ctrl.abort(parentSignal?.reason || 'aborted');
+  if (parentSignal) {
+    if (parentSignal.aborted) ctrl.abort(parentSignal.reason || 'aborted');
+    else parentSignal.addEventListener('abort', onParentAbort, { once: true });
+  }
+  const timer = setTimeout(() => ctrl.abort('source-timeout'), timeoutMs);
+  return Promise.resolve()
+    .then(() => run(ctrl.signal))
+    .catch(() => [])
+    .finally(() => {
+      clearTimeout(timer);
+      if (parentSignal) parentSignal.removeEventListener('abort', onParentAbort);
+    });
+}
 
 function decodeEntities(str) {
   return String(str || '')
@@ -203,6 +220,7 @@ export const webSearchTool = {
     const sourcesUsed = [];
 
     const merge = (items, label) => {
+      if (!Array.isArray(items) || !items.length) return;
       let added = 0;
       for (const item of items) {
         if (collected.length >= maxResults) break;
@@ -214,12 +232,18 @@ export const webSearchTool = {
       if (added > 0 && !sourcesUsed.includes(label)) sourcesUsed.push(label);
     };
 
-    try { merge(await searchDdgInstant(query, maxResults, signal), 'ddg-instant'); } catch { /* fallback */ }
-    if (collected.length < maxResults) {
-      try { merge(await searchDdgHtml(query, maxResults - collected.length, signal), 'ddg-html'); } catch { /* fallback */ }
+    const [instantRes, htmlRes, wikiRes] = await Promise.allSettled([
+      withSourceTimeout((s) => searchDdgInstant(query, maxResults, s), 1800, signal),
+      withSourceTimeout((s) => searchDdgHtml(query, maxResults, s), 1800, signal),
+      withSourceTimeout((s) => searchWikipedia(query, maxResults, s), 2200, signal),
+    ]);
+
+    if (instantRes.status === 'fulfilled') merge(instantRes.value, 'ddg-instant');
+    if (collected.length < maxResults && htmlRes.status === 'fulfilled') {
+      merge(htmlRes.value, 'ddg-html');
     }
-    if (collected.length < Math.min(3, maxResults)) {
-      try { merge(await searchWikipedia(query, maxResults - collected.length, signal), 'wikipedia'); } catch { /* fallback */ }
+    if (collected.length < maxResults && wikiRes.status === 'fulfilled') {
+      merge(wikiRes.value, 'wikipedia');
     }
 
     return {

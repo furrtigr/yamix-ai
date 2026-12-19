@@ -17,7 +17,7 @@ import {
 import { onRequest as toolsHandler } from '../functions/api/tools.js';
 
 test('Tool Registry enforces all 4 required properties (name, description, parameters, execute)', () => {
-  assert.equal(TOOLS_API_VERSION, '1.87');
+  assert.equal(TOOLS_API_VERSION, '1.89');
   assert.equal(BUILTIN_TOOLS.length, 6);
   for (const t of BUILTIN_TOOLS) {
     assert.equal(typeof t.name, 'string');
@@ -230,7 +230,7 @@ test('/api/tools endpoint supports GET discovery, POST single & parallel executi
   assert.equal(getRes.status, 200);
   const meta = await getRes.json();
   assert.equal(meta.ok, true);
-  assert.equal(meta.version, '1.87');
+  assert.equal(meta.version, '1.89');
   assert.equal(meta.count, 6);
   assert.equal(meta.sandbox.isolated, true);
   assert.equal(meta.sandbox.noDynamicEval, true);
@@ -290,4 +290,41 @@ test('web_search HTML parser unwraps uddg redirects and strips tags/entities', a
   assert.equal(parsed[0].url, 'https://pages.cloudflare.com/');
   assert.equal(parsed[0].title, 'Cloudflare Pages');
   assert.equal(parsed[0].snippet, 'Fast & scalable frontend hosting.');
+});
+
+test('web_search runs sources in parallel with per-source timeouts so a hanging host never blocks fallback', async () => {
+  const { webSearchTool } = await import('../functions/tools/web-search.js');
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.includes('duckduckgo.com')) {
+      return new Promise((_, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+      });
+    }
+    if (u.includes('wikipedia.org')) {
+      return new Response(
+        JSON.stringify({
+          query: {
+            search: [
+              { title: 'Cloudflare', snippet: 'CDN and <b>security</b> platform.' },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response('', { status: 404 });
+  };
+  try {
+    const started = Date.now();
+    const res = await webSearchTool.execute({ query: 'Cloudflare', maxResults: 5 }, {});
+    const elapsed = Date.now() - started;
+    assert.equal(res.count, 1);
+    assert.deepEqual(res.sourcesUsed, ['wikipedia']);
+    assert.equal(res.results[0].url, 'https://en.wikipedia.org/wiki/Cloudflare');
+    assert.ok(elapsed < 3500, `expected <3500ms, got ${elapsed}ms`);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

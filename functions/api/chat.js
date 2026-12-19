@@ -984,7 +984,7 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '1.88',
+      version: '1.89',
       router: {
         enabled: true,
         tiers: [0, 1, 2, 3],
