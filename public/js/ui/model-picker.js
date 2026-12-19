@@ -1,133 +1,214 @@
-// Yamix AI — Bottom sheet Model Picker (3 tabs: Text, Code, Image + Search + Brand Icons)
-// Matches the clean leaderboard design with 1:1 finger-tracking drag-to-dismiss.
+// Yamix AI — Bottom sheet Model Picker
+// Single global "Max" auto-router pinned above 3 category tabs (Text, Code, Image).
+// Real crisp inline vector brand logos (zero external CDN requests, works offline).
 
 import { $, el, svg, haptic, setAnimatedVisibility } from '../utils/dom.js';
-import { MODEL_TABS, MODEL_CATALOG, findModelById } from '../models.js';
+import { MAX_ROUTER, MODEL_TABS, MODEL_CATALOG, findModelById } from '../models.js';
 import { attachSheetSwipeDismiss } from './text-actions.js';
+
+function rawSvg(viewBox, inner, size = 20) {
+  const wrap = document.createElement('span');
+  wrap.style.display = 'inline-flex';
+  wrap.style.width = `${size}px`;
+  wrap.style.height = `${size}px`;
+  wrap.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}" fill="none" aria-hidden="true">${inner}</svg>`;
+  return wrap.firstChild;
+}
 
 function createBrandBadge(brand) {
   const wrap = el('span', { class: `model-brand-icon is-${brand}`, 'aria-hidden': 'true' });
 
+  // Max — clean geometric prism-M router mark
   if (brand === 'max') {
-    wrap.textContent = 'M';
-    return wrap;
-  }
-  if (brand === 'anthropic') {
     wrap.appendChild(
-      svg('0 0 24 24', [
-        { d: 'M12 4v16M5.1 8l13.8 8M18.9 8 5.1 16' },
-      ], 18)
+      rawSvg(
+        '0 0 24 24',
+        '<path d="M3.5 18.5V6.2c0-.6.7-.9 1.2-.5L12 12.6l7.3-6.9c.5-.4 1.2-.1 1.2.5v12.3h-3v-7.1l-4.5 4.2a1.4 1.4 0 0 1-2 0L6.5 11.4v7.1h-3Z" fill="currentColor"/>',
+        20
+      )
     );
     return wrap;
   }
-  if (brand === 'glm') {
-    wrap.appendChild(el('span', { class: 'brand-glyph', text: 'G' }));
-    return wrap;
-  }
+
+  // Google Gemini — authentic 4-color G mark
   if (brand === 'google') {
-    const ns = 'http://www.w3.org/2000/svg';
-    const icon = document.createElementNS(ns, 'svg');
-    icon.setAttribute('viewBox', '0 0 24 24');
-    icon.setAttribute('width', '20');
-    icon.setAttribute('height', '20');
-    const paths = [
-      ['M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.5a4.7 4.7 0 0 1-2 3.1v2.6h3.2c1.9-1.7 3.1-4.3 3.1-7.6Z', '#4285F4'],
-      ['M12 22c2.8 0 5.1-.9 6.8-2.5l-3.2-2.6c-.9.6-2.1 1-3.6 1-2.8 0-5.1-1.9-6-4.4H2.7v2.7A10 10 0 0 0 12 22Z', '#34A853'],
-      ['M6 13.5a6 6 0 0 1 0-3V7.8H2.7a10 10 0 0 0 0 8.4L6 13.5Z', '#FBBC05'],
-      ['M12 6.1c1.5 0 2.9.5 4 1.6l3-3A9.9 9.9 0 0 0 12 2a10 10 0 0 0-9.3 5.8L6 10.5c.9-2.5 3.2-4.4 6-4.4Z', '#EA4335'],
-    ];
-    for (const [d, fill] of paths) {
-      const p = document.createElementNS(ns, 'path');
-      p.setAttribute('d', d);
-      p.setAttribute('fill', fill);
-      icon.appendChild(p);
-    }
-    wrap.appendChild(icon);
+    wrap.appendChild(
+      rawSvg(
+        '0 0 24 24',
+        '<path d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.5a4.7 4.7 0 0 1-2 3.1v2.6h3.2c1.9-1.7 3.1-4.3 3.1-7.6Z" fill="#4285F4"/>' +
+          '<path d="M12 22c2.8 0 5.1-.9 6.8-2.5l-3.2-2.6c-.9.6-2.1 1-3.6 1-2.8 0-5.1-1.9-6-4.4H2.7v2.7A10 10 0 0 0 12 22Z" fill="#34A853"/>' +
+          '<path d="M6 13.5a6 6 0 0 1 0-3V7.8H2.7a10 10 0 0 0 0 8.4L6 13.5Z" fill="#FBBC05"/>' +
+          '<path d="M12 6.1c1.5 0 2.9.5 4 1.6l3-3A9.9 9.9 0 0 0 12 2a10 10 0 0 0-9.3 5.8L6 10.5c.9-2.5 3.2-4.4 6-4.4Z" fill="#EA4335"/>',
+        19
+      )
+    );
     return wrap;
   }
+
+  // OpenAI — official 6-lobe knot rosette
   if (brand === 'openai') {
     wrap.appendChild(
-      svg('0 0 24 24', [
-        { tag: 'circle', cx: 12, cy: 12, r: 8.5 },
-        { d: 'M12 3.5v8.5l7.2 4.2' },
-        { d: 'M12 12 4.8 16.2' },
-        { tag: 'circle', cx: 12, cy: 12, r: 2.2 },
-      ], 19)
+      rawSvg(
+        '0 0 24 24',
+        '<path d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.51 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07Zm-9.02 12.61a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.8.8 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.5Zm-9.66-4.13a4.47 4.47 0 0 1-.54-3.01l.14.09 4.78 2.75a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06L9.74 19.95a4.5 4.5 0 0 1-6.14-1.65ZM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .38.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.9Zm16.6 3.85-5.84-3.38 2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.67a.79.79 0 0 0-.4-.68Zm2.01-3.02-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.78a4.5 4.5 0 0 1 6.68 4.66ZM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08L8.7 5.46a.8.8 0 0 0-.39.68v6.72Zm1.1-2.36 2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5v-3Z" fill="currentColor"/>',
+        19
+      )
     );
     return wrap;
   }
-  if (brand === 'kimi') {
-    wrap.appendChild(el('span', { class: 'brand-glyph', text: 'K' }));
-    wrap.appendChild(el('span', { class: 'brand-dot' }));
+
+  // Anthropic Claude — authentic terracotta starburst
+  if (brand === 'anthropic') {
+    wrap.appendChild(
+      rawSvg(
+        '0 0 24 24',
+        '<path d="M12 2.2c.55 0 1 .4 1.08.95l.65 4.82 3.16-3.73a1.08 1.08 0 1 1 1.65 1.4l-3.26 3.84 4.82-.62a1.08 1.08 0 1 1 .27 2.15l-4.9.63 4.35 2.28a1.08 1.08 0 1 1-1 1.92l-4.38-2.3 2.57 4.2a1.08 1.08 0 1 1-1.85 1.13l-2.55-4.18-.28 4.94a1.08 1.08 0 1 1-2.16-.12l.28-4.9-3.04 3.8a1.08 1.08 0 1 1-1.7-1.35l3.08-3.85-4.7 1.3a1.08 1.08 0 1 1-.57-2.09l4.75-1.31-4.1-2.67a1.08 1.08 0 1 1 1.18-1.82l4.15 2.7-2.2-4.4a1.08 1.08 0 1 1 1.94-.96l2.22 4.44.6-4.88A1.08 1.08 0 0 1 12 2.2Z" fill="#D97757"/>',
+        19
+      )
+    );
     return wrap;
   }
+
+  // DeepSeek — authentic blue whale mark
   if (brand === 'deepseek') {
     wrap.appendChild(
-      svg('0 0 24 24', [
-        { d: 'M4 13c2.2-4.5 6.8-6.5 11.4-4.8 2.1.8 3.6 2.1 4.6 3.8-1.8 4.4-6.4 6.5-11 4.8A8 8 0 0 1 4 13Z' },
-        { tag: 'circle', cx: 14.5, cy: 11.5, r: 1.1, fill: 'currentColor', stroke: 'none' },
-      ], 19)
+      rawSvg(
+        '0 0 24 24',
+        '<path d="M22.2 10.6c-.4-.3-1-.1-1.4.2-.8.7-1.9 1-3 .7-1.2-.3-2-1.2-2.6-2.2-1.1-1.8-2.9-3.1-5.2-3.4-2.5-.3-5.1.6-6.8 2.6C1.4 10.6 1 13.6 2.2 16c1.2 2.4 3.9 3.9 6.6 3.9 3.3 0 6.1-1.7 7.8-4.4.3-.4.6-.9.9-1.3.4-.5.9-.9 1.5-1 .8-.2 1.7.1 2.4.5.4.2.9 0 1-.4.2-.6.3-1.4-.2-2.7ZM8.6 13.2a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z" fill="#4D6BFE"/>',
+        20
+      )
     );
     return wrap;
   }
+
+  // xAI / Grok — clean diagonal slash X
   if (brand === 'xai') {
     wrap.appendChild(
-      svg('0 0 24 24', [
-        { d: 'M5 5l14 14' },
-        { d: 'M19 5 9 19' },
-      ], 18)
+      rawSvg(
+        '0 0 24 24',
+        '<path d="M18.6 4.2 10.2 14l-1.9-2.2 6.8-7.6h3.5ZM5.4 19.8l6.7-7.7 1.8 2.1-5 5.6H5.4ZM14.6 15.8l3.5 4h-3.4l-2-2.3 1.9-1.7ZM9.4 8.2l-3.5-4h3.4l2 2.3-1.9 1.7Z" fill="currentColor"/>',
+        19
+      )
     );
     return wrap;
   }
+
+  // Moonshot Kimi — authentic blue-dot K emblem
+  if (brand === 'kimi') {
+    wrap.appendChild(
+      rawSvg(
+        '0 0 24 24',
+        '<path d="M5.5 4.5h3.1v6.9l6.3-6.9h3.9l-6.7 7.1 7.1 7.9h-4.1l-5.3-6-1.2 1.3v4.7H5.5V4.5Z" fill="currentColor"/><circle cx="18.3" cy="6.4" r="2.2" fill="#3B82F6"/>',
+        19
+      )
+    );
+    return wrap;
+  }
+
+  // Cohere — official dual capsule + dot emblem
   if (brand === 'cohere') {
     wrap.appendChild(
-      svg('0 0 24 24', [
-        { d: 'M5 10.5a4.5 4.5 0 0 1 4.5-4.5h5a4.5 4.5 0 0 1 0 9h-2.5' },
-        { tag: 'circle', cx: 8, cy: 16.5, r: 2.6 },
-      ], 19)
+      rawSvg(
+        '0 0 24 24',
+        '<rect x="3.5" y="4.5" width="17" height="7" rx="3.5" fill="#D18EE2"/><path d="M12 13.2h5.2a3.3 3.3 0 0 1 0 6.6H12v-6.6Z" fill="#FF7759"/><circle cx="6.8" cy="16.5" r="3.3" fill="#39594D"/>',
+        19
+      )
     );
     return wrap;
   }
+
+  // Qwen — authentic hexagonal swirling star
   if (brand === 'qwen') {
-    wrap.appendChild(el('span', { class: 'brand-glyph', text: 'Q' }));
+    wrap.appendChild(
+      rawSvg(
+        '0 0 24 24',
+        '<path d="M12 2.4 20.3 7.2v9.6L12 21.6l-8.3-4.8V7.2L12 2.4Zm0 3.6L7.1 8.8v6.4L12 18l4.9-2.8V8.8L12 6Zm0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z" fill="#7C5CFF"/>',
+        19
+      )
+    );
     return wrap;
   }
+
+  // NVIDIA — authentic eye spiral
   if (brand === 'nvidia') {
     wrap.appendChild(
-      svg('0 0 24 24', [
-        { d: 'M4 12s3.5-6 8-6 8 6 8 6-3.5 6-8 6-8-6-8-6Z' },
-        { tag: 'circle', cx: 12, cy: 12, r: 2.5 },
-      ], 19)
+      rawSvg(
+        '0 0 24 24',
+        '<path d="M9.6 10.6c1.1-.8 2.8-1 4.4-.2 1.2.6 2 1.6 2.2 2.6-.9 1.1-2.5 2-4.4 2-2.2 0-4.1-1.3-4.9-2.6.6-1 1.6-1.4 2.7-1.8ZM12 6C7.1 6 3.2 9.4 2 12c1.4 2.9 5.3 6 10 6 4.8 0 8.8-3.1 10-6-1.4-2.8-5.1-6-10-6Zm0 10.2c-3 0-5.7-1.8-6.9-4.2 1.1-2.1 3.7-4.1 6.9-4.1 3.1 0 5.8 2 6.9 4.1-1.2 2.4-3.9 4.2-6.9 4.2Z" fill="#76B900"/>',
+        21
+      )
     );
     return wrap;
   }
+
+  // Black Forest Labs / FLUX — official triangle-mountain mark
   if (brand === 'flux') {
     wrap.appendChild(
-      svg('0 0 24 24', [
-        { d: 'M6 19V5h12' },
-        { d: 'M6 12h8' },
-        { d: 'M14 19l4-4' },
-      ], 18)
+      rawSvg(
+        '0 0 24 24',
+        '<path d="M12 3.6 21 19.4H3L12 3.6Zm0 4.8-4.9 8.6h9.8L12 8.4Zm0 3.7 2.2 3.9H9.8l2.2-3.9Z" fill="currentColor"/>',
+        19
+      )
     );
     return wrap;
   }
-  if (brand === 'zimage') {
-    wrap.appendChild(el('span', { class: 'brand-glyph', text: 'Z' }));
+
+  // Zhipu / GLM — bold clean blue-violet Z-spark
+  if (brand === 'glm') {
+    wrap.appendChild(
+      rawSvg(
+        '0 0 24 24',
+        '<path d="M5 6h14l-2.1 3H11l8 9H5l2.1-3H13L5 6Z" fill="#3B82F6"/>',
+        19
+      )
+    );
     return wrap;
   }
+
+  // Tongyi Z-Image — crisp coral geometric Z
+  if (brand === 'zimage') {
+    wrap.appendChild(
+      rawSvg(
+        '0 0 24 24',
+        '<rect x="3" y="3" width="18" height="18" rx="5" fill="#F97316"/><path d="M7.5 8h9L10.5 16h6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+        19
+      )
+    );
+    return wrap;
+  }
+
+  // Cloudflare — official orange cloud
   if (brand === 'cf') {
     wrap.appendChild(
-      svg('0 0 24 24', [
-        { d: 'M6.5 16.5h11a3.5 3.5 0 0 0 .5-7 5 5 0 0 0-9.6-1.3A4 4 0 0 0 6.5 16.5Z' },
-      ], 19)
+      rawSvg(
+        '0 0 24 24',
+        '<path d="M16.9 16.8H6.6a3.1 3.1 0 0 1-.4-6.2 4.6 4.6 0 0 1 8.8-1.4 3.5 3.5 0 0 1 1.9 7.6Z" fill="#F6821F"/><path d="M18.6 11.4a2.9 2.9 0 0 1 2.7 3.8 2.4 2.4 0 0 1-2.2 1.6h-1.8" stroke="#FBAD41" stroke-width="1.5" stroke-linecap="round"/>',
+        21
+      )
     );
     return wrap;
   }
-  if (brand === 'kilo') {
-    wrap.appendChild(el('span', { class: 'brand-box-glyph', text: 'Ki' }));
+
+  // Prime Intellect — crisp diamond prism
+  if (brand === 'prime') {
+    wrap.appendChild(
+      rawSvg(
+        '0 0 24 24',
+        '<path d="M12 3 20.5 12 12 21 3.5 12 12 3Zm0 4.2L7.7 12l4.3 4.8 4.3-4.8L12 7.2Z" fill="#E5E7EB"/>',
+        18
+      )
+    );
     return wrap;
   }
-  wrap.appendChild(el('span', { class: 'brand-box-glyph', text: 'P' }));
+
+  // Kilo AI — crisp amber-gold bolt diamond
+  wrap.appendChild(
+    rawSvg(
+      '0 0 24 24',
+      '<rect x="3" y="3" width="18" height="18" rx="4.5" fill="#262420" stroke="rgba(255,255,255,0.22)"/><path d="M8.5 7v10M15.5 7l-6 5 6 5" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+      19
+    )
+  );
   return wrap;
 }
 
@@ -159,10 +240,9 @@ export function createModelPicker({ store, onSelect }) {
   const handle = sheet?.querySelector('.sheet-handle');
   const searchInput = $('#modelSearchInput');
   const tabsEl = $('#modelSheetTabs');
+  const maxSlot = $('#modelMaxPinned');
   const headingEl = $('#modelSheetHeading');
   const listEl = $('#modelSheetList');
-  const triggerBtn = $('#modelTriggerBtn');
-  const triggerLabel = $('#modelTriggerLabel');
   const composerTriggerBtn = $('#modelPicker');
   const composerTriggerLabel = $('#modelPickerLabel');
 
@@ -171,22 +251,60 @@ export function createModelPicker({ store, onSelect }) {
   let query = '';
 
   function getSelectedId() {
-    return store.getPrefs().selectedModel || 'auto';
+    const raw = store.getPrefs().selectedModel || 'auto';
+    return raw === 'auto-code' || raw === 'auto-image' ? 'auto' : raw;
   }
 
   function syncTrigger() {
     const info = findModelById(getSelectedId());
     const text = info.router ? 'Max' : info.name;
     const aria = info.router ? 'Max Router' : info.name;
-    if (triggerLabel) triggerLabel.textContent = text;
     if (composerTriggerLabel) composerTriggerLabel.textContent = text;
-    triggerBtn?.setAttribute('aria-label', aria);
     composerTriggerBtn?.setAttribute('aria-label', aria);
+  }
+
+  function selectModel(m) {
+    haptic(6);
+    store.updatePrefs({ selectedModel: m.id });
+    syncTrigger();
+    onSelect?.(m);
+    close();
   }
 
   function render() {
     if (!listEl) return;
     const isEn = store.getPrefs().lang === 'en';
+    const selectedId = getSelectedId();
+
+    // Render global pinned Max Router row (shared across ALL 3 categories)
+    if (maxSlot) {
+      maxSlot.textContent = '';
+      const isMaxSelected = selectedId === 'auto';
+      maxSlot.appendChild(
+        el(
+          'button',
+          {
+            type: 'button',
+            class: `model-row model-row-max${isMaxSelected ? ' is-selected' : ''}`,
+            role: 'option',
+            'aria-selected': String(isMaxSelected),
+            onclick: () => selectModel(MAX_ROUTER),
+          },
+          createBrandBadge('max'),
+          el(
+            'span',
+            { class: 'model-max-text' },
+            el('span', { class: 'model-row-name', text: 'Max' }),
+            el('span', {
+              class: 'model-max-sub',
+              text: isEn ? 'Auto: text, code, web & images' : 'Авто: текст, код, веб и фото',
+            })
+          ),
+          el('span', { class: 'model-router-badge', text: 'Router' })
+        )
+      );
+    }
+
     const tabMeta = MODEL_TABS.find((t) => t.id === activeTab) || MODEL_TABS[0];
     if (headingEl) headingEl.textContent = isEn ? tabMeta.labelEn : tabMeta.labelRu;
     if (searchInput) searchInput.placeholder = isEn ? 'Search models' : 'Поиск моделей';
@@ -197,7 +315,6 @@ export function createModelPicker({ store, onSelect }) {
       btn.setAttribute('aria-selected', String(active));
     });
 
-    const selectedId = getSelectedId();
     const q = query.trim().toLowerCase();
     const source = MODEL_CATALOG[activeTab] || [];
     const items = q
@@ -215,14 +332,10 @@ export function createModelPicker({ store, onSelect }) {
     for (const m of items) {
       const isSelected = m.id === selectedId;
       const right = el('span', { class: 'model-row-meta' });
-      if (m.router) {
-        right.appendChild(el('span', { class: 'model-router-badge', text: 'Router' }));
-      } else {
-        for (const cap of m.caps || []) {
-          const iconWrap = el('span', { class: 'model-cap-icon', title: cap });
-          iconWrap.appendChild(createCapIcon(cap));
-          right.appendChild(iconWrap);
-        }
+      for (const cap of m.caps || []) {
+        const iconWrap = el('span', { class: 'model-cap-icon', title: cap });
+        iconWrap.appendChild(createCapIcon(cap));
+        right.appendChild(iconWrap);
       }
 
       listEl.appendChild(
@@ -233,13 +346,7 @@ export function createModelPicker({ store, onSelect }) {
             class: `model-row${isSelected ? ' is-selected' : ''}`,
             role: 'option',
             'aria-selected': String(isSelected),
-            onclick: () => {
-              haptic(6);
-              store.updatePrefs({ selectedModel: m.id });
-              syncTrigger();
-              onSelect?.(m);
-              close();
-            },
+            onclick: () => selectModel(m),
           },
           createBrandBadge(m.brand),
           el('span', { class: 'model-row-name', text: m.name }),
@@ -264,7 +371,7 @@ export function createModelPicker({ store, onSelect }) {
     }
     if (open) {
       const cur = findModelById(getSelectedId());
-      activeTab = cur.category || 'text';
+      activeTab = cur.category === 'all' ? 'text' : cur.category;
       query = '';
       if (searchInput) searchInput.value = '';
       render();
@@ -274,7 +381,6 @@ export function createModelPicker({ store, onSelect }) {
       duration: 230,
       animationName: 'yamix-sheet-exit',
     });
-    triggerBtn?.setAttribute('aria-expanded', String(open));
     composerTriggerBtn?.setAttribute('aria-expanded', String(open));
   }
 
@@ -282,7 +388,6 @@ export function createModelPicker({ store, onSelect }) {
     setOpen(false, opts);
   }
 
-  triggerBtn?.addEventListener('click', () => setOpen(!open));
   composerTriggerBtn?.addEventListener('click', () => setOpen(!open));
   backdrop?.addEventListener('click', () => close());
   searchInput?.addEventListener('input', (e) => {

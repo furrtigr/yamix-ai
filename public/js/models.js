@@ -1,5 +1,14 @@
 // Yamix AI — Verified Model Leaderboards (Text, Code, Image)
-// Auto web-search grounding is built into the router, so there are strictly 3 tabs.
+// "Max" is a single global automatic router across ALL categories (text, code, web search, images).
+// Auto web-search grounding is built into the router, so there are strictly 3 category tabs.
+
+export const MAX_ROUTER = {
+  id: 'auto',
+  name: 'Max',
+  brand: 'max',
+  router: true,
+  caps: ['vision', 'web', 'image'],
+};
 
 export const MODEL_TABS = [
   { id: 'text', labelRu: 'Топ моделей для текста', labelEn: 'Top Text Models' },
@@ -9,7 +18,6 @@ export const MODEL_TABS = [
 
 export const MODEL_CATALOG = {
   text: [
-    { id: 'auto', name: 'Max', brand: 'max', router: true, caps: [] },
     { id: 'unorouter:claude-haiku-5-5:free', name: 'claude-haiku-5-5', brand: 'anthropic', caps: [] },
     { id: 'gemini:gemini-2.5-flash', name: 'gemini-2.5-flash', brand: 'google', caps: ['vision', 'web'] },
     { id: 'unorouter:gpt-5.6-luna:free', name: 'gpt-5.6-luna', brand: 'openai', caps: [] },
@@ -30,7 +38,6 @@ export const MODEL_CATALOG = {
     { id: 'kilo:kilo-auto/free', name: 'kilo-auto-free', brand: 'kilo', caps: [] },
   ],
   code: [
-    { id: 'auto-code', name: 'Max', brand: 'max', router: true, caps: [] },
     { id: 'poll:openai/gpt-5.3-codex', name: 'gpt-5.3-codex', brand: 'openai', caps: [] },
     { id: 'unorouter:claude-haiku-5-5:free', name: 'claude-haiku-5-5', brand: 'anthropic', caps: [] },
     { id: 'unorouter:qwen2.5-coder-32b:free', name: 'qwen2.5-coder-32b', brand: 'qwen', caps: [] },
@@ -46,7 +53,6 @@ export const MODEL_CATALOG = {
     { id: 'openrouter:nvidia/nemotron-3.5-lightning:free', name: 'nemotron-3.5-lightning', brand: 'nvidia', caps: [] },
   ],
   image: [
-    { id: 'auto-image', name: 'Max', brand: 'max', router: true, caps: [] },
     { id: 'img:black-forest-labs/flux.1.1-pro', name: 'flux.1.1-pro', brand: 'flux', caps: ['image'] },
     { id: 'img:black-forest-labs/flux.1-schnell', name: 'flux.1-schnell', brand: 'flux', caps: ['image'] },
     { id: 'img:tongyi-mai/z-image-turbo', name: 'z-image-turbo', brand: 'zimage', caps: ['image'] },
@@ -56,13 +62,22 @@ export const MODEL_CATALOG = {
 };
 
 export function findModelById(id) {
+  if (!id || id === 'auto' || id === 'auto-code' || id === 'auto-image') {
+    return { ...MAX_ROUTER, category: 'all' };
+  }
   for (const cat of ['text', 'code', 'image']) {
     const found = MODEL_CATALOG[cat].find((m) => m.id === id);
     if (found) return { ...found, category: cat };
   }
-  return { ...MODEL_CATALOG.text[0], category: 'text' };
+  return { ...MAX_ROUTER, category: 'all' };
 }
 
 export function isImageModel(id) {
-  return id === 'auto-image' || String(id || '').startsWith('img:');
+  return String(id || '').startsWith('img:');
+}
+
+const IMAGE_PROMPT_RE = /^\s*(?:нарисуй|сгенерируй\s+(?:картинку|изображение|фото|арт|логотип|постер|аватар|иллюстрацию)|создай\s+(?:картинку|изображение|фото|арт|логотип|постер|аватар)|изобрази|generate\s+(?:an?\s+)?(?:image|picture|photo|art|logo|illustration)|draw\s+(?:me\s+)?(?:a\s+)?|create\s+(?:an?\s+)?(?:image|picture|photo|art|logo|illustration))/i;
+
+export function isImagePrompt(text) {
+  return IMAGE_PROMPT_RE.test(String(text || ''));
 }

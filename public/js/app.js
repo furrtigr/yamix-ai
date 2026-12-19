@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v2.2.0';
+window.__YAMIX_UI__ = 'yamix-ui-v2.3.0';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -15,7 +15,7 @@ import { createThread } from './ui/thread.js';
 import { createChatSearch } from './ui/search.js';
 import { createSidebar } from './ui/sidebar.js';
 import { createSettings } from './ui/settings.js';
-import { findModelById, isImageModel } from './models.js';
+import { findModelById, isImageModel, isImagePrompt } from './models.js';
 import { tryLocal } from './local-engine.js';
 import { streamChat, generateImage, blobToDataUrl } from './chat-api.js';
 
@@ -398,11 +398,14 @@ async function generateForUser(chat, userMsg, storedAttachments) {
   let lastPaint = 0;
   let finalMeta = null;
   try {
-    // Dedicated Image Generation route when user picked a model from the Images tab.
-    if (isImageModel(selectedModel) && (userMsg.text || '').trim()) {
+    // Dedicated Image Generation route: explicit image model OR global Max router detecting an image request.
+    const wantsImage =
+      (isImageModel(selectedModel) || (selectedModel === 'auto' && !storedAttachments.length && isImagePrompt(userMsg.text))) &&
+      Boolean((userMsg.text || '').trim());
+    if (wantsImage) {
       const imgRes = await generateImage({
         prompt: (userMsg.text || '').trim(),
-        model: selectedModel,
+        model: isImageModel(selectedModel) ? selectedModel : 'auto-image',
         signal: controller.signal,
       });
       assistantMsg.text = '';

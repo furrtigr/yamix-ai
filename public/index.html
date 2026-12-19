@@ -93,21 +93,6 @@
         </div>
       </div>
 
-      <button
-        type="button"
-        class="model-trigger-btn"
-        id="modelTriggerBtn"
-        aria-haspopup="dialog"
-        aria-expanded="false"
-        aria-controls="modelSheet"
-        aria-label="Выбрать модель"
-      >
-        <span class="model-trigger-label" id="modelTriggerLabel">Max</span>
-        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="m4 6 4 4 4-4" />
-        </svg>
-      </button>
-
       <span class="offline-pill" id="offlinePill" role="status" aria-live="polite" hidden>
         <i class="offline-dot" aria-hidden="true"></i>
         <span data-i18n="offlineLabel">Оффлайн</span>
@@ -344,7 +329,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">2.2.0</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">2.3.0</small></div>
       <div class="sidebar-head-actions">
         <button type="button" class="sidebar-search-toggle" id="sidebarGlobalSearchBtn" aria-label="Поиск по сообщениям" aria-expanded="false" title="Поиск по сообщениям">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
@@ -809,6 +794,7 @@
       <div class="model-search-wrap">
         <input type="search" class="model-search-input" id="modelSearchInput" placeholder="Поиск моделей" autocomplete="off" spellcheck="false" />
       </div>
+      <div class="model-max-pinned" id="modelMaxPinned" role="listbox" aria-label="Автороутер Max"></div>
       <div class="model-sheet-tabs" id="modelSheetTabs" role="tablist" aria-label="Категории моделей">
         <button type="button" class="model-tab-btn is-active" role="tab" data-model-tab="text" aria-selected="true" aria-label="Текст">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
