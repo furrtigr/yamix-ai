@@ -154,6 +154,8 @@ export const STRINGS = {
     taShorter: 'Сделать короче',
     taLonger: 'Сделать длиннее',
     taSoonToast: 'Скоро подключим к модели',
+    enterSendTitle: 'Отправка по Enter',
+    enterSendSub: 'Enter отправляет, Shift+Enter — новая строка',
     tones: {
       default: 'По умолчанию',
       professional: 'Профессиональный',
@@ -330,6 +332,8 @@ export const STRINGS = {
     taShorter: 'Make it shorter',
     taLonger: 'Make it longer',
     taSoonToast: 'Model connection coming soon',
+    enterSendTitle: 'Enter to send',
+    enterSendSub: 'Enter sends, Shift+Enter inserts newline',
     tones: {
       default: 'Default',
       professional: 'Professional',

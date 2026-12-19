@@ -403,3 +403,12 @@ test('v1.3.2 wires History API back navigation and 1:1 finger-tracking sidebar d
   const cssSrc = fs.readFileSync('public/styles.css', 'utf8');
   assert.match(cssSrc, /\.sidebar\.is-dragging/);
 });
+
+test('v1.3.3 adds Enter-to-send toggle defaulting to off', () => {
+  const html = fs.readFileSync('public/index.html', 'utf8');
+  assert.match(html, /id="optEnterToSend"/);
+  const storeSrc = fs.readFileSync('public/js/store.js', 'utf8');
+  assert.match(storeSrc, /enterToSend:\s*false/);
+  const composerSrc = fs.readFileSync('public/js/ui/composer.js', 'utf8');
+  assert.match(composerSrc, /enterToSend/);
+});

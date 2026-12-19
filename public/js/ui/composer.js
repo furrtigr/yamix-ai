@@ -474,10 +474,16 @@ export function createComposer({
     }, 80);
   });
   input.addEventListener('input', resizeTextarea);
-  // Enter always inserts a newline (never sends). Ctrl/Cmd+Enter sends —
-  // a desktop convenience only; phones use the send button.
+  // Default: Enter inserts newline (mobile-friendly). When prefs.enterToSend is enabled,
+  // Enter sends and Shift+Enter inserts a newline. Ctrl/Cmd+Enter always sends.
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      triggerSend();
+      return;
+    }
+    if (store.getPrefs().enterToSend && !e.shiftKey) {
       e.preventDefault();
       triggerSend();
     }

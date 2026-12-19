@@ -51,6 +51,7 @@ const DEFAULT_PREFS = {
   haptics: true,
   compressImages: true,
   autoScroll: true,
+  enterToSend: false,
   displayName: '',
   about: '',
   voiceLang: 0,

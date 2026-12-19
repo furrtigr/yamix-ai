@@ -151,6 +151,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   const hapticsToggle = $('#optHaptics');
   const compressToggle = $('#optCompress');
   const scrollToggle = $('#optAutoScroll');
+  const enterSendToggle = $('#optEnterToSend');
   const appLangGroup = $('#appLangGroup');
 
   const displayNameInput = $('#displayNameInput');
@@ -481,6 +482,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     if (hapticsToggle) hapticsToggle.checked = Boolean(prefs.haptics);
     if (compressToggle) compressToggle.checked = Boolean(prefs.compressImages);
     if (scrollToggle) scrollToggle.checked = Boolean(prefs.autoScroll);
+    if (enterSendToggle) enterSendToggle.checked = Boolean(prefs.enterToSend);
 
     if (displayNameInput && document.activeElement !== displayNameInput) {
       displayNameInput.value = prefs.displayName || '';
@@ -706,6 +708,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   hapticsToggle?.addEventListener('change', (e) => store.updatePrefs({ haptics: e.target.checked }));
   compressToggle?.addEventListener('change', (e) => store.updatePrefs({ compressImages: e.target.checked }));
   scrollToggle?.addEventListener('change', (e) => store.updatePrefs({ autoScroll: e.target.checked }));
+  enterSendToggle?.addEventListener('change', (e) => store.updatePrefs({ enterToSend: e.target.checked }));
 
   displayNameInput?.addEventListener('input', () => {
     store.updatePrefs({ displayName: displayNameInput.value.replace(/^\s+/, '').slice(0, 20) });
