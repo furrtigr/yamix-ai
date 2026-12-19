@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.84';
+window.__YAMIX_UI__ = 'yamix-ui-v1.85';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -748,6 +748,11 @@ const settings = createSettings({
       await streamChat({
         messages: [{ role: 'user', content: prompt }],
         model: 'auto',
+        personality: {
+          ...store.getPrefs().personality,
+          name: (store.getPrefs().displayName || '').trim(),
+          about: (store.getPrefs().about || '').trim(),
+        },
         signal: ctrl.signal,
         onDelta: (chunk) => { summary += chunk; },
       });

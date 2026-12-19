@@ -148,8 +148,8 @@ const TONE_INSTRUCTIONS = {
 
 const GENDER_INSTRUCTIONS = {
   auto: 'Роль и род агента: подбирай грамматический род естественно по контексту диалога или используй нейтральные формулировки.',
-  male: 'Роль и род агента: говори о себе в мужском роде (например: «я понял», «я готов», «я проверил»).',
-  female: 'Роль и род агента: говори о себе в женском роде (например: «я поняла», «я готова», «я проверила»).',
+  male: 'Роль и род агента: ВСЕГДА говори о себе СТРОГО в мужском роде (например: «я понял», «я готов», «я проверил», «я рад», «я уверен», «сделал», «написал»). Не используй женские или нейтральные формы о себе и не путай род агента с родом собеседника.',
+  female: 'Роль и род агента: ВСЕГДА говори о себе СТРОГО в женском роде (например: «я поняла», «я готова», «я проверила», «я рада», «я уверена», «сделала», «написала»). Не используй мужские или нейтральные формы о себе и не путай род агента с родом собеседника.',
 };
 
 const WEB_QUERY_RE = /(?:^|\s)(сегодня|вчера|завтра|сейчас|новост|курс|погод|погода|цена|сколько стоит|кто выиграл|последни[еяй]|актуальн|2026|2025|today|latest|news|weather|price|stock|score|who won|current|exchange rate)/i;
@@ -196,6 +196,18 @@ function clampTrait(value) {
 function cleanProfileText(value, maxLen) {
   if (typeof value !== 'string') return '';
   return value.replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, maxLen);
+}
+
+function buildProfileAnchor(personality) {
+  if (!personality || typeof personality !== 'object') return '';
+  const parts = [];
+  const name = cleanProfileText(personality.name, 20);
+  if (name) parts.push(`обращайся к пользователю по имени «${name}» (когда это уместно)`);
+  if (personality.gender === 'male') parts.push('говори о себе СТРОГО в мужском роде («я понял», «сделал», «готов»)');
+  else if (personality.gender === 'female') parts.push('говори о себе СТРОГО в женском роде («я поняла», «сделала», «готова»)');
+  const about = cleanProfileText(personality.about, 500);
+  if (about) parts.push(`учитывай предпочтения и интересы пользователя: ${about}`);
+  return parts.length ? `[Активный профиль и род агента] В этом ответе обязательно: ${parts.join('; ')}.` : '';
 }
 
 function buildSystemPrompt(personality) {
@@ -466,6 +478,12 @@ function buildMessagesWithMemory(input) {
   const checklist = extractRequirementChecklist(lastUser);
   if (checklist.length >= 2) {
     messages.push({ role: 'system', content: buildChecklistPrompt(checklist) });
+  }
+  // Keep agent gender (М/Ж), user name, and preferences anchored right before recent turns
+  // so long chats with L2/L3 memory never drift back to default tone or wrong grammatical gender.
+  if (mem.memoryPrompt || checklist.length >= 2 || notes.length) {
+    const anchor = buildProfileAnchor(input.personality);
+    if (anchor) messages.push({ role: 'system', content: anchor });
   }
   for (const m of mem.hotMessages) {
     messages.push(m);
@@ -966,7 +984,7 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '1.84',
+      version: '1.85',
       router: {
         enabled: true,
         tiers: [0, 1, 2, 3],

@@ -273,6 +273,14 @@ export function createSettings({ store, usageTracker = null, onCompactChat, onAf
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-checked', String(active));
     });
+    const genderNoteEl = agentGenderGroup?.closest('.customize-gender-group')?.querySelector('.customize-gender-note');
+    if (genderNoteEl) {
+      genderNoteEl.textContent = p.gender === 'male'
+        ? (s.genderNoteMale || s.genderNote)
+        : p.gender === 'female'
+          ? (s.genderNoteFemale || s.genderNote)
+          : s.genderNote;
+    }
     for (const trait of TRAIT_SLIDERS) {
       const ctrl = traitControls.get(trait.key);
       if (!ctrl) continue;

@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">1\.84</);
+  assert.match(html, /id="appVersion">1\.85</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -542,7 +542,7 @@ test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, l
   });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, "1.84");
+  assert.equal(health.version, "1.85");
   assert.equal(health.providers.ovhKeyless, true);
   assert.equal(health.providers.blockrunKeyless, true);
 
@@ -690,7 +690,7 @@ test("v1.75 adds provider cooldowns + live status, sandboxed HTML/SVG preview, c
     env: {},
   });
   const body = await res.json();
-  assert.equal(body.version, "1.84");
+  assert.equal(body.version, "1.85");
   assert.equal(body.providers.vaaya, undefined);
   assert.equal(body.status.vaaya, undefined);
   assert.equal(body.status.ovh, "ok");
@@ -799,4 +799,40 @@ test("v1.80 streams reasoning tokens & <think> tags with shimmering brain Thinki
   assert.ok(css.includes("@keyframes yamix-thinking-shimmer"));
   assert.ok(css.includes(".trace-box[open]:not(.is-thinking) .trace-icon-brain"));
   assert.ok(css.includes(".trace-box:not([open]) .trace-icon-chevron"));
+});
+
+test("v1.85 enforces agent gender (М/Ж), user name, and preferences with profile anchor in long chats", async () => {
+  const longHistory = [];
+  for (let i = 1; i <= 10; i++) {
+    longHistory.push({ role: "user", content: `Вопрос ${i} о коде и интерфейсе` });
+    longHistory.push({ role: "assistant", content: `Ответ ${i} с деталями` });
+  }
+  let captured = [];
+  await callGateway(
+    {
+      messages: longHistory,
+      personality: {
+        tone: "friendly",
+        gender: "female",
+        name: "Артём",
+        about: "Люблю краткие примеры на JS",
+      },
+    },
+    async (_model, input) => {
+      captured = input.messages;
+      return { response: "ok" };
+    },
+  );
+  const sysJoined = captured.filter((m) => m.role === "system").map((m) => m.content).join(" || ");
+  assert.ok(sysJoined.includes("СТРОГО в женском роде"));
+  assert.ok(sysJoined.includes("не путай род агента с родом собеседника"));
+  assert.ok(sysJoined.includes("Артём"));
+  assert.ok(sysJoined.includes("Люблю краткие примеры на JS"));
+  assert.ok(sysJoined.includes("[Активный профиль и род агента]"));
+
+  const settingsSrc = fs.readFileSync("public/js/ui/settings.js", "utf8");
+  assert.ok(settingsSrc.includes("genderNoteMale"));
+  assert.ok(settingsSrc.includes("genderNoteFemale"));
+  const appSrc = fs.readFileSync("public/js/app.js", "utf8");
+  assert.ok((appSrc.match(/displayName \|\| ''/g) || []).length >= 2);
 });
