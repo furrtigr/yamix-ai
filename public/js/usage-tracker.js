@@ -251,6 +251,7 @@ function emptyState() {
     toolCalls: 0,
     lastRequestBytes: 0,
     providers: {},
+    latency: {},
     updatedAt: Date.now(),
   };
 }
@@ -267,6 +268,7 @@ function readState() {
       toolCalls: Math.max(0, Number(parsed.toolCalls) || 0),
       lastRequestBytes: Math.max(0, Number(parsed.lastRequestBytes) || 0),
       providers: parsed.providers && typeof parsed.providers === 'object' ? parsed.providers : {},
+      latency: parsed.latency && typeof parsed.latency === 'object' ? parsed.latency : {},
       updatedAt: Number(parsed.updatedAt) || Date.now(),
     };
   } catch {
@@ -302,7 +304,7 @@ export function createUsageTracker() {
     }
   }
 
-  function recordChat({ provider, requestBytes = 0, usedWebSearch = false }) {
+  function recordChat({ provider, requestBytes = 0, usedWebSearch = false, ttftMs = 0, tokPerSec = 0 }) {
     state.messages += 1;
     if (requestBytes > 0) state.lastRequestBytes = Math.round(requestBytes);
     if (usedWebSearch) state.toolCalls += 1;
@@ -314,6 +316,16 @@ export function createUsageTracker() {
       const count = cur && cur.windowKey === wk ? (Number(cur.count) || 0) : 0;
       const step = pid === 'workers-ai' ? 25 : 1;
       state.providers[pid] = { windowKey: wk, count: count + step, lastUsedAt: Date.now() };
+      if (ttftMs > 0 || tokPerSec > 0) {
+        const prev = state.latency[pid] || { ttftMs: 0, tokPerSec: 0, samples: 0 };
+        const n = prev.samples || 0;
+        const ema = (oldV, newV) => (newV > 0 ? (n > 0 && oldV > 0 ? Math.round((oldV * 0.65 + newV * 0.35) * 10) / 10 : Math.round(newV * 10) / 10) : oldV);
+        state.latency[pid] = {
+          ttftMs: Math.round(ema(prev.ttftMs, ttftMs)),
+          tokPerSec: ema(prev.tokPerSec, tokPerSec),
+          samples: n + 1,
+        };
+      }
     }
     writeState(state);
     emit();
@@ -408,6 +420,8 @@ export function createUsageTracker() {
         reqTotal,
         reqUsed,
         status: liveStatus?.[meta.id] || (serverCount > 0 ? 'ok' : 'off'),
+        ttftMs: state.latency?.[meta.id]?.ttftMs || null,
+        tokPerSec: state.latency?.[meta.id]?.tokPerSec || null,
       };
     });
 

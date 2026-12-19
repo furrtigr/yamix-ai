@@ -837,7 +837,7 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '1.75',
+      version: '1.76',
       rateLimit: { chatPerMin: RATE_LIMIT_MAX, windowSec: 60 },
       providers: {
         gemini: splitKeys(env.GEMINI_API_KEYS).length,
@@ -884,7 +884,7 @@ export async function onRequest(context) {
   if (messages.length < 2) return json({ error: 'Empty message', code: 'empty' }, 400);
 
   const lastUserText = [...messages].reverse().find((m) => m.role === 'user')?.content || '';
-  const useSearch = !images.length && WEB_QUERY_RE.test(lastUserText);
+  const useSearch = !images.length && (input.webSearch === true || WEB_QUERY_RE.test(lastUserText));
 
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort();

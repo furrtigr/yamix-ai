@@ -537,6 +537,11 @@ export function createSettings({ store, usageTracker = null, onCompactChat, onAf
               : (isEn ? 'Online' : 'Онлайн');
         const statusDot = el('span', { class: `provider-status-dot is-${statusState}`, title: statusTitle, 'aria-label': statusTitle });
 
+        const latencyText = p.ttftMs || p.tokPerSec
+          ? `⚡ ${p.ttftMs ? `${p.ttftMs} ${isEn ? 'ms' : 'мс'}` : ''}${p.ttftMs && p.tokPerSec ? ' · ' : ''}${p.tokPerSec ? `${p.tokPerSec} ${isEn ? 'tok/s' : 'ток/с'}` : ''}`
+          : '';
+        const rateBase = isEn ? p.rateLabelEn : p.rateLabelRu;
+
         list.appendChild(
           el(
             'div',
@@ -556,7 +561,7 @@ export function createSettings({ store, usageTracker = null, onCompactChat, onAf
             ),
             el('p', {
               class: 'provider-limit-rate',
-              text: isEn ? p.rateLabelEn : p.rateLabelRu,
+              text: latencyText ? `${rateBase} · ${latencyText}` : rateBase,
             })
           )
         );

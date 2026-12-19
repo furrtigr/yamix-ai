@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.75';
+window.__YAMIX_UI__ = 'yamix-ui-v1.76';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -17,7 +17,7 @@ import { createSidebar } from './ui/sidebar.js';
 import { createSettings } from './ui/settings.js';
 import { findModelById, isImageModel, isImagePrompt } from './models.js';
 import { createUsageTracker, buildGaugeSvg, getQuotaColor, formatQuotaPct } from './usage-tracker.js';
-import { tryLocal } from './local-engine.js';
+import { tryLocal, parseSlashCommand, SLASH_COMMANDS } from './local-engine.js';
 import { streamChat, generateImage, blobToDataUrl } from './chat-api.js';
 
 const usageTracker = createUsageTracker();
@@ -388,7 +388,10 @@ async function generateForUser(chat, userMsg, storedAttachments) {
     return;
   }
 
-  const selectedModel = store.getPrefs().selectedModel || 'auto';
+  const slashCmd = parseSlashCommand(userMsg.text);
+  const selectedModel = slashCmd?.kind === 'code' ? 'auto-code' : (store.getPrefs().selectedModel || 'auto');
+  const effectivePromptText = slashCmd?.prompt || (userMsg.text || '').trim();
+  const forceWebSearch = slashCmd?.kind === 'web';
   const modelMeta = findModelById(selectedModel);
   const controller = new AbortController();
   generationController = controller;
@@ -398,15 +401,17 @@ async function generateForUser(chat, userMsg, storedAttachments) {
   thread.scrollToBottom(true);
   const startedAt = Date.now();
   let lastPaint = 0;
+  let firstTokenAt = 0;
   let finalMeta = null;
   try {
     // Dedicated Image Generation route: explicit image model OR global Max router detecting an image request.
     const wantsImage =
-      (isImageModel(selectedModel) || (selectedModel === 'auto' && !storedAttachments.length && isImagePrompt(userMsg.text))) &&
-      Boolean((userMsg.text || '').trim());
+      slashCmd?.kind === 'image' ||
+      ((isImageModel(selectedModel) || (selectedModel === 'auto' && !storedAttachments.length && isImagePrompt(userMsg.text))) &&
+        Boolean((userMsg.text || '').trim()));
     if (wantsImage) {
       const imgRes = await generateImage({
-        prompt: (userMsg.text || '').trim(),
+        prompt: slashCmd?.kind === 'image' ? slashCmd.prompt : (userMsg.text || '').trim(),
         model: isImageModel(selectedModel) ? selectedModel : 'auto-image',
         signal: controller.signal,
       });
@@ -449,7 +454,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
         }
         return { role: m.role, content };
       });
-    let userContent = userMsg.text || '';
+    let userContent = effectivePromptText || userMsg.text || '';
     for (const a of storedAttachments) {
       if (a.kind === 'file') {
         userContent += `\n\n[Вложение: ${a.name}]${a.textSnippet ? `\n${a.textSnippet.slice(0, 5000)}` : ' (содержимое этого формата не извлечено)'}`;
@@ -479,6 +484,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
           messages,
           images,
           model: selectedModel,
+          webSearch: forceWebSearch,
           personality: {
             ...store.getPrefs().personality,
             name: (store.getPrefs().displayName || '').trim(),
@@ -486,6 +492,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
           },
           signal: controller.signal,
           onDelta: (_delta, full) => {
+            if (!firstTokenAt && _delta) firstTokenAt = Date.now();
             answer = full;
             const now = Date.now();
             if (now - lastPaint >= 90) {
@@ -522,10 +529,17 @@ async function generateForUser(chat, userMsg, storedAttachments) {
       const approxReqBytes =
         new TextEncoder().encode(JSON.stringify(messages)).byteLength +
         images.reduce((acc, s) => acc + s.length, 0);
+      const ttftMs = firstTokenAt > startedAt ? firstTokenAt - startedAt : 0;
+      const genSec = firstTokenAt ? Math.max(0.25, (Date.now() - firstTokenAt) / 1000) : Math.max(0.25, assistantMsg.durationMs / 1000);
+      const tokPerSec = assistantMsg.tokens > 0 ? Math.round((assistantMsg.tokens / genSec) * 10) / 10 : 0;
+      if (ttftMs) assistantMsg.ttftMs = ttftMs;
+      if (tokPerSec) assistantMsg.tokPerSec = tokPerSec;
       usageTracker.recordChat({
         provider: finalMeta?.provider || 'gemini',
         requestBytes: approxReqBytes,
-        usedWebSearch: Boolean(finalMeta?.webSearch),
+        usedWebSearch: Boolean(finalMeta?.webSearch || forceWebSearch),
+        ttftMs,
+        tokPerSec,
       });
       setOfflinePillVisible(false);
     } else if (answer.trim()) {
@@ -1315,4 +1329,66 @@ codePreviewModal?.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && codePreviewModal && !codePreviewModal.hidden) closeCodePreview();
+});
+
+// ---------------------------------------------------------------------------
+// v1.76 — Live Slash-Command Autocomplete Menu (#slashMenu)
+// ---------------------------------------------------------------------------
+const slashMenuEl = document.getElementById('slashMenu');
+const promptElForSlash = document.getElementById('promptInput');
+
+function hideSlashMenu() {
+  if (slashMenuEl) slashMenuEl.hidden = true;
+}
+
+function renderSlashMenu(query) {
+  if (!slashMenuEl || !promptElForSlash) return;
+  const q = String(query || '').toLowerCase();
+  const isEn = store.getPrefs().lang === 'en';
+  const items = SLASH_COMMANDS.filter((c) => c.cmd.startsWith(q));
+  if (!items.length) {
+    hideSlashMenu();
+    return;
+  }
+  slashMenuEl.textContent = '';
+  for (const item of items) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'slash-item';
+    row.setAttribute('role', 'option');
+    const cmdSpan = document.createElement('span');
+    cmdSpan.className = 'slash-cmd';
+    cmdSpan.textContent = item.argHint ? item.cmd + ' ' + item.argHint : item.cmd;
+    const descSpan = document.createElement('span');
+    descSpan.className = 'slash-desc';
+    descSpan.textContent = isEn ? item.descEn : item.descRu;
+    row.append(cmdSpan, descSpan);
+    row.addEventListener('click', () => {
+      haptic(5);
+      promptElForSlash.value = item.cmd === '/help' ? '/help' : item.cmd + ' ';
+      promptElForSlash.dispatchEvent(new Event('input', { bubbles: true }));
+      promptElForSlash.focus();
+      hideSlashMenu();
+    });
+    slashMenuEl.appendChild(row);
+  }
+  slashMenuEl.hidden = false;
+}
+
+promptElForSlash?.addEventListener('input', () => {
+  const val = promptElForSlash.value;
+  if (val.startsWith('/') && !/s/.test(val)) {
+    renderSlashMenu(val);
+  } else {
+    hideSlashMenu();
+  }
+});
+promptElForSlash?.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && slashMenuEl && !slashMenuEl.hidden) {
+    e.stopPropagation();
+    hideSlashMenu();
+  }
+});
+promptElForSlash?.addEventListener('blur', () => {
+  setTimeout(hideSlashMenu, 140);
 });
