@@ -1,7 +1,7 @@
 // Yamix AI — /api/chat Multi-Provider Edge Gateway (Pages Function)
 // Features:
 //   - Secret key pools with random-start rotation (stored strictly in CF Pages encrypted env)
-//   - Live verified providers: Gemini, Groq, Pollinations, Cohere, OpenRouter, Kilo, Workers AI
+//   - Live verified providers: Gemini, Groq, Pollinations, Cohere, OpenRouter, Kilo, UnoRouter, CheapLLM, Workers AI
 //   - Auto model router ("auto" / "auto-code") + automatic web-search grounding on Gemini
 //   - User personality/settings injected into system prompt for every provider
 //   - Strict zero-import compatibility + SSE normalization
@@ -47,10 +47,13 @@ const CODE_QUERY_RE = /(```|function\s|const\s|let\s|import\s|class\s|def\s|SELE
 const AUTO_TEXT_CHAIN = [
   'gemini:gemini-2.5-flash',
   'groq:openai/gpt-oss-120b',
+  'unorouter:gpt-4.1:free',
   'poll:moonshotai/kimi-k3.1-pro',
+  'unorouter:grok-4.20-non-reasoning:free',
   'cohere:command-a-plus-05-2026',
   'poll:deepseek/deepseek-v4.1-flash-1017',
   'groq:qwen/qwen3.8-27b',
+  'cheapllm:qwen4-35b-a3b',
   'openrouter:nvidia/nemotron-3-ultra-550b-a55b:free',
   'kilo:kilo-auto/free',
   'cf:default',
@@ -58,11 +61,13 @@ const AUTO_TEXT_CHAIN = [
 
 const AUTO_CODE_CHAIN = [
   'poll:openai/gpt-5.3-codex',
+  'unorouter:gpt-4.1:free',
   'poll:deepseek/deepseek-v4.1-flash-1017',
   'groq:openai/gpt-oss-120b',
   'gemini:gemini-2.5-flash',
   'poll:moonshotai/kimi-k3.1-pro',
   'cohere:command-a-reasoning-08-2025',
+  'cheapllm:qwen4-35b-a3b',
   'groq:qwen/qwen3.8-27b',
   'cf:default',
 ];
@@ -569,6 +574,28 @@ async function runTarget(target, env, messages, images, useSearch, signal) {
       signal,
     });
   }
+  if (provider === 'unorouter') {
+    return viaOpenAiCompat({
+      endpoint: 'https://api.unorouter.com/v1/chat/completions',
+      keys: splitKeys(env.UNOROUTER_API_KEYS),
+      provider: 'unorouter',
+      model,
+      messages,
+      images,
+      signal,
+    });
+  }
+  if (provider === 'cheapllm') {
+    return viaOpenAiCompat({
+      endpoint: 'https://cheapllm.shop/v1/chat/completions',
+      keys: splitKeys(env.CHEAPLLM_API_KEYS),
+      provider: 'cheapllm',
+      model,
+      messages,
+      images,
+      signal,
+    });
+  }
   return viaWorkersAIBinding(env, messages, images);
 }
 
@@ -579,7 +606,9 @@ function buildRouteChain(requestedModel, lastUserText, images, env) {
     env.POLLINATIONS_API_KEYS ||
     env.COHERE_API_KEYS ||
     env.OPENROUTER_API_KEYS ||
-    env.KILO_API_KEYS
+    env.KILO_API_KEYS ||
+    env.UNOROUTER_API_KEYS ||
+    env.CHEAPLLM_API_KEYS
   );
   // Preserve direct Workers AI behavior in minimal environments without external keys.
   if (!hasExternalKeys) {
@@ -650,7 +679,7 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '2.0.0',
+      version: '2.1.0',
       providers: {
         gemini: splitKeys(env.GEMINI_API_KEYS).length,
         groq: splitKeys(env.GROQ_API_KEYS).length,
@@ -658,6 +687,8 @@ export async function onRequest(context) {
         pollinations: splitKeys(env.POLLINATIONS_API_KEYS).length,
         openrouter: splitKeys(env.OPENROUTER_API_KEYS).length,
         kilo: splitKeys(env.KILO_API_KEYS).length,
+        unorouter: splitKeys(env.UNOROUTER_API_KEYS).length,
+        cheapllm: splitKeys(env.CHEAPLLM_API_KEYS).length,
         workersAiBinding: Boolean(env.AI?.run),
       },
       models: { text: TEXT_MODEL, vision: VISION_MODEL },
