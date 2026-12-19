@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.29)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.30)
  * Graphite — единственная тема.
  */
 
@@ -4055,9 +4055,6 @@ button:active:not(:disabled) {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.06);
   color: #f5f4f1;
-}
-.settings-tab.is-soon {
-  color: rgba(245, 244, 241, 0.56);
 }
 .settings-tab svg {
   flex-shrink: 0;

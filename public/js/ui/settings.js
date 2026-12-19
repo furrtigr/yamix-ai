@@ -548,10 +548,6 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   tabsBar?.addEventListener('click', (e) => {
     const btn = e.target.closest('.settings-tab');
     if (!btn) return;
-    if (btn.dataset.settingsSoon === 'true') {
-      haptic(4);
-      return;
-    }
     const target = btn.dataset.settingsTab;
     if (target) {
       haptic(5);
