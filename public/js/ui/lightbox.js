@@ -1,4 +1,4 @@
-// Yamix AI — Fullscreen Attachment Viewer (Gallery, Zoom, PDF, Audio, Code/Text, Binary Download)
+// Yamix AI — Fullscreen Attachment Viewer (Gallery, PDF, Audio, Code/Text, Binary Download)
 
 import { $, el, svg, formatBytes, copyToClipboard, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { savingsPercent } from '../utils/media.js';
@@ -37,7 +37,6 @@ export function createLightbox() {
   let activeDownload = null;
   let open = false;
   let returnFocus = null;
-  let zoomed = false;
   let tempUrls = [];
 
   function releaseTempUrls() {
@@ -57,7 +56,6 @@ export function createLightbox() {
   function close() {
     if (!modal || !open) return;
     open = false;
-    zoomed = false;
     activeCopy = null;
     activeDownload = null;
     items = [];
@@ -96,13 +94,11 @@ export function createLightbox() {
   function renderItem() {
     const item = items[index];
     if (!item || !modal) return;
-    zoomed = false;
     activeCopy = null;
     activeDownload = null;
     copyBtn.hidden = true;
     actionBtn.hidden = true;
     bodyEl.textContent = '';
-    bodyEl.classList.remove('is-zoomed');
 
     const url = resolveUrl(item);
     titleEl.textContent = item.name || 'Файл';
@@ -118,19 +114,12 @@ export function createLightbox() {
             : formatBytes(item.size)
         );
       }
-      parts.push('Тап — масштаб');
       metaEl.textContent = parts.join(' · ');
 
       const img = el('img', {
         class: 'lightbox-img',
         src: url,
         alt: item.name || 'Изображение',
-        onclick: () => {
-          zoomed = !zoomed;
-          img.classList.toggle('is-zoomed', zoomed);
-          bodyEl.classList.toggle('is-zoomed', zoomed);
-          haptic(4);
-        },
       });
       bodyEl.appendChild(img);
 
@@ -259,12 +248,12 @@ export function createLightbox() {
     else if (e.key === 'ArrowRight') step(1);
   });
 
-  // Swipe left/right between attachments when not zoomed
+  // Swipe left/right between attachments
   let swipeX = 0;
   let swipeY = 0;
   let tracking = false;
   bodyEl?.addEventListener('touchstart', (e) => {
-    if (!open || zoomed || items.length < 2 || e.touches.length !== 1) return;
+    if (!open || items.length < 2 || e.touches.length !== 1) return;
     swipeX = e.touches[0].clientX;
     swipeY = e.touches[0].clientY;
     tracking = true;
