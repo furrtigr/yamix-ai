@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v2.4.1';
+window.__YAMIX_UI__ = 'yamix-ui-v2.4.2';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -425,6 +425,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
       assistantMsg.durationMs = Date.now() - startedAt;
       assistantMsg.provider = imgRes.provider || '';
       usageTracker.recordToolCall({ provider: imgRes.provider || 'pollinations', kind: 'image' });
+      setOfflinePillVisible(false);
       assistantMsg.pending = false;
       assistantMsg.error = false;
       await store.updateMessage(chat.id, assistantMsg.id, {
@@ -528,6 +529,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
         requestBytes: approxReqBytes,
         usedWebSearch: Boolean(finalMeta?.webSearch),
       });
+      setOfflinePillVisible(false);
     } else if (answer.trim()) {
       assistantMsg.text = `${answer.trim()}\n\n${getStrings(store.getPrefs().lang).streamInterrupted}`;
       assistantMsg.tokens = estimateTokens(assistantMsg.text);
@@ -1096,21 +1098,51 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 // ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
-let lastOnline = navigator.onLine !== false;
-function syncNetworkStatus(notify = false) {
-  const online = navigator.onLine !== false;
-  const pill = $('#offlinePill');
-  if (pill) pill.hidden = online;
-  if (notify && online !== lastOnline) {
-    const s = getStrings(store.getPrefs().lang);
-    showToast(online ? s.onlineToast : s.offlineToast);
+let netProbeInFlight = false;
+async function probeRealOnline() {
+  if (netProbeInFlight) return null;
+  netProbeInFlight = true;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 3500);
+  try {
+    // /api/* always bypasses the Service Worker, so any HTTP response proves live connectivity.
+    const r = await fetch(`/api/chat?ping=${Date.now()}`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: ctrl.signal,
+    });
+    return r.status > 0;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+    netProbeInFlight = false;
   }
-  lastOnline = online;
 }
-window.addEventListener('online', () => syncNetworkStatus(true));
-window.addEventListener('offline', () => syncNetworkStatus(true));
+
+function setOfflinePillVisible(offline) {
+  const pill = $('#offlinePill');
+  if (pill) pill.hidden = !offline;
+}
+
+async function syncNetworkStatus() {
+  if (navigator.onLine !== false) {
+    setOfflinePillVisible(false);
+    return;
+  }
+  // Android Chrome Beta / PWA can transiently report navigator.onLine === false on Wi-Fi/4G handoff.
+  // Verify with a real request before displaying "Оффлайн".
+  const reallyOnline = await probeRealOnline();
+  if (reallyOnline === null) return;
+  setOfflinePillVisible(!reallyOnline);
+}
+
+window.addEventListener('online', () => setOfflinePillVisible(false));
+window.addEventListener('offline', () => { syncNetworkStatus(); });
+window.addEventListener('focus', () => { syncNetworkStatus(); });
+window.addEventListener('pageshow', () => { syncNetworkStatus(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') syncNetworkStatus(false);
+  if (document.visibilityState === 'visible') syncNetworkStatus();
 });
 
 updateViewportHeight();
