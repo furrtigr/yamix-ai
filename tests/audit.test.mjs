@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">2\.7\.0</);
+  assert.match(html, /id="appVersion">2\.7\.1</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -542,7 +542,7 @@ test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, l
   });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, "2.7.0");
+  assert.equal(health.version, "2.7.1");
   assert.equal(health.providers.ovhKeyless, true);
   assert.equal(health.providers.blockrunKeyless, true);
 
@@ -600,6 +600,13 @@ test("v2.7.0 groups duplicate models with collapsible backup model toggle and la
   assert.match(pickerSrc, /Backup model/);
 
   const css = fs.readFileSync("public/styles.css", "utf8");
-  assert.match(css, /.model-backups-list/);
-  assert.match(css, /.model-row-backup/);
+  assert.match(css, /\.model-backups-list/);
+  assert.match(css, /\.model-row-backup/);
+});
+
+test("v2.7.1 styles toggle switches to match reference screenshot (white ON track / outlined OFF track)", () => {
+  const css = fs.readFileSync("public/styles.css", "utf8");
+  assert.match(css, /\.switch-row input\[type="checkbox"\][\s\S]*?width:\s*45px;[\s\S]*?height:\s*28px;[\s\S]*?border:\s*2px solid #595959;/);
+  assert.match(css, /\.switch-row input\[type="checkbox"\]:checked\s*\{[\s\S]*?background:\s*#ffffff;[\s\S]*?border-color:\s*#ffffff;/);
+  assert.match(css, /\.switch-row input\[type="checkbox"\]:checked::after\s*\{[\s\S]*?width:\s*21px;[\s\S]*?height:\s*21px;[\s\S]*?background:\s*#212121;/);
 });

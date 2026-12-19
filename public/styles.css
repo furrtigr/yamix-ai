@@ -2411,37 +2411,44 @@ mark.chat-hit.is-current {
 .switch-row input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
-  width: 40px;
-  height: 24px;
+  width: 45px;
+  height: 28px;
   border-radius: var(--r-pill);
-  background: var(--chip-bg);
-  border: 1px solid var(--border-strong);
+  background: transparent;
+  border: 2px solid #595959;
   position: relative;
   flex-shrink: 0;
   cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease);
+  transition: background-color 180ms var(--ease), border-color 180ms var(--ease);
 }
 
 .switch-row input[type="checkbox"]::after {
   content: "";
   position: absolute;
-  top: 2.5px;
-  left: 2.5px;
-  width: 17px;
-  height: 17px;
+  top: 50%;
+  left: 6px;
+  width: 12px;
+  height: 12px;
   border-radius: var(--r-pill);
-  background: var(--text-secondary);
-  transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast) var(--ease);
+  background: #212121;
+  transform: translate(0, -50%);
+  transition:
+    transform 200ms var(--ease-spring),
+    width 180ms var(--ease),
+    height 180ms var(--ease),
+    background-color 180ms var(--ease);
 }
 
 .switch-row input[type="checkbox"]:checked {
-  background: var(--accent-soft);
-  border-color: rgba(74, 222, 128, 0.4);
+  background: #ffffff;
+  border-color: #ffffff;
 }
 
 .switch-row input[type="checkbox"]:checked::after {
-  transform: translateX(16px);
-  background: var(--accent);
+  width: 21px;
+  height: 21px;
+  background: #212121;
+  transform: translate(12.5px, -50%);
 }
 
 .sheet-input {
