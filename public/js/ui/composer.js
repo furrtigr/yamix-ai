@@ -500,12 +500,6 @@ export function createComposer({
     else if (primaryBtn.dataset.mode === 'send') triggerSend();
   });
 
-  modelPicker?.addEventListener('click', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    haptic(4);
-  });
-
   // Drag & Drop support
   let dragDepth = 0;
   composer.addEventListener('dragenter', (e) => {

@@ -18,6 +18,7 @@
   <link rel="preload" as="image" type="image/webp" href="/assets/yamix-logo.webp" />
   <link rel="stylesheet" href="/styles.css" />
   <link rel="modulepreload" href="/js/app.js" />
+  <link rel="modulepreload" href="/js/models.js" />
   <link rel="modulepreload" href="/js/local-engine.js" />
   <link rel="modulepreload" href="/js/chat-api.js" />
   <link rel="modulepreload" href="/js/store.js" />
@@ -36,6 +37,7 @@
   <link rel="modulepreload" href="/js/ui/avatar-cropper.js" />
   <link rel="modulepreload" href="/js/ui/lightbox.js" />
   <link rel="modulepreload" href="/js/ui/text-actions.js" />
+  <link rel="modulepreload" href="/js/ui/model-picker.js" />
 </head>
 <body>
   <div class="app" id="app" data-view="chat">
@@ -90,6 +92,21 @@
           </button>
         </div>
       </div>
+
+      <button
+        type="button"
+        class="model-trigger-btn"
+        id="modelTriggerBtn"
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        aria-controls="modelSheet"
+        aria-label="Выбрать модель"
+      >
+        <span class="model-trigger-label" id="modelTriggerLabel">Max</span>
+        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m4 6 4 4 4-4" />
+        </svg>
+      </button>
 
       <span class="offline-pill" id="offlinePill" role="status" aria-live="polite" hidden>
         <i class="offline-dot" aria-hidden="true"></i>
@@ -297,11 +314,12 @@
                   type="button"
                   class="model-picker is-soon"
                   id="modelPicker"
-                  aria-disabled="true"
-                  aria-label="Выбор модели — скоро"
+                  aria-haspopup="dialog"
+                  aria-expanded="false"
+                  aria-controls="modelSheet"
+                  aria-label="Выбрать модель"
                 >
-                  <span>Model</span>
-                  <span class="soon-pill">Soon</span>
+                  <span id="modelPickerLabel">Max</span>
                   <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="m3.5 6 4.5 4 4.5-4" />
                   </svg>
@@ -326,7 +344,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.4.1</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">2.0.0</small></div>
       <div class="sidebar-head-actions">
         <button type="button" class="sidebar-search-toggle" id="sidebarGlobalSearchBtn" aria-label="Поиск по сообщениям" aria-expanded="false" title="Поиск по сообщениям">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
@@ -779,9 +797,42 @@
         <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" />
       </svg>
       <strong class="text-actions-title" id="textActionsTitle" data-i18n="textActionsTitle">Что сделать с текстом?</strong>
-      <span class="soon-pill">Soon</span>
     </div>
     <div class="text-actions-list" id="textActionsList" role="menu"></div>
+  </section>
+
+  <!-- Model Picker Bottom Sheet (3 tabs: Text, Code, Image — auto web search built-in) -->
+  <div class="sheet-backdrop" id="modelSheetBackdrop" hidden></div>
+  <section class="sheet model-sheet" id="modelSheet" role="dialog" aria-modal="true" aria-label="Выбор модели" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="model-sheet-top">
+      <div class="model-search-wrap">
+        <input type="search" class="model-search-input" id="modelSearchInput" placeholder="Поиск моделей" autocomplete="off" spellcheck="false" />
+      </div>
+      <div class="model-sheet-tabs" id="modelSheetTabs" role="tablist" aria-label="Категории моделей">
+        <button type="button" class="model-tab-btn is-active" role="tab" data-model-tab="text" aria-selected="true" aria-label="Текст">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 6h14M12 6v13M9 19h6" />
+          </svg>
+        </button>
+        <button type="button" class="model-tab-btn" role="tab" data-model-tab="code" aria-selected="false" aria-label="Код">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14" />
+          </svg>
+        </button>
+        <button type="button" class="model-tab-btn" role="tab" data-model-tab="image" aria-selected="false" aria-label="Изображения">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+            <circle cx="8.5" cy="10" r="1.5" />
+            <path d="m20.5 15-4.5-4.5L6.5 19" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="model-sheet-body">
+      <p class="model-sheet-heading" id="modelSheetHeading">Топ моделей для текста</p>
+      <div class="model-sheet-list" id="modelSheetList" role="listbox"></div>
+    </div>
   </section>
 
   <!-- Subtle toast -->

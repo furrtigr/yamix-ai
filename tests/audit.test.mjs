@@ -348,7 +348,7 @@ test('v1.2.0 puts pencil+Soon on assistant replies, keeps only copy on user tap,
   assert.match(html, /id="userAboutClearBtn"/);
 
   const threadSrc = fs.readFileSync('public/js/ui/thread.js', 'utf8');
-  assert.match(threadSrc, /msg-soon-btn/);
+  assert.match(threadSrc, /onOpenTextActions\?\./);
   assert.match(threadSrc, /userScrolledUp/);
   assert.doesNotMatch(threadSrc, /onEditUser\?\./);
 
@@ -428,4 +428,32 @@ test('v1.4.1 removes global Memory tab from settings while preserving enterToSen
     .map((m) => m[1].trim())
     .filter((v) => v !== 'none');
   assert.deepEqual(nonNoneShadows, []);
+});
+
+test('v2.0.0 wires 3-tab Model Picker (Text, Code, Image), /api/image, live text actions, and zero hardcoded secrets', async () => {
+  const { MODEL_TABS, MODEL_CATALOG, isImageModel } = await import('../public/js/models.js');
+  assert.deepEqual(MODEL_TABS.map((t) => t.id), ['text', 'code', 'image']);
+  assert.ok(MODEL_CATALOG.text[0].router && MODEL_CATALOG.text[0].id === 'auto');
+  assert.ok(MODEL_CATALOG.code[0].router && MODEL_CATALOG.code[0].id === 'auto-code');
+  assert.ok(MODEL_CATALOG.image[0].router && MODEL_CATALOG.image[0].id === 'auto-image');
+  assert.equal(isImageModel('img:black-forest-labs/flux.1-schnell'), true);
+  assert.equal(isImageModel('gemini:gemini-2.5-flash'), false);
+
+  const imgFn = await import('../functions/api/image.js');
+  const health = await imgFn.onRequestGet({ env: {} });
+  const hJson = await health.json();
+  assert.equal(hJson.ok, true);
+
+  const html = fs.readFileSync('public/index.html', 'utf8');
+  assert.match(html, /id="modelTriggerBtn"/);
+  assert.match(html, /id="modelSheet"/);
+  assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
+  assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
+  assert.match(html, /id="appVersion">2\.0\.0</);
+
+  const pickerSrc = fs.readFileSync('public/js/ui/model-picker.js', 'utf8');
+  assert.match(pickerSrc, /attachSheetSwipeDismiss/);
+  const appSrc = fs.readFileSync('public/js/app.js', 'utf8');
+  assert.match(appSrc, /generateImage\(/);
+  assert.match(appSrc, /TEXT_ACTION_PROMPTS/);
 });

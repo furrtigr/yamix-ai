@@ -13,8 +13,8 @@ function errorText(value, fallback) {
   return fallback;
 }
 
-export async function streamChat({ messages, images = [], personality = null, signal, onDelta }) {
-  const body = { messages, images };
+export async function streamChat({ messages, images = [], personality = null, model = 'auto', signal, onDelta }) {
+  const body = { messages, images, model };
   if (personality && typeof personality === 'object') body.personality = personality;
   const res = await fetch('/api/chat', {
     method: 'POST',
@@ -87,6 +87,23 @@ export async function streamChat({ messages, images = [], personality = null, si
     throw streamError('Поток завершился до подтверждения ответа');
   }
   return { ...meta, text: full };
+}
+
+export async function generateImage({ prompt, model = 'auto-image', width = 1024, height = 1024, signal }) {
+  const res = await fetch('/api/image', {
+    method: 'POST',
+    signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt, model, width, height }),
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok || !payload?.dataUrl) {
+    const err = new Error(payload?.error || `HTTP ${res.status}`);
+    err.status = res.status;
+    err.code = payload?.code || 'image_generation_failed';
+    throw err;
+  }
+  return payload;
 }
 
 export async function blobToDataUrl(blob, maxChars = 350000) {

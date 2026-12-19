@@ -484,7 +484,7 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
   let currentOffsetX = -312;
 
   function hasBlockingOverlay() {
-    const ids = ['lightbox', 'settingsSheet', 'textActionsSheet', 'avatarCropDialog', 'appDialog'];
+    const ids = ['lightbox', 'settingsSheet', 'textActionsSheet', 'modelSheet', 'avatarCropDialog', 'appDialog'];
     return ids.some((id) => {
       const node = document.getElementById(id);
       return node && !node.hidden;

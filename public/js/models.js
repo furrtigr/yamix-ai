@@ -1,0 +1,58 @@
+// Yamix AI — Verified Model Leaderboards (Text, Code, Image)
+// Auto web-search grounding is built into the router, so there are strictly 3 tabs.
+
+export const MODEL_TABS = [
+  { id: 'text', labelRu: 'Топ моделей для текста', labelEn: 'Top Text Models' },
+  { id: 'code', labelRu: 'Топ моделей для кода', labelEn: 'Top Code Models' },
+  { id: 'image', labelRu: 'Топ моделей для изображений', labelEn: 'Top Image Models' },
+];
+
+export const MODEL_CATALOG = {
+  text: [
+    { id: 'auto', name: 'Max', brand: 'max', router: true, caps: [] },
+    { id: 'gemini:gemini-2.5-flash', name: 'gemini-2.5-flash', brand: 'google', caps: ['vision', 'web'] },
+    { id: 'gemini:gemini-3-flash-preview', name: 'gemini-3-flash-preview', brand: 'google', caps: ['vision', 'web'] },
+    { id: 'poll:moonshotai/kimi-k3.1-pro', name: 'kimi-k3.1-pro', brand: 'kimi', caps: ['vision', 'web'] },
+    { id: 'poll:x-ai/grok-4.7', name: 'grok-4.7', brand: 'xai', caps: ['web'] },
+    { id: 'poll:deepseek/deepseek-v4.1-flash-1017', name: 'deepseek-v4.1-flash', brand: 'deepseek', caps: [] },
+    { id: 'cohere:command-a-plus-05-2026', name: 'command-a-plus', brand: 'cohere', caps: [] },
+    { id: 'groq:openai/gpt-oss-120b', name: 'gpt-oss-120b', brand: 'openai', caps: [] },
+    { id: 'poll:openai/gpt-5.4-mini', name: 'gpt-5.4-mini', brand: 'openai', caps: ['vision'] },
+    { id: 'groq:qwen/qwen3.8-27b', name: 'qwen3.8-27b', brand: 'qwen', caps: [] },
+    { id: 'openrouter:nvidia/nemotron-3-ultra-550b-a55b:free', name: 'nemotron-3-ultra', brand: 'nvidia', caps: [] },
+    { id: 'gemini:gemini-3.5-flash-lite', name: 'gemini-3.5-flash-lite', brand: 'google', caps: ['vision', 'web'] },
+    { id: 'kilo:kilo-auto/free', name: 'kilo-auto-free', brand: 'kilo', caps: [] },
+  ],
+  code: [
+    { id: 'auto-code', name: 'Max', brand: 'max', router: true, caps: [] },
+    { id: 'poll:openai/gpt-5.3-codex', name: 'gpt-5.3-codex', brand: 'openai', caps: [] },
+    { id: 'poll:deepseek/deepseek-v4.1-flash-1017', name: 'deepseek-v4.1-flash', brand: 'deepseek', caps: [] },
+    { id: 'poll:moonshotai/kimi-k3.1-pro', name: 'kimi-k3.1-pro', brand: 'kimi', caps: ['vision'] },
+    { id: 'groq:openai/gpt-oss-120b', name: 'gpt-oss-120b', brand: 'openai', caps: [] },
+    { id: 'gemini:gemini-2.5-flash', name: 'gemini-2.5-flash', brand: 'google', caps: ['vision'] },
+    { id: 'cohere:command-a-reasoning-08-2025', name: 'command-a-reasoning', brand: 'cohere', caps: [] },
+    { id: 'groq:qwen/qwen3.8-27b', name: 'qwen3.8-27b', brand: 'qwen', caps: [] },
+    { id: 'openrouter:prime-intellect/intellect-4:free', name: 'intellect-4', brand: 'prime', caps: [] },
+    { id: 'openrouter:nvidia/nemotron-3.5-lightning:free', name: 'nemotron-3.5-lightning', brand: 'nvidia', caps: [] },
+  ],
+  image: [
+    { id: 'auto-image', name: 'Max', brand: 'max', router: true, caps: [] },
+    { id: 'img:black-forest-labs/flux.1.1-pro', name: 'flux.1.1-pro', brand: 'flux', caps: ['image'] },
+    { id: 'img:black-forest-labs/flux.1-schnell', name: 'flux.1-schnell', brand: 'flux', caps: ['image'] },
+    { id: 'img:tongyi-mai/z-image-turbo', name: 'z-image-turbo', brand: 'zimage', caps: ['image'] },
+    { id: 'img:black-forest-labs/flux.2-klein-4b', name: 'flux.2-klein-4b', brand: 'flux', caps: ['image'] },
+    { id: 'img:cf/@cf/black-forest-labs/flux-1-schnell', name: 'flux-1-schnell-cf', brand: 'cf', caps: ['image'] },
+  ],
+};
+
+export function findModelById(id) {
+  for (const cat of ['text', 'code', 'image']) {
+    const found = MODEL_CATALOG[cat].find((m) => m.id === id);
+    if (found) return { ...found, category: cat };
+  }
+  return { ...MODEL_CATALOG.text[0], category: 'text' };
+}
+
+export function isImageModel(id) {
+  return id === 'auto-image' || String(id || '').startsWith('img:');
+}

@@ -402,6 +402,39 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
           )
         : null;
 
+    const genImages = Array.isArray(msg.generatedImages) ? msg.generatedImages : [];
+    const genMedia = genImages.length
+      ? el(
+          'div',
+          { class: 'msg-gen-images' },
+          genImages.map((imgItem, idx) =>
+            el(
+              'button',
+              {
+                type: 'button',
+                class: 'msg-gen-img-btn',
+                'aria-label': imgItem.name || 'Generated image',
+                onclick: () => {
+                  haptic(5);
+                  lightbox?.openGallery(
+                    genImages.map((g) => ({
+                      kind: 'image',
+                      url: g.url,
+                      name: g.name || 'yamix-image.jpg',
+                      size: g.size || 0,
+                      width: g.width || 1024,
+                      height: g.height || 1024,
+                    })),
+                    idx
+                  );
+                },
+              },
+              el('img', { src: imgItem.url, alt: imgItem.name || 'Generated image', class: 'msg-gen-img' })
+            )
+          )
+        )
+      : null;
+
     const article = el(
       'article',
       { class: `msg msg-assistant${isError ? ' is-error' : ''}`, dataset: { id: msg.id } },
@@ -414,6 +447,7 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
       ),
       textEmpty ? null : renderThinkingBlock(msg.thinking),
       textEmpty ? null : renderToolsRow(msg.tools),
+      genMedia,
       body,
       textEmpty
         ? null
@@ -436,17 +470,16 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
           'button',
           {
             type: 'button',
-            class: 'msg-action-btn msg-soon-btn',
+            class: 'msg-action-btn',
             'aria-haspopup': 'dialog',
             'aria-label': s.textActionsTitle,
-            title: s.soonEditTitle,
+            title: s.textActionsTitle,
             onclick: () => {
               haptic(5);
               onOpenTextActions?.(msg);
             },
           },
-          svg('0 0 24 24', [{ d: 'M12 20h9' }, { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }], 14),
-          el('span', { class: 'soon-pill', text: 'Soon' })
+          svg('0 0 24 24', [{ d: 'M12 20h9' }, { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }], 14)
         )
       )
     );

@@ -172,7 +172,7 @@ export function attachSheetSwipeDismiss(sheet, handleEls, onDismiss, backdropEl 
   }
 }
 
-export function createTextActionsSheet({ store }) {
+export function createTextActionsSheet({ store, onAction }) {
   const sheet = $('#textActionsSheet');
   const backdrop = $('#textActionsBackdrop');
   const handle = sheet?.querySelector('.sheet-handle');
@@ -197,9 +197,14 @@ export function createTextActionsSheet({ store }) {
             class: 'text-action-row',
             role: 'menuitem',
             onclick: () => {
-              haptic(5);
-              showToast(s.taSoonToast);
+              const target = activeMsg;
+              haptic(6);
               close();
+              if (onAction && target?.text) {
+                onAction(item.id, target);
+              } else {
+                showToast(s.taSoonToast);
+              }
             },
           },
           el('span', { class: 'text-action-label', text: s[item.key] }),

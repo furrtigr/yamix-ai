@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.4.1)
+// Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.4.1';
+window.__YAMIX_UI__ = 'yamix-ui-v2.0.0';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -9,13 +9,15 @@ import { askConfirm, askPrompt } from './utils/dialog.js';
 import { createVoiceController, stopSpeaking } from './voice.js';
 import { createLightbox } from './ui/lightbox.js';
 import { createTextActionsSheet } from './ui/text-actions.js';
+import { createModelPicker } from './ui/model-picker.js';
 import { createComposer } from './ui/composer.js';
 import { createThread } from './ui/thread.js';
 import { createChatSearch } from './ui/search.js';
 import { createSidebar } from './ui/sidebar.js';
 import { createSettings } from './ui/settings.js';
+import { findModelById, isImageModel } from './models.js';
 import { tryLocal } from './local-engine.js';
-import { streamChat, blobToDataUrl } from './chat-api.js';
+import { streamChat, generateImage, blobToDataUrl } from './chat-api.js';
 
 // Display the version of the JavaScript that actually booted, not just the HTML shell.
 const versionBadge = document.getElementById('appVersion');
@@ -384,6 +386,8 @@ async function generateForUser(chat, userMsg, storedAttachments) {
     return;
   }
 
+  const selectedModel = store.getPrefs().selectedModel || 'auto';
+  const modelMeta = findModelById(selectedModel);
   const controller = new AbortController();
   generationController = controller;
   composer.setGenerating(true);
@@ -394,9 +398,42 @@ async function generateForUser(chat, userMsg, storedAttachments) {
   let lastPaint = 0;
   let finalMeta = null;
   try {
+    // Dedicated Image Generation route when user picked a model from the Images tab.
+    if (isImageModel(selectedModel) && (userMsg.text || '').trim()) {
+      const imgRes = await generateImage({
+        prompt: (userMsg.text || '').trim(),
+        model: selectedModel,
+        signal: controller.signal,
+      });
+      assistantMsg.text = '';
+      assistantMsg.generatedImages = [
+        {
+          url: imgRes.dataUrl,
+          name: `${imgRes.model || 'yamix'}.jpg`,
+          width: imgRes.width || 1024,
+          height: imgRes.height || 1024,
+        },
+      ];
+      assistantMsg.modelLabel = imgRes.model || modelMeta.name;
+      assistantMsg.durationMs = Date.now() - startedAt;
+      assistantMsg.provider = imgRes.provider || '';
+      assistantMsg.pending = false;
+      assistantMsg.error = false;
+      await store.updateMessage(chat.id, assistantMsg.id, {
+        text: '',
+        generatedImages: assistantMsg.generatedImages,
+        modelLabel: assistantMsg.modelLabel,
+        durationMs: assistantMsg.durationMs,
+        provider: assistantMsg.provider,
+        pending: false,
+        error: false,
+      });
+      return;
+    }
+
     const prior = current.messages
       .filter((m) => m.id !== userMsg.id && (m.role === 'user' || m.role === 'assistant'))
-      .slice(-18)
+      .slice(-23)
       .map((m) => {
         let content = m.text || '';
         for (const a of m.attachments || []) {
@@ -434,6 +471,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
         finalMeta = await streamChat({
           messages,
           images,
+          model: selectedModel,
           personality: {
             ...store.getPrefs().personality,
             name: (store.getPrefs().displayName || '').trim(),
@@ -470,6 +508,10 @@ async function generateForUser(chat, userMsg, storedAttachments) {
       assistantMsg.tokens = estimateTokens(assistantMsg.text);
       assistantMsg.durationMs = Date.now() - startedAt;
       assistantMsg.provider = finalMeta?.provider || '';
+      assistantMsg.modelLabel = finalMeta?.model || modelMeta.name;
+      if (finalMeta?.webSearch) {
+        assistantMsg.tools = [{ label: store.getPrefs().lang === 'en' ? 'Web search' : 'Поиск в сети' }];
+      }
     } else if (answer.trim()) {
       assistantMsg.text = `${answer.trim()}\n\n${getStrings(store.getPrefs().lang).streamInterrupted}`;
       assistantMsg.tokens = estimateTokens(assistantMsg.text);
@@ -599,7 +641,32 @@ const settings = createSettings({
   },
 });
 
-const textActionsSheet = createTextActionsSheet({ store });
+const TEXT_ACTION_PROMPTS = {
+  rewrite: (isEn) => (isEn ? 'Rewrite your previous message more clearly and naturally.' : 'Перепиши свой предыдущий ответ яснее и естественнее.'),
+  translate: (isEn) => (isEn ? 'Translate your previous message into Russian.' : 'Переведи свой предыдущий ответ на английский язык.'),
+  spelling: (isEn) => (isEn ? 'Proofread your previous message and fix any grammar or spelling errors.' : 'Исправь орфографию и пунктуацию в своём предыдущем ответе.'),
+  outline: (isEn) => (isEn ? 'Turn your previous message into a concise structured outline.' : 'Составь краткий структурированный план по своему предыдущему ответу.'),
+  shorter: (isEn) => (isEn ? 'Make your previous message noticeably shorter while keeping the key facts.' : 'Сделай свой предыдущий ответ заметно короче, сохранив главное.'),
+  longer: (isEn) => (isEn ? 'Expand your previous message with more useful detail and examples.' : 'Сделай свой предыдущий ответ подробнее, добавь полезные детали и примеры.'),
+};
+
+const modelPicker = createModelPicker({
+  store,
+  onSelect: (m) => {
+    const isEn = store.getPrefs().lang === 'en';
+    showToast(isEn ? `Model: ${m.name}` : `Модель: ${m.name}`);
+  },
+});
+
+const textActionsSheet = createTextActionsSheet({
+  store,
+  onAction: (actionId) => {
+    const fn = TEXT_ACTION_PROMPTS[actionId];
+    if (!fn) return;
+    const isEn = store.getPrefs().lang === 'en';
+    handleSend({ text: fn(isEn), attachments: [] });
+  },
+});
 
 const thread = createThread({
   store,
@@ -805,6 +872,7 @@ document.addEventListener('visibilitychange', () => {
 function hasAnyOverlayOpen() {
   return Boolean(
     lightbox.isOpen() ||
+    modelPicker.isOpen() ||
     textActionsSheet.isOpen() ||
     voice.isActive() ||
     settings.isCropperOpen() ||
@@ -817,6 +885,7 @@ function hasAnyOverlayOpen() {
 
 function closeTopOverlay() {
   if (lightbox.isOpen()) { lightbox.close(); return true; }
+  if (modelPicker.isOpen()) { modelPicker.close(); return true; }
   if (textActionsSheet.isOpen()) { textActionsSheet.close(); return true; }
   if (voice.isActive()) { voice.stop({ action: 'cancel' }); return true; }
   if (settings.isCropperOpen()) { settings.closeCropper(); return true; }
@@ -860,7 +929,7 @@ window.addEventListener('popstate', () => {
 const overlayObserver = new MutationObserver(() => {
   syncOverlayHistory();
 });
-['lightbox', 'textActionsSheet', 'settingsSheet', 'avatarCropDialog', 'chatSearchBar', 'sidebar', 'popoverBackdrop', 'voiceBar'].forEach((id) => {
+['lightbox', 'modelSheet', 'textActionsSheet', 'settingsSheet', 'avatarCropDialog', 'chatSearchBar', 'sidebar', 'popoverBackdrop', 'voiceBar'].forEach((id) => {
   const node = document.getElementById(id);
   if (node) {
     overlayObserver.observe(node, { attributes: true, attributeFilter: ['hidden', 'class'] });

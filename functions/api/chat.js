@@ -1,18 +1,18 @@
-// Yamix AI — /api/chat Edge Gateway (Pages Function)
-// Cascade (all free, $0):
-//   1) Cloudflare Workers AI binding (env.AI) — fastest, private, streaming
-//   2) Workers AI REST (env.CF_AI_TOKEN + env.CF_ACCOUNT_ID) — same models
-//   3) Pollinations.ai OpenAI-compatible (no key, rate-limited) — fallback
-// Client falls back to on-device local engine if all fail / offline.
-// No secrets are ever sent to the browser. Same-origin only.
+// Yamix AI — /api/chat Multi-Provider Edge Gateway (Pages Function)
+// Features:
+//   - Secret key pools with random-start rotation (stored strictly in CF Pages encrypted env)
+//   - Live verified providers: Gemini, Groq, Pollinations, Cohere, OpenRouter, Kilo, Workers AI
+//   - Auto model router ("auto" / "auto-code") + automatic web-search grounding on Gemini
+//   - User personality/settings injected into system prompt for every provider
+//   - Strict zero-import compatibility + SSE normalization
 
 const TEXT_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
 const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
-const MAX_BODY = 2_500_000; // ~2.5 MB JSON (compressed images as data URLs)
+const MAX_BODY = 2_500_000;
 const MAX_MESSAGES = 24;
 const MAX_CHARS_PER_MSG = 8000;
 const MAX_IMAGES = 3;
-const MAX_IMAGE_CHARS = 350_000; // per image data URL (~260KB binary)
+const MAX_IMAGE_CHARS = 350_000;
 const IMAGE_DATA_URL = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
 
 const SYSTEM_PROMPT = [
@@ -40,6 +40,32 @@ const GENDER_INSTRUCTIONS = {
   male: 'Роль и род агента: говори о себе в мужском роде (например: «я понял», «я готов», «я проверил»).',
   female: 'Роль и род агента: говори о себе в женском роде (например: «я поняла», «я готова», «я проверила»).',
 };
+
+const WEB_QUERY_RE = /(?:^|\s)(сегодня|вчера|завтра|сейчас|новост|курс|погод|погода|цена|сколько стоит|кто выиграл|последни[еяй]|актуальн|2026|2025|today|latest|news|weather|price|stock|score|who won|current|exchange rate)/i;
+const CODE_QUERY_RE = /(```|function\s|const\s|let\s|import\s|class\s|def\s|SELECT\s|код|напиши скрипт|баг|ошибк|regex|sql|html|css|python|javascript|typescript|react|node|api|алгоритм)/i;
+
+const AUTO_TEXT_CHAIN = [
+  'gemini:gemini-2.5-flash',
+  'groq:openai/gpt-oss-120b',
+  'poll:moonshotai/kimi-k3.1-pro',
+  'cohere:command-a-plus-05-2026',
+  'poll:deepseek/deepseek-v4.1-flash-1017',
+  'groq:qwen/qwen3.8-27b',
+  'openrouter:nvidia/nemotron-3-ultra-550b-a55b:free',
+  'kilo:kilo-auto/free',
+  'cf:default',
+];
+
+const AUTO_CODE_CHAIN = [
+  'poll:openai/gpt-5.3-codex',
+  'poll:deepseek/deepseek-v4.1-flash-1017',
+  'groq:openai/gpt-oss-120b',
+  'gemini:gemini-2.5-flash',
+  'poll:moonshotai/kimi-k3.1-pro',
+  'cohere:command-a-reasoning-08-2025',
+  'groq:qwen/qwen3.8-27b',
+  'cf:default',
+];
 
 function clampTrait(value) {
   const n = Number(value);
@@ -97,11 +123,7 @@ class HttpError extends Error {
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-    },
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
   });
 }
 
@@ -110,148 +132,133 @@ function sseHeaders() {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-store, no-transform',
     Connection: 'keep-alive',
-    'X-Content-Type-Options': 'nosniff',
+    'X-Accel-Buffering': 'no',
   };
 }
 
-function sseChunk(obj) {
+function sseEvent(obj) {
   return `data: ${JSON.stringify(obj)}\n\n`;
 }
 
-function upstreamError(obj) {
-  const value = obj?.error || obj?.choices?.[0]?.error;
-  if (!value) return '';
-  if (typeof value === 'string') return value.slice(0, 200);
-  return String(value.message || value.code || 'Upstream error').slice(0, 200);
+function splitKeys(raw) {
+  return String(raw || '').split(',').map((s) => s.trim()).filter(Boolean);
 }
 
-function upstreamDelta(obj) {
-  const delta =
-    obj?.choices?.[0]?.delta?.content ??
-    obj?.choices?.[0]?.message?.content ??
-    obj?.choices?.[0]?.text ??
-    obj?.response ??
-    '';
-  return typeof delta === 'string' ? delta : '';
+function rotated(keys) {
+  if (!keys.length) return [];
+  const start = Math.floor(Math.random() * keys.length);
+  return [...keys.slice(start), ...keys.slice(0, start)];
 }
 
-// Convert any upstream SSE / JSON into our uniform stream:
-//   data: {"delta":"..."}  ...  data: {"done":true,"model":"...","provider":"..."}
-// Errors are emitted explicitly instead of being hidden as a successful empty stream.
-function streamFromUpstream(upstream, provider, model) {
-  const decoder = new TextDecoder();
-  const encoder = new TextEncoder();
-  let buffer = '';
-  let reader = null;
-  let finished = false;
-  let sawDelta = false;
+function extractDelta(chunk) {
+  if (!chunk || typeof chunk !== 'object') return '';
+  if (typeof chunk.response === 'string') return chunk.response;
+  if (typeof chunk.token === 'string') return chunk.token;
+  const c0 = chunk.choices?.[0];
+  if (c0?.delta?.content) return c0.delta.content;
+  if (c0?.message?.content) return c0.message.content;
+  // Cohere v2 stream
+  if (chunk.type === 'content-delta' && chunk.delta?.message?.content?.text) {
+    return chunk.delta.message.content.text;
+  }
+  // Gemini streamGenerateContent
+  const gText = chunk.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (typeof gText === 'string') return gText;
+  return '';
+}
 
+function streamFromUpstream(upstreamBody, provider, model, extraMeta = {}) {
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
   return new ReadableStream({
     async start(controller) {
-      const finish = (extra = {}) => {
-        if (finished) return;
-        finished = true;
-        controller.enqueue(encoder.encode(sseChunk({ done: true, provider, model, ...extra })));
-        controller.close();
-      };
-      const send = (obj) => {
-        if (!finished) controller.enqueue(encoder.encode(sseChunk(obj)));
-      };
-      const handlePayload = (payload) => {
-        if (!payload || payload === '[DONE]' || finished) return;
-        let obj;
-        try { obj = JSON.parse(payload); } catch { return; }
-        const error = upstreamError(obj);
-        if (error) {
-          finish({ error });
-          return;
-        }
-        const delta = upstreamDelta(obj);
-        if (delta) {
-          sawDelta = true;
-          send({ delta });
-        }
-      };
-      const handleLine = (line) => {
-        const text = line.trim();
-        if (!text) return;
-        if (text.startsWith('data:')) handlePayload(text.slice(5).trim());
-        else if (text.startsWith('{')) handlePayload(text); // non-SSE JSON fallback
-      };
-
+      const reader = upstreamBody.getReader();
+      let buf = '';
+      let emitted = false;
       try {
-        reader = upstream.getReader();
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-          for (const line of lines) {
-            handleLine(line);
-            if (finished) return;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split('\n');
+          buf = lines.pop() || '';
+          for (const raw of lines) {
+            const line = raw.trim();
+            if (!line || !line.startsWith('data:')) continue;
+            const payload = line.slice(5).trim();
+            if (!payload || payload === '[DONE]') continue;
+            try {
+              const obj = JSON.parse(payload);
+              if (obj?.error) {
+                const msg = typeof obj.error === 'string' ? obj.error : obj.error?.message || 'Upstream stream error';
+                controller.enqueue(enc.encode(sseEvent({ done: true, error: String(msg).slice(0, 200), provider, model })));
+                return;
+              }
+              const delta = extractDelta(obj);
+              if (delta) {
+                emitted = true;
+                controller.enqueue(enc.encode(sseEvent({ delta, provider, model })));
+              }
+            } catch {
+              // ignore non-JSON keepalive lines
+            }
           }
         }
-        buffer += decoder.decode();
-        if (buffer.trim()) handleLine(buffer);
-        if (finished) return;
-        if (!sawDelta) finish({ error: 'Empty upstream response' });
-        else finish();
-      } catch {
-        if (!finished) finish({ error: 'Upstream stream interrupted' });
+        const tail = buf.trim();
+        if (tail.startsWith('data:')) {
+          const payload = tail.slice(5).trim();
+          if (payload && payload !== '[DONE]') {
+            try {
+              const obj = JSON.parse(payload);
+              if (obj?.error) {
+                const msg = typeof obj.error === 'string' ? obj.error : obj.error?.message || 'Upstream stream error';
+                controller.enqueue(enc.encode(sseEvent({ error: String(msg).slice(0, 200), provider, model })));
+                return;
+              }
+              const delta = extractDelta(obj);
+              if (delta) {
+                emitted = true;
+                controller.enqueue(enc.encode(sseEvent({ delta, provider, model })));
+              }
+            } catch { /* noop */ }
+          }
+        }
+        if (!emitted) {
+          controller.enqueue(enc.encode(sseEvent({ error: 'Empty upstream stream', provider, model })));
+          return;
+        }
+        controller.enqueue(enc.encode(sseEvent({ done: true, provider, model, ...extraMeta })));
+      } catch (e) {
+        controller.enqueue(enc.encode(sseEvent({ error: String(e?.message || e).slice(0, 200), provider, model })));
+      } finally {
+        try { reader.releaseLock(); } catch { /* noop */ }
+        controller.close();
       }
-    },
-    cancel(reason) {
-      if (reader) reader.cancel(reason).catch(() => {});
     },
   });
 }
 
-function streamFromText(text, provider, model) {
-  const value = String(text || '');
-  const words = value.match(/\S+\s*/g) || [];
-  const encoder = new TextEncoder();
-  let index = 0;
-  let timer = null;
-  let cancelled = false;
-  let finished = false;
-
+function streamFromText(text, provider, model, extraMeta = {}) {
+  const enc = new TextEncoder();
   return new ReadableStream({
     start(controller) {
-      const finish = (extra = {}) => {
-        if (finished || cancelled) return;
-        finished = true;
-        controller.enqueue(encoder.encode(sseChunk({ done: true, provider, model, ...extra })));
-        controller.close();
-      };
-      const tick = () => {
-        if (cancelled || finished) return;
-        if (index >= words.length) {
-          finish(words.length ? {} : { error: 'Empty upstream response' });
-          return;
-        }
-        // 3 words per tick ≈ smooth but cheap
-        controller.enqueue(encoder.encode(sseChunk({ delta: words.slice(index, index + 3).join('') })));
-        index += 3;
-        timer = setTimeout(tick, 12);
-      };
-      tick();
-    },
-    cancel() {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
+      const chunkSize = 36;
+      for (let i = 0; i < text.length; i += chunkSize) {
+        controller.enqueue(enc.encode(sseEvent({ delta: text.slice(i, i + chunkSize), provider, model })));
+      }
+      controller.enqueue(enc.encode(sseEvent({ done: true, provider, model, ...extraMeta })));
+      controller.close();
     },
   });
 }
 
 function contentToText(content) {
   if (typeof content === 'string') return content;
-  if (content?.type === 'text' && typeof content.text === 'string') return content.text;
   if (Array.isArray(content)) {
     return content
       .map((part) => {
         if (typeof part === 'string') return part;
-        if (part?.type === 'text' && typeof part.text === 'string') return part.text;
+        if (part && typeof part === 'object' && typeof part.text === 'string') return part.text;
         return '';
       })
       .filter(Boolean)
@@ -310,10 +317,156 @@ function extractImages(input) {
   return { images, rejected };
 }
 
-async function viaWorkersAIBinding(env, messages, images, signal) {
+function openAiMessagesWithImages(messages, images) {
+  if (!images.length) return messages;
+  const lastUserIdx = messages.map((m) => m.role).lastIndexOf('user');
+  return messages.map((m, idx) => {
+    if (idx !== lastUserIdx) return m;
+    return {
+      role: 'user',
+      content: [
+        { type: 'text', text: m.content },
+        ...images.map((url) => ({ type: 'image_url', image_url: { url } })),
+      ],
+    };
+  });
+}
+
+async function viaOpenAiCompat({ endpoint, keys, provider, model, messages, images, signal, extraHeaders = {}, maxTokens = 2048 }) {
+  const list = rotated(keys);
+  if (!list.length) throw new Error(`no-keys-${provider}`);
+  const payloadMessages = openAiMessagesWithImages(messages, images);
+  let lastErr = null;
+  for (const key of list) {
+    try {
+      const r = await fetch(endpoint, {
+        method: 'POST',
+        signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${key}`,
+          ...extraHeaders,
+        },
+        body: JSON.stringify({
+          model,
+          messages: payloadMessages,
+          stream: true,
+          max_tokens: maxTokens,
+        }),
+      });
+      if (!r.ok || !r.body) {
+        lastErr = new Error(`${provider}-${r.status}`);
+        if (r.status === 401 || r.status === 429 || r.status === 402) continue;
+        throw lastErr;
+      }
+      return { stream: streamFromUpstream(r.body, provider, model), provider, model };
+    } catch (e) {
+      lastErr = e;
+      if (signal?.aborted) throw e;
+    }
+  }
+  throw lastErr || new Error(`${provider}-failed`);
+}
+
+async function viaGemini(env, model, messages, images, useSearch, signal) {
+  const list = rotated(splitKeys(env.GEMINI_API_KEYS));
+  if (!list.length) throw new Error('no-keys-gemini');
+
+  const systemText = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
+  const convo = messages.filter((m) => m.role !== 'system');
+  const lastUserIdx = convo.map((m) => m.role).lastIndexOf('user');
+  const contents = convo.map((m, idx) => {
+    const parts = [{ text: m.content }];
+    if (idx === lastUserIdx && images.length) {
+      for (const dataUrl of images) {
+        const match = IMAGE_DATA_URL.exec(dataUrl);
+        if (match) parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+      }
+    }
+    return { role: m.role === 'assistant' ? 'model' : 'user', parts };
+  });
+
+  const body = {
+    contents,
+    ...(systemText ? { systemInstruction: { parts: [{ text: systemText }] } } : {}),
+    generationConfig: { maxOutputTokens: 2048 },
+    ...(useSearch ? { tools: [{ google_search: {} }] } : {}),
+  };
+
+  let lastErr = null;
+  for (const key of list) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(key)}`;
+      const r = await fetch(url, {
+        method: 'POST',
+        signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!r.ok || !r.body) {
+        lastErr = new Error(`gemini-${r.status}`);
+        // If search tool rejected, retry without tools on same key.
+        if (useSearch && r.status === 400) {
+          const fallbackBody = { ...body };
+          delete fallbackBody.tools;
+          const r2 = await fetch(url, {
+            method: 'POST',
+            signal,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(fallbackBody),
+          });
+          if (r2.ok && r2.body) {
+            return { stream: streamFromUpstream(r2.body, 'gemini', model), provider: 'gemini', model };
+          }
+        }
+        if (r.status === 401 || r.status === 403 || r.status === 429) continue;
+        throw lastErr;
+      }
+      return {
+        stream: streamFromUpstream(r.body, 'gemini', model, useSearch ? { webSearch: true } : {}),
+        provider: 'gemini',
+        model,
+      };
+    } catch (e) {
+      lastErr = e;
+      if (signal?.aborted) throw e;
+    }
+  }
+  throw lastErr || new Error('gemini-failed');
+}
+
+async function viaCohere(env, model, messages, signal) {
+  const list = rotated(splitKeys(env.COHERE_API_KEYS));
+  if (!list.length) throw new Error('no-keys-cohere');
+  let lastErr = null;
+  for (const key of list) {
+    try {
+      const r = await fetch('https://api.cohere.com/v2/chat', {
+        method: 'POST',
+        signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${key}`,
+        },
+        body: JSON.stringify({ model, messages, stream: true, max_tokens: 2048 }),
+      });
+      if (!r.ok || !r.body) {
+        lastErr = new Error(`cohere-${r.status}`);
+        if (r.status === 401 || r.status === 429) continue;
+        throw lastErr;
+      }
+      return { stream: streamFromUpstream(r.body, 'cohere', model), provider: 'cohere', model };
+    } catch (e) {
+      lastErr = e;
+      if (signal?.aborted) throw e;
+    }
+  }
+  throw lastErr || new Error('cohere-failed');
+}
+
+async function viaWorkersAIBinding(env, messages, images) {
   if (!env.AI?.run) throw new Error('no-binding');
   if (images.length) {
-    // Workers AI vision tutorial: pass the chat messages and a data-URL image.
     const res = await env.AI.run(VISION_MODEL, { messages, image: images[0], stream: true });
     if (res && typeof res.getReader === 'function') {
       return { stream: streamFromUpstream(res, 'workers-ai', VISION_MODEL), provider: 'workers-ai' };
@@ -323,7 +476,6 @@ async function viaWorkersAIBinding(env, messages, images, signal) {
     return { stream: streamFromText(text, 'workers-ai', VISION_MODEL), provider: 'workers-ai' };
   }
   const res = await env.AI.run(TEXT_MODEL, { messages, stream: true });
-  // Binding with stream:true returns a ReadableStream of SSE bytes
   if (res && typeof res.getReader === 'function') {
     return { stream: streamFromUpstream(res, 'workers-ai', TEXT_MODEL), provider: 'workers-ai' };
   }
@@ -360,32 +512,101 @@ async function viaWorkersAIRest(env, messages, images, signal) {
   return { stream: streamFromUpstream(r.body, 'workers-ai', TEXT_MODEL), provider: 'workers-ai' };
 }
 
-async function viaPollinations(messages, images, signal) {
-  // Pollinations OpenAI-compatible, anonymous tier (rate-limited). Server-side
-  // fetch avoids CORS/CSP issues and keeps the browser origin strict.
-  const content = [];
-  const lastUserIdx = messages.map((m) => m.role).lastIndexOf('user');
-  messages.forEach((m, idx) => {
-    if (idx !== lastUserIdx || !images.length) {
-      content.push({ role: m.role, content: m.content });
-    } else {
-      content.push({
-        role: 'user',
-        content: [{ type: 'text', text: m.content }, ...images.map((url) => ({ type: 'image_url', image_url: { url } }))],
-      });
+async function runTarget(target, env, messages, images, useSearch, signal) {
+  const sep = target.indexOf(':');
+  const provider = sep > 0 ? target.slice(0, sep) : 'cf';
+  const model = sep > 0 ? target.slice(sep + 1) : target;
+
+  if (provider === 'gemini') {
+    return viaGemini(env, model, messages, images, useSearch, signal);
+  }
+  if (provider === 'groq') {
+    return viaOpenAiCompat({
+      endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+      keys: splitKeys(env.GROQ_API_KEYS),
+      provider: 'groq',
+      model,
+      messages,
+      images: [],
+      signal,
+      extraHeaders: { 'User-Agent': 'YamixAI/2.0' },
+    });
+  }
+  if (provider === 'poll') {
+    return viaOpenAiCompat({
+      endpoint: 'https://gen.pollinations.ai/v1/chat/completions',
+      keys: splitKeys(env.POLLINATIONS_API_KEYS),
+      provider: 'pollinations',
+      model,
+      messages,
+      images,
+      signal,
+    });
+  }
+  if (provider === 'cohere') {
+    return viaCohere(env, model, messages, signal);
+  }
+  if (provider === 'openrouter') {
+    return viaOpenAiCompat({
+      endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+      keys: splitKeys(env.OPENROUTER_API_KEYS),
+      provider: 'openrouter',
+      model,
+      messages,
+      images,
+      signal,
+      extraHeaders: { 'HTTP-Referer': 'https://yamix-ai.pages.dev', 'X-Title': 'Yamix AI' },
+    });
+  }
+  if (provider === 'kilo') {
+    return viaOpenAiCompat({
+      endpoint: 'https://api.kilo.ai/api/gateway/chat/completions',
+      keys: splitKeys(env.KILO_API_KEYS),
+      provider: 'kilo',
+      model,
+      messages,
+      images,
+      signal,
+    });
+  }
+  return viaWorkersAIBinding(env, messages, images);
+}
+
+function buildRouteChain(requestedModel, lastUserText, images, env) {
+  const hasExternalKeys = Boolean(
+    env.GEMINI_API_KEYS ||
+    env.GROQ_API_KEYS ||
+    env.POLLINATIONS_API_KEYS ||
+    env.COHERE_API_KEYS ||
+    env.OPENROUTER_API_KEYS ||
+    env.KILO_API_KEYS
+  );
+  // Preserve direct Workers AI behavior in minimal environments without external keys.
+  if (!hasExternalKeys) {
+    return ['cf:default'];
+  }
+
+  const req = String(requestedModel || 'auto').trim();
+  const isCode = req === 'auto-code' || CODE_QUERY_RE.test(lastUserText);
+  const base = isCode ? AUTO_CODE_CHAIN : AUTO_TEXT_CHAIN;
+
+  if (images.length) {
+    const visionPreferred = [
+      'gemini:gemini-2.5-flash',
+      'gemini:gemini-3-flash-preview',
+      'poll:moonshotai/kimi-k3.1-pro',
+      'cf:default',
+    ];
+    if (req.startsWith('gemini:') || req.startsWith('poll:')) {
+      return [req, ...visionPreferred.filter((x) => x !== req)];
     }
-  });
-  const r = await fetch('https://text.pollinations.ai/openai', {
-    method: 'POST',
-    signal,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: 'openai', messages: content }),
-  });
-  if (!r.ok) throw new Error(`pollinations-${r.status}`);
-  const j = await r.json().catch(() => ({}));
-  const text = j?.choices?.[0]?.message?.content || '';
-  if (!text) throw new Error('empty-pollinations');
-  return { stream: streamFromText(text, 'pollinations', 'openai') };
+    return visionPreferred;
+  }
+
+  if (req && req !== 'auto' && req !== 'auto-code' && req.includes(':')) {
+    return [req, ...base.filter((x) => x !== req)];
+  }
+  return [...base];
 }
 
 async function readBoundedBody(request) {
@@ -429,10 +650,15 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      cascade: ['workers-ai-binding', 'workers-ai-rest', 'pollinations'],
-      capabilities: {
+      version: '2.0.0',
+      providers: {
+        gemini: splitKeys(env.GEMINI_API_KEYS).length,
+        groq: splitKeys(env.GROQ_API_KEYS).length,
+        cohere: splitKeys(env.COHERE_API_KEYS).length,
+        pollinations: splitKeys(env.POLLINATIONS_API_KEYS).length,
+        openrouter: splitKeys(env.OPENROUTER_API_KEYS).length,
+        kilo: splitKeys(env.KILO_API_KEYS).length,
         workersAiBinding: Boolean(env.AI?.run),
-        workersAiRest: Boolean((env.CF_AI_TOKEN || env.CLOUDFLARE_API_TOKEN) && (env.CF_ACCOUNT_ID || env.CLOUDFLARE_ACCOUNT_ID)),
       },
       models: { text: TEXT_MODEL, vision: VISION_MODEL },
     });
@@ -461,29 +687,40 @@ export async function onRequest(context) {
   }
   if (messages.length < 2) return json({ error: 'Empty message', code: 'empty' }, 400);
 
+  const lastUserText = [...messages].reverse().find((m) => m.role === 'user')?.content || '';
+  const useSearch = !images.length && WEB_QUERY_RE.test(lastUserText);
+
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort();
   request.signal?.addEventListener('abort', onAbort, { once: true });
 
-  const attempts = [
-    () => viaWorkersAIBinding(env, messages, images, ctrl.signal),
-    () => viaWorkersAIRest(env, messages, images, ctrl.signal),
-    () => viaPollinations(messages, images, ctrl.signal),
-  ];
-
+  const chain = buildRouteChain(input.model, lastUserText, images, env);
   let lastErr = null;
-  for (const attempt of attempts) {
+
+  for (const target of chain) {
     try {
-      const { stream } = await attempt();
+      const { stream } = await runTarget(target, env, messages, images, useSearch, ctrl.signal);
       return new Response(stream, { headers: sseHeaders() });
     } catch (e) {
       lastErr = e;
       if (ctrl.signal.aborted) break;
-      // try next provider
     }
   }
+
+  // Last-resort Workers AI REST fallback
+  try {
+    const { stream } = await viaWorkersAIRest(env, messages, images, ctrl.signal);
+    return new Response(stream, { headers: sseHeaders() });
+  } catch (e) {
+    lastErr = e || lastErr;
+  }
+
   return json(
-    { error: 'Все провайдеры временно недоступны. Попробуйте ещё раз или используйте офлайн-команды.', code: 'all_providers_failed', detail: String(lastErr?.message || lastErr || '').slice(0, 200) },
+    {
+      error: 'Все провайдеры временно недоступны. Попробуйте ещё раз.',
+      code: 'all_providers_failed',
+      detail: String(lastErr?.message || lastErr || '').slice(0, 200),
+    },
     502
   );
 }

@@ -52,6 +52,7 @@ const DEFAULT_PREFS = {
   compressImages: true,
   autoScroll: true,
   enterToSend: false,
+  selectedModel: 'auto',
   displayName: '',
   about: '',
   voiceLang: 0,
