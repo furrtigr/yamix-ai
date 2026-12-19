@@ -87,13 +87,80 @@ export const PROVIDER_LIMITS = [
     name: 'CF Workers AI',
     windowType: 'day',
     limitPerKey: 10000,
+    requestEquivalent: 400,
     unitRu: 'нейрон.',
     unitEn: 'neurons',
-    rateLabelRu: '10 000 нейрон./день (резерв)',
-    rateLabelEn: '10,000 neurons/day (fallback)',
+    rateLabelRu: '10 000 нейрон./день (~400 запр., резерв)',
+    rateLabelEn: '10,000 neurons/day (~400 req, fallback)',
     defaultKeys: 1,
   },
 ];
+
+// Smooth HSL/RGB color interpolation:
+// 100% green (#22c55e) -> 50% yellow (#eab308) -> 25% orange (#f97316) -> <=5% red (#ef4444)
+export function getQuotaColor(remainingPct) {
+  const p = Math.max(0, Math.min(100, Number(remainingPct) || 0));
+  const stops = [
+    [5, [239, 68, 68]],
+    [25, [249, 115, 22]],
+    [50, [234, 179, 8]],
+    [100, [34, 197, 94]],
+  ];
+  if (p <= stops[0][0]) return '#ef4444';
+  if (p >= stops[stops.length - 1][0]) return '#22c55e';
+  for (let i = 0; i < stops.length - 1; i++) {
+    const [x0, c0] = stops[i];
+    const [x1, c1] = stops[i + 1];
+    if (p >= x0 && p <= x1) {
+      const t = (p - x0) / (x1 - x0);
+      const r = Math.round(c0[0] + (c1[0] - c0[0]) * t);
+      const g = Math.round(c0[1] + (c1[1] - c0[1]) * t);
+      const b = Math.round(c0[2] + (c1[2] - c0[2]) * t);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+  }
+  return '#22c55e';
+}
+
+export function buildGaugeSvg(remainingPct, size = 34) {
+  const p = Math.max(0, Math.min(100, Math.round(Number(remainingPct) || 0)));
+  const color = getQuotaColor(p);
+  // 220-degree speedometer arc centered at (24, 26), radius 16
+  const cx = 24;
+  const cy = 26;
+  const r = 16.5;
+  const startDeg = 160;
+  const sweepDeg = 220;
+  const polar = (deg) => {
+    const rad = (deg * Math.PI) / 180;
+    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+  };
+  const arcPath = (endDeg) => {
+    const [x1, y1] = polar(startDeg);
+    const [x2, y2] = polar(endDeg);
+    const large = endDeg - startDeg > 180 ? 1 : 0;
+    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  };
+  const trackD = arcPath(startDeg + sweepDeg);
+  const valDeg = startDeg + (sweepDeg * p) / 100;
+  const valD = p > 0 ? arcPath(Math.min(startDeg + sweepDeg, Math.max(startDeg + 1, valDeg))) : '';
+  const height = Math.round((size * 38) / 48);
+
+  return (
+    `<svg class="quota-gauge-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 38" width="${size}" height="${height}" aria-hidden="true">` +
+    `<defs>` +
+    `<linearGradient id="qgTrack" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="rgba(255,255,255,0.20)"/>` +
+    `<stop offset="100%" stop-color="rgba(255,255,255,0.06)"/>` +
+    `</linearGradient>` +
+    `</defs>` +
+    `<path d="${trackD}" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="6.5" stroke-linecap="round"/>` +
+    `<path d="${trackD}" fill="none" stroke="url(#qgTrack)" stroke-width="4.4" stroke-linecap="round"/>` +
+    (valD ? `<path d="${valD}" fill="none" stroke="${color}" stroke-width="4.4" stroke-linecap="round" style="transition:all 260ms ease"/>` : '') +
+    `<text x="24" y="29" text-anchor="middle" fill="${color}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11.5" font-weight="700">${p}</text>` +
+    `</svg>`
+  );
+}
 
 function getWindowKey(windowType, now = new Date()) {
   const y = now.getUTCFullYear();
@@ -273,15 +340,30 @@ export function createUsageTracker() {
       const effectiveKeys = meta.sharedAccount ? 1 : Math.max(1, serverCount);
       const limit = meta.limitPerKey * effectiveKeys;
       const resetMs = getMsUntilReset(meta.windowType, now);
+      const pct = Math.min(100, limit > 0 ? Math.round((used / limit) * 100) : 0);
+      const remaining = Math.max(0, limit - used);
+      const remainingPct = Math.max(0, Math.min(100, limit > 0 ? Math.round((remaining / limit) * 100) : 0));
+      const reqTotal = meta.requestEquivalent ? meta.requestEquivalent * effectiveKeys : limit;
+      const reqUsed = meta.requestEquivalent ? Math.min(reqTotal, Math.round(used / 25)) : Math.min(reqTotal, used);
       return {
         ...meta,
         keys: serverCount,
         used,
         limit,
+        remaining,
         resetMs,
-        pct: Math.min(100, limit > 0 ? Math.round((used / limit) * 100) : 0),
+        pct,
+        remainingPct,
+        color: getQuotaColor(remainingPct),
+        reqTotal,
+        reqUsed,
       };
     });
+
+    const totalLimit = providers.reduce((s, p) => s + p.reqTotal, 0);
+    const totalUsed = providers.reduce((s, p) => s + p.reqUsed, 0);
+    const totalRemaining = Math.max(0, totalLimit - totalUsed);
+    const totalRemainingPct = totalLimit > 0 ? Math.max(0, Math.min(100, Math.round((totalRemaining / totalLimit) * 100))) : 100;
 
     return {
       messages: state.messages,
@@ -290,8 +372,26 @@ export function createUsageTracker() {
       toolCalls: state.toolCalls,
       lastRequestBytes: state.lastRequestBytes,
       maxRequestBytes: MAX_REQUEST_BYTES,
+      totalLimit,
+      totalUsed,
+      totalRemaining,
+      totalRemainingPct,
+      totalColor: getQuotaColor(totalRemainingPct),
       providers,
     };
+  }
+
+  function getModelRemainingPct(modelId) {
+    if (!modelId || modelId === 'auto' || modelId === 'auto-code' || modelId === 'auto-image') {
+      return getSnapshot().totalRemainingPct;
+    }
+    const raw = String(modelId);
+    let pid = 'pollinations';
+    if (raw.startsWith('img:cf/')) pid = 'workers-ai';
+    else if (raw.startsWith('img:')) pid = 'pollinations';
+    else if (raw.includes(':')) pid = normalizeProviderId(raw.split(':')[0]);
+    const found = getSnapshot().providers.find((p) => p.id === pid);
+    return found ? found.remainingPct : 100;
   }
 
   function subscribe(fn) {
@@ -307,6 +407,7 @@ export function createUsageTracker() {
     resetStats,
     refreshServerHealth,
     getSnapshot,
+    getModelRemainingPct,
     subscribe,
   };
 }

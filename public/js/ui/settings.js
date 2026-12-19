@@ -2,7 +2,7 @@
 
 import { $, el, svg, formatBytes, downloadTextFile, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { savingsPercent } from '../utils/media.js';
-import { formatCountdown } from '../usage-tracker.js';
+import { formatCountdown, buildGaugeSvg, getQuotaColor } from '../usage-tracker.js';
 import { askConfirm } from '../utils/dialog.js';
 import { attachSheetSwipeDismiss } from './text-actions.js';
 import {
@@ -487,16 +487,23 @@ export function createSettings({ store, usageTracker = null, onAfterClear, onAft
     if (!usageTracker) return;
     const isEn = store.getPrefs().lang === 'en';
     const snap = usageTracker.getSnapshot();
-    const usage = store.getStats();
 
-    $('#statAiMessages')?.replaceChildren(document.createTextNode(String(snap.messages)));
-    $('#statImageUploads')?.replaceChildren(document.createTextNode(String(snap.imageUploads)));
-    $('#statFileUploads')?.replaceChildren(document.createTextNode(String(snap.fileUploads)));
-    $('#statToolCalls')?.replaceChildren(document.createTextNode(String(snap.toolCalls)));
-    $('#statChatStorage')?.replaceChildren(document.createTextNode(formatBytes(usage.storageBytes)));
-    $('#statRequestSize')?.replaceChildren(
-      document.createTextNode(`${formatBytes(snap.lastRequestBytes)} / 2.5 ${isEn ? 'MB' : 'МБ'}`)
-    );
+    // Render hero total quota speedometer card
+    const totalGauge = $('#totalQuotaGauge');
+    if (totalGauge) totalGauge.innerHTML = buildGaugeSvg(snap.totalRemainingPct, 74);
+    const totalVal = $('#totalQuotaValue');
+    if (totalVal) {
+      totalVal.textContent = `${snap.totalRemainingPct}%`;
+      totalVal.style.color = getQuotaColor(snap.totalRemainingPct);
+    }
+    const totalDetail = $('#totalQuotaDetail');
+    if (totalDetail) {
+      totalDetail.textContent = isEn
+        ? `${snap.totalRemaining.toLocaleString('en-US')} / ${snap.totalLimit.toLocaleString('en-US')} requests left`
+        : `${snap.totalRemaining.toLocaleString('ru-RU')} / ${snap.totalLimit.toLocaleString('ru-RU')} запр. осталось`;
+    }
+    const totalTitle = $('#totalQuotaTitle');
+    if (totalTitle) totalTitle.textContent = isEn ? 'Total quota' : 'Общая квота';
 
     const list = $('#providerLimitsList');
     if (list) {
@@ -507,12 +514,16 @@ export function createSettings({ store, usageTracker = null, onAfterClear, onAft
           ? (p.keys ? 'binding' : 'off')
           : `${p.keys} ${isEn ? (p.keys === 1 ? 'key' : 'keys') : (p.keys === 1 ? 'ключ' : p.keys < 5 ? 'ключа' : 'ключей')}`;
         const usedText = unit
-          ? `${p.used.toLocaleString('ru-RU')} / ${p.limit.toLocaleString('ru-RU')} ${unit}`
-          : `${p.used.toLocaleString('ru-RU')} / ${p.limit.toLocaleString('ru-RU')}`;
+          ? `${p.remaining.toLocaleString('ru-RU')} / ${p.limit.toLocaleString('ru-RU')} ${unit}`
+          : `${p.remaining.toLocaleString('ru-RU')} / ${p.limit.toLocaleString('ru-RU')}`;
         const resetStr = formatCountdown(p.resetMs, isEn);
 
-        const barFill = el('i', { class: p.pct >= 80 ? 'is-high' : '' });
-        barFill.style.width = `${p.used > 0 ? Math.max(3, p.pct) : 0}%`;
+        const barFill = el('i');
+        barFill.style.width = `${p.remainingPct}%`;
+        barFill.style.background = p.color;
+
+        const pctBadge = el('span', { class: 'provider-limit-pct', text: `${p.remainingPct}%` });
+        pctBadge.style.color = p.color;
 
         list.appendChild(
           el(
@@ -522,7 +533,7 @@ export function createSettings({ store, usageTracker = null, onAfterClear, onAft
               'div',
               { class: 'provider-limit-head' },
               el('strong', { text: p.name }),
-              el('span', { class: 'provider-limit-keys', text: keyLabel })
+              el('div', { class: 'provider-limit-head-right' }, pctBadge, el('span', { class: 'provider-limit-keys', text: keyLabel }))
             ),
             el('div', { class: 'provider-limit-bar' }, barFill),
             el(
@@ -546,18 +557,10 @@ export function createSettings({ store, usageTracker = null, onAfterClear, onAft
       updatedEl.textContent = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')}:${String(now.getUTCSeconds()).padStart(2, '0')} UTC`;
     }
 
-    const labels = {
-      limitsTypesLabel: isEn ? 'Operation limits' : 'Лимиты операций',
-      resetUsageStatsBtn: isEn ? 'Reset stats' : 'Сбросить статистику',
-      limitsResetNote: isEn
-        ? 'Stats persist across reloads. Resetting stats never deletes chats.'
-        : 'Статистика сохраняется между перезагрузками. Сброс статистики не удаляет переписки.',
-      providerLimitsLabel: isEn ? 'Provider limits (live)' : 'Лимиты провайдеров (live)',
-    };
-    for (const [id, text] of Object.entries(labels)) {
-      const node = document.getElementById(id);
-      if (node) node.textContent = text;
-    }
+    const resetBtn = document.getElementById('resetUsageStatsBtn');
+    if (resetBtn) resetBtn.textContent = isEn ? 'Reset' : 'Сбросить';
+    const provLabel = document.getElementById('providerLimitsLabel');
+    if (provLabel) provLabel.textContent = isEn ? 'Provider limits (live)' : 'Лимиты провайдеров (live)';
   }
 
   function startLimitsTicker() {
@@ -919,6 +922,10 @@ export function createSettings({ store, usageTracker = null, onAfterClear, onAft
 
   return {
     setOpen,
+    openTab: (tab) => {
+      switchTab(tab);
+      setOpen(true);
+    },
     isOpen: () => open,
     isCropperOpen: () => avatarCropper.isOpen(),
     closeCropper: () => avatarCropper.close(),

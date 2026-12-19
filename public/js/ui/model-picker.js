@@ -4,6 +4,7 @@
 
 import { $, el, svg, haptic, setAnimatedVisibility } from '../utils/dom.js';
 import { MAX_ROUTER, MODEL_TABS, MODEL_CATALOG, findModelById } from '../models.js';
+import { getQuotaColor } from '../usage-tracker.js';
 import { attachSheetSwipeDismiss } from './text-actions.js';
 
 function rawSvg(viewBox, inner, size = 20) {
@@ -234,7 +235,7 @@ function createCapIcon(cap) {
   ], 15);
 }
 
-export function createModelPicker({ store, onSelect }) {
+export function createModelPicker({ store, usageTracker = null, onSelect }) {
   const sheet = $('#modelSheet');
   const backdrop = $('#modelSheetBackdrop');
   const handle = sheet?.querySelector('.sheet-handle');
@@ -280,6 +281,9 @@ export function createModelPicker({ store, onSelect }) {
     if (maxSlot) {
       maxSlot.textContent = '';
       const isMaxSelected = selectedId === 'auto';
+      const maxPct = usageTracker ? usageTracker.getSnapshot().totalRemainingPct : 100;
+      const maxPctEl = el('span', { class: 'model-quota-pill', text: `${maxPct}%` });
+      maxPctEl.style.color = getQuotaColor(maxPct);
       maxSlot.appendChild(
         el(
           'button',
@@ -300,6 +304,7 @@ export function createModelPicker({ store, onSelect }) {
               text: isEn ? 'Auto: text, code, web & images' : 'Авто: текст, код, веб и фото',
             })
           ),
+          maxPctEl,
           el('span', { class: 'model-router-badge', text: 'Router' })
         )
       );
@@ -336,6 +341,12 @@ export function createModelPicker({ store, onSelect }) {
         const iconWrap = el('span', { class: 'model-cap-icon', title: cap });
         iconWrap.appendChild(createCapIcon(cap));
         right.appendChild(iconWrap);
+      }
+      if (usageTracker) {
+        const pct = usageTracker.getModelRemainingPct(m.id);
+        const pctEl = el('span', { class: 'model-quota-pill', text: `${pct}%` });
+        pctEl.style.color = getQuotaColor(pct);
+        right.appendChild(pctEl);
       }
 
       listEl.appendChild(
@@ -408,6 +419,10 @@ export function createModelPicker({ store, onSelect }) {
     (opts) => close(opts),
     backdrop
   );
+
+  usageTracker?.subscribe?.(() => {
+    if (open) render();
+  });
 
   syncTrigger();
 

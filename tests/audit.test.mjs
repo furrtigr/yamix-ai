@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">2\.4\.2</);
+  assert.match(html, /id="appVersion">2\.5\.0</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -509,4 +509,27 @@ test("v2.4.1 adds edge rate limiting on /api/chat and /api/image, live usage tra
   assert.ok(fs.existsSync("docs/AUDIT.md"));
   assert.ok(!fs.existsSync("AUDIT.md"));
   assert.ok(!fs.existsSync("public/assets/yamix-logo-dark.webp"));
+});
+
+test("v2.5.0 adds volumetric speedometer quota gauge, removes operation limits table, and shows per-model percentages", async () => {
+  const { getQuotaColor, buildGaugeSvg, createUsageTracker } = await import("../public/js/usage-tracker.js");
+  assert.equal(getQuotaColor(100), "#22c55e");
+  assert.equal(getQuotaColor(50), "rgb(234, 179, 8)");
+  assert.equal(getQuotaColor(25), "rgb(249, 115, 22)");
+  assert.equal(getQuotaColor(5), "#ef4444");
+  const svgStr = buildGaugeSvg(78, 36);
+  assert.match(svgStr, /<svg/);
+  assert.match(svgStr, />78</);
+
+  const tracker = createUsageTracker();
+  const snap = tracker.getSnapshot();
+  assert.equal(snap.totalRemainingPct, 100);
+  assert.ok(snap.totalLimit > 15000);
+  assert.equal(tracker.getModelRemainingPct("gemini:gemini-2.5-flash"), 100);
+
+  const html = fs.readFileSync("public/index.html", "utf8");
+  assert.doesNotMatch(html, /id="limitsTableCard"/);
+  assert.match(html, /id="quotaGaugeBtn"/);
+  assert.match(html, /id="totalQuotaGauge"/);
+  assert.match(html, /id="modelSheet"/);
 });

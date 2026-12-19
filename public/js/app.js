@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v2.4.2';
+window.__YAMIX_UI__ = 'yamix-ui-v2.5.0';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -16,7 +16,7 @@ import { createChatSearch } from './ui/search.js';
 import { createSidebar } from './ui/sidebar.js';
 import { createSettings } from './ui/settings.js';
 import { findModelById, isImageModel, isImagePrompt } from './models.js';
-import { createUsageTracker } from './usage-tracker.js';
+import { createUsageTracker, buildGaugeSvg, getQuotaColor } from './usage-tracker.js';
 import { tryLocal } from './local-engine.js';
 import { streamChat, generateImage, blobToDataUrl } from './chat-api.js';
 
@@ -673,7 +673,29 @@ const TEXT_ACTION_PROMPTS = {
   longer: (isEn) => (isEn ? 'Expand your previous message with more useful detail and examples.' : 'Сделай свой предыдущий ответ подробнее, добавь полезные детали и примеры.'),
 };
 
-const modelPicker = createModelPicker({ store });
+const modelPicker = createModelPicker({
+  store,
+  usageTracker,
+  onSelect: () => renderComposerGauge(),
+});
+
+const quotaGaugeBtn = $('#quotaGaugeBtn');
+function renderComposerGauge() {
+  if (!quotaGaugeBtn) return;
+  const selectedId = store.getPrefs().selectedModel || 'auto';
+  const pct = usageTracker.getModelRemainingPct(selectedId);
+  quotaGaugeBtn.innerHTML = buildGaugeSvg(pct, 36);
+  const color = getQuotaColor(pct);
+  quotaGaugeBtn.setAttribute('aria-label', `Остаток квоты ${pct}%`);
+  quotaGaugeBtn.style.setProperty('--gauge-color', color);
+}
+quotaGaugeBtn?.addEventListener('click', () => {
+  haptic(6);
+  settings.openTab('limits');
+});
+usageTracker.subscribe(() => renderComposerGauge());
+renderComposerGauge();
+usageTracker.refreshServerHealth();
 
 const textActionsSheet = createTextActionsSheet({
   store,
