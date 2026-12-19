@@ -1,0 +1,147 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { tryLocal } from '../public/js/local-engine.js';
+import { streamChat } from '../public/js/chat-api.js';
+import { onRequest } from '../functions/api/chat.js';
+
+const encoder = new TextEncoder();
+
+function makeRequest(body) {
+  return new Request('https://yamix.test/api/chat', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+}
+
+function sse(value) {
+  return encoder.encode(`data: ${JSON.stringify(value)}\n\n`);
+}
+
+function upstreamStream(values) {
+  return new ReadableStream({
+    start(controller) {
+      for (const value of values) controller.enqueue(sse(value));
+      controller.close();
+    },
+  });
+}
+
+async function callGateway(input, run) {
+  const response = await onRequest({
+    request: makeRequest(input),
+    env: { AI: { run } },
+  });
+  return { response, body: await response.text() };
+}
+
+test('local arithmetic handles whitespace, powers, and balanced parentheses', () => {
+  assert.equal(tryLocal('2 + 2'), '**2 + 2 = 4**');
+  assert.equal(tryLocal('2^3'), '**2^3 = 8**');
+  assert.equal(tryLocal('2^3^2'), '**2^3^2 = 512**');
+  assert.equal(tryLocal('-2^2'), '**-2^2 = -4**');
+  assert.equal(tryLocal('(1+2)'), '**(1+2) = 3**');
+  assert.equal(tryLocal('(1+2'), null);
+  assert.equal(tryLocal('1+2)'), null);
+  assert.equal(tryLocal('10/0'), null);
+});
+
+test('gateway enforces the body limit even without content-length', async () => {
+  let called = false;
+  const { response } = await callGateway(
+    { messages: [{ role: 'user', content: 'x'.repeat(2_600_000) }] },
+    async () => { called = true; return { response: 'should not run' }; },
+  );
+  assert.equal(response.status, 413);
+  assert.equal(called, false);
+});
+
+test('gateway normalizes text content parts instead of stringifying objects', async () => {
+  let upstreamInput;
+  const { response } = await callGateway(
+    { messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }] },
+    async (_model, input) => { upstreamInput = input; return { response: 'ok' }; },
+  );
+  assert.equal(response.status, 200);
+  assert.equal(upstreamInput.messages.at(-1).content, 'hello');
+});
+
+test('gateway emits upstream stream errors explicitly', async () => {
+  const { body } = await callGateway(
+    { messages: [{ role: 'user', content: 'hello' }] },
+    async () => upstreamStream([{ error: { message: 'upstream failed' } }]),
+  );
+  assert.match(body, /"error":"upstream failed"/);
+  assert.match(body, /"done":true/);
+});
+
+test('gateway extracts images embedded in the last user content array', async () => {
+  let upstreamInput;
+  const image = 'data:image/png;base64,aGVsbG8=';
+  const { response } = await callGateway(
+    { messages: [{ role: 'user', content: [{ type: 'text', text: 'describe' }, { type: 'image_url', image_url: { url: image } }] }] },
+    async (_model, input) => { upstreamInput = input; return { response: 'ok' }; },
+  );
+  assert.equal(response.status, 200);
+  assert.equal(upstreamInput.image, image);
+  assert.equal(upstreamInput.stream, true);
+  assert.equal(upstreamInput.messages.at(-1).content, 'describe');
+});
+
+test('client parses split SSE chunks and a final event without newline', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const chunks = [
+    'data: {"delta":"Hel',
+    'lo"}\n\nda',
+    'ta: {"done":true,"provider":"test"}',
+  ];
+  globalThis.fetch = async () => new Response(new ReadableStream({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      controller.close();
+    },
+  }), { status: 200 });
+  const deltas = [];
+  const result = await streamChat({ messages: [], onDelta: (delta) => deltas.push(delta) });
+  assert.equal(result.text, 'Hello');
+  assert.equal(result.provider, 'test');
+  assert.deepEqual(deltas, ['Hello']);
+});
+
+test('client treats a stream without a done event as interrupted', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => new Response('data: {"delta":"partial"}\n\n', { status: 200 });
+  await assert.rejects(
+    streamChat({ messages: [] }),
+    (error) => error.status === 502 && error.code === 'stream_error',
+  );
+});
+
+test('client preserves HTTP status and code for retry decisions', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => new Response(
+    JSON.stringify({ error: 'Bad request', code: 'bad_request' }),
+    { status: 400, headers: { 'content-type': 'application/json' } },
+  );
+  await assert.rejects(
+    streamChat({ messages: [] }),
+    (error) => error.status === 400 && error.code === 'bad_request',
+  );
+});
+
+test('client rejects an SSE done event containing an error', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => new Response(
+    'data: {"done":true,"error":"stream failed"}\n\n',
+    { status: 200 },
+  );
+  await assert.rejects(
+    streamChat({ messages: [] }),
+    (error) => error.status === 502 && error.code === 'stream_error',
+  );
+});

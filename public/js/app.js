@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.18)
+// Yamix AI — Thin Orchestrator (UI v1.0.19)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.18';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.19';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { createStore } from './store.js';
@@ -309,6 +309,12 @@ function wait(ms, signal) {
 
 // Human, Russian-first failure text: never leak raw "Failed to fetch" / HTTP codes.
 function describeFailure(err) {
+  if (err?.code === 'unsupported_image') {
+    return 'Поддерживаются только JPEG, PNG или WebP изображения в пределах лимита размера.';
+  }
+  if (err?.code === 'too_large') {
+    return 'Вложение слишком большое. Уменьшите его размер и повторите запрос.';
+  }
   const raw = String(err?.message || err || '').slice(0, 200).trim();
   if (/[А-Яа-яЁё]/.test(raw)) return raw; // gateway errors are already human
   if (/failed to fetch|networkerror|load failed|fetch failed/i.test(raw)) {
@@ -369,6 +375,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
         let content = m.text || '';
         for (const a of m.attachments || []) {
           if (a.textSnippet) content += `\n\n[Файл ${a.name}: ${a.textSnippet.slice(0, 5000)}]`;
+          else if (a.kind === 'audio') content += `\n\n[Аудиозапись ${a.name}: текст не распознан]`;
         }
         return { role: m.role, content };
       });
@@ -376,6 +383,8 @@ async function generateForUser(chat, userMsg, storedAttachments) {
     for (const a of storedAttachments) {
       if (a.kind === 'file') {
         userContent += `\n\n[Вложение: ${a.name}]${a.textSnippet ? `\n${a.textSnippet.slice(0, 5000)}` : ' (содержимое этого формата не извлечено)'}`;
+      } else if (a.kind === 'audio') {
+        userContent += `\n\n[Аудиозапись: ${a.name}. Распознавание аудио пока недоступно, содержание не передано.]`;
       }
     }
     const messages = [...prior, { role: 'user', content: userContent || (storedAttachments.some((a) => a.kind === 'image') ? 'Опиши загруженное изображение.' : 'Проанализируй вложение.') }];
@@ -418,7 +427,8 @@ async function generateForUser(chat, userMsg, storedAttachments) {
       } catch (err) {
         lastError = err;
         if (controller.signal.aborted || err?.name === 'AbortError') throw err;
-        const retryable = !/^HTTP 4(?!08|29)/.test(err.message || '');
+        const status = Number(err?.status || 0);
+        const retryable = !status || status === 408 || status === 429 || status >= 500;
         if (attempt >= 2 || !retryable) break;
         await wait(attempt === 0 ? 350 : 900, controller.signal);
       }
@@ -479,6 +489,10 @@ async function handleSend({ text, attachments }) {
       size: att.size, originalSize: att.originalSize, width: att.width, height: att.height,
       compressed: att.compressed, textSnippet: att.textSnippet, truncated: att.truncated,
     });
+  }
+
+  if (storedAttachments.some((a) => a.kind === 'audio')) {
+    showToast('Аудиозапись сохранена; распознавание аудио пока недоступно');
   }
 
   const userMsg = {

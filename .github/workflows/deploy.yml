@@ -37,10 +37,13 @@ jobs:
         run: |
           set -euo pipefail
           node --check --input-type=module < public/sw.js
-          for f in $(find public/js -name '*.js' | sort); do
+          for f in $(find public/js functions -name '*.js' | sort); do
             node --check --input-type=module < "$f"
           done
           echo "All JS modules passed syntax check."
+
+      - name: Run audit regression tests
+        run: node --test tests/*.test.mjs
 
       - name: Verify DOM IDs, Service Worker precache, and preloads
         run: |

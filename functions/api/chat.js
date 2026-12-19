@@ -13,6 +13,7 @@ const MAX_MESSAGES = 24;
 const MAX_CHARS_PER_MSG = 8000;
 const MAX_IMAGES = 3;
 const MAX_IMAGE_CHARS = 350_000; // per image data URL (~260KB binary)
+const IMAGE_DATA_URL = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
 
 const SYSTEM_PROMPT = [
   'Ты — Yamix AI, быстрый минималистичный мультимодальный мини-агент.',
@@ -23,6 +24,14 @@ const SYSTEM_PROMPT = [
   'Не упоминай провайдеров, модели и внутреннюю кухню, если не спросили.',
   'Если видишь изображение — опиши именно то, что на нём, без догадок.',
 ].join(' ');
+
+class HttpError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -48,16 +57,69 @@ function sseChunk(obj) {
   return `data: ${JSON.stringify(obj)}\n\n`;
 }
 
+function upstreamError(obj) {
+  const value = obj?.error || obj?.choices?.[0]?.error;
+  if (!value) return '';
+  if (typeof value === 'string') return value.slice(0, 200);
+  return String(value.message || value.code || 'Upstream error').slice(0, 200);
+}
+
+function upstreamDelta(obj) {
+  const delta =
+    obj?.choices?.[0]?.delta?.content ??
+    obj?.choices?.[0]?.message?.content ??
+    obj?.choices?.[0]?.text ??
+    obj?.response ??
+    '';
+  return typeof delta === 'string' ? delta : '';
+}
+
 // Convert any upstream SSE / JSON into our uniform stream:
 //   data: {"delta":"..."}  ...  data: {"done":true,"model":"...","provider":"..."}
+// Errors are emitted explicitly instead of being hidden as a successful empty stream.
 function streamFromUpstream(upstream, provider, model) {
   const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
   let buffer = '';
+  let reader = null;
+  let finished = false;
+  let sawDelta = false;
+
   return new ReadableStream({
     async start(controller) {
-      const enc = new TextEncoder();
-      const reader = upstream.getReader();
+      const finish = (extra = {}) => {
+        if (finished) return;
+        finished = true;
+        controller.enqueue(encoder.encode(sseChunk({ done: true, provider, model, ...extra })));
+        controller.close();
+      };
+      const send = (obj) => {
+        if (!finished) controller.enqueue(encoder.encode(sseChunk(obj)));
+      };
+      const handlePayload = (payload) => {
+        if (!payload || payload === '[DONE]' || finished) return;
+        let obj;
+        try { obj = JSON.parse(payload); } catch { return; }
+        const error = upstreamError(obj);
+        if (error) {
+          finish({ error });
+          return;
+        }
+        const delta = upstreamDelta(obj);
+        if (delta) {
+          sawDelta = true;
+          send({ delta });
+        }
+      };
+      const handleLine = (line) => {
+        const text = line.trim();
+        if (!text) return;
+        if (text.startsWith('data:')) handlePayload(text.slice(5).trim());
+        else if (text.startsWith('{')) handlePayload(text); // non-SSE JSON fallback
+      };
+
       try {
+        reader = upstream.getReader();
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
@@ -65,55 +127,76 @@ function streamFromUpstream(upstream, provider, model) {
           const lines = buffer.split('\n');
           buffer = lines.pop() || '';
           for (const line of lines) {
-            const t = line.trim();
-            if (!t.startsWith('data:')) continue;
-            const payload = t.slice(5).trim();
-            if (payload === '[DONE]') continue;
-            try {
-              const obj = JSON.parse(payload);
-              const delta =
-                obj.choices?.[0]?.delta?.content ??
-                obj.choices?.[0]?.message?.content ??
-                obj.response ??
-                '';
-              if (typeof delta === 'string' && delta) {
-                controller.enqueue(enc.encode(sseChunk({ delta })));
-              }
-            } catch {
-              // ignore keep-alive / partial lines
-            }
+            handleLine(line);
+            if (finished) return;
           }
         }
+        buffer += decoder.decode();
+        if (buffer.trim()) handleLine(buffer);
+        if (finished) return;
+        if (!sawDelta) finish({ error: 'Empty upstream response' });
+        else finish();
       } catch {
-        // upstream aborted — close gracefully
-      } finally {
-        controller.enqueue(enc.encode(sseChunk({ done: true, provider, model })));
-        controller.close();
+        if (!finished) finish({ error: 'Upstream stream interrupted' });
       }
+    },
+    cancel(reason) {
+      if (reader) reader.cancel(reason).catch(() => {});
     },
   });
 }
 
 function streamFromText(text, provider, model) {
-  const enc = new TextEncoder();
-  const words = String(text || '').match(/\S+\s*/g) || [String(text || '')];
-  let i = 0;
+  const value = String(text || '');
+  const words = value.match(/\S+\s*/g) || [];
+  const encoder = new TextEncoder();
+  let index = 0;
+  let timer = null;
+  let cancelled = false;
+  let finished = false;
+
   return new ReadableStream({
     start(controller) {
+      const finish = (extra = {}) => {
+        if (finished || cancelled) return;
+        finished = true;
+        controller.enqueue(encoder.encode(sseChunk({ done: true, provider, model, ...extra })));
+        controller.close();
+      };
       const tick = () => {
-        if (i >= words.length) {
-          controller.enqueue(enc.encode(sseChunk({ done: true, provider, model })));
-          controller.close();
+        if (cancelled || finished) return;
+        if (index >= words.length) {
+          finish(words.length ? {} : { error: 'Empty upstream response' });
           return;
         }
         // 3 words per tick ≈ smooth but cheap
-        controller.enqueue(enc.encode(sseChunk({ delta: words.slice(i, i + 3).join('') })));
-        i += 3;
-        setTimeout(tick, 12);
+        controller.enqueue(encoder.encode(sseChunk({ delta: words.slice(index, index + 3).join('') })));
+        index += 3;
+        timer = setTimeout(tick, 12);
       };
       tick();
     },
+    cancel() {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    },
   });
+}
+
+function contentToText(content) {
+  if (typeof content === 'string') return content;
+  if (content?.type === 'text' && typeof content.text === 'string') return content.text;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (part?.type === 'text' && typeof part.text === 'string') return part.text;
+        return '';
+      })
+      .filter(Boolean)
+      .join('\n');
+  }
+  return content == null ? '' : String(content);
 }
 
 function buildMessages(input) {
@@ -121,30 +204,59 @@ function buildMessages(input) {
   const messages = [{ role: 'system', content: SYSTEM_PROMPT }];
   for (const m of raw) {
     if (!m || (m.role !== 'user' && m.role !== 'assistant')) continue;
-    const content = String(m.content || '').slice(0, MAX_CHARS_PER_MSG);
+    const content = contentToText(m.content).slice(0, MAX_CHARS_PER_MSG);
     if (!content.trim()) continue;
     messages.push({ role: m.role, content });
   }
   return messages;
 }
 
+function validImageDataUrl(value) {
+  if (typeof value !== 'string' || value.length > MAX_IMAGE_CHARS) return false;
+  const match = IMAGE_DATA_URL.exec(value);
+  if (!match || match[2].length % 4 !== 0) return false;
+  return true;
+}
+
 function extractImages(input) {
-  const imgs = [];
-  const raw = Array.isArray(input.images) ? input.images : [];
-  for (const im of raw.slice(0, MAX_IMAGES)) {
-    if (typeof im === 'string' && im.startsWith('data:image/') && im.length <= MAX_IMAGE_CHARS) imgs.push(im);
+  const candidates = [];
+  if (Array.isArray(input.images)) candidates.push(...input.images);
+  const rawMessages = Array.isArray(input.messages) ? input.messages : [];
+  const lastUser = [...rawMessages].reverse().find((m) => m?.role === 'user');
+  if (Array.isArray(lastUser?.content)) {
+    for (const part of lastUser.content) {
+      if (part?.type === 'image_url' && typeof part.image_url?.url === 'string') {
+        candidates.push(part.image_url.url);
+      }
+    }
   }
-  // Also support images embedded in last user message content array
-  return imgs;
+
+  const images = [];
+  const seen = new Set();
+  let rejected = 0;
+  for (const candidate of candidates) {
+    if (images.length >= MAX_IMAGES) break;
+    if (typeof candidate !== 'string' || !candidate) continue;
+    if (!validImageDataUrl(candidate)) {
+      rejected++;
+      continue;
+    }
+    if (!seen.has(candidate)) {
+      seen.add(candidate);
+      images.push(candidate);
+    }
+  }
+  return { images, rejected };
 }
 
 async function viaWorkersAIBinding(env, messages, images, signal) {
   if (!env.AI?.run) throw new Error('no-binding');
   if (images.length) {
-    const lastUser = [...messages].reverse().find((m) => m.role === 'user');
-    const prompt = lastUser?.content || 'Опиши изображение.';
-    const b64 = images[0].split(',')[1] || '';
-    const res = await env.AI.run(VISION_MODEL, { image: b64, prompt });
+    // Workers AI vision tutorial: pass the chat messages and a data-URL image.
+    const res = await env.AI.run(VISION_MODEL, { messages, image: images[0], stream: true });
+    if (res && typeof res.getReader === 'function') {
+      return { stream: streamFromUpstream(res, 'workers-ai', VISION_MODEL), provider: 'workers-ai' };
+    }
     const text = res?.response || res?.choices?.[0]?.message?.content || '';
     if (!text) throw new Error('empty-vision');
     return { stream: streamFromText(text, 'workers-ai', VISION_MODEL), provider: 'workers-ai' };
@@ -165,14 +277,11 @@ async function viaWorkersAIRest(env, messages, images, signal) {
   if (!token || !acct) throw new Error('no-rest-creds');
   const base = `https://api.cloudflare.com/client/v4/accounts/${acct}/ai/run`;
   if (images.length) {
-    const lastUser = [...messages].reverse().find((m) => m.role === 'user');
-    const prompt = lastUser?.content || 'Опиши изображение.';
-    const b64 = images[0].split(',')[1] || '';
     const r = await fetch(`${base}/${VISION_MODEL}`, {
       method: 'POST',
       signal,
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image: b64, prompt }),
+      body: JSON.stringify({ messages, image: images[0] }),
     });
     if (!r.ok) throw new Error(`vision-${r.status}`);
     const j = await r.json().catch(() => ({}));
@@ -218,6 +327,41 @@ async function viaPollinations(messages, images, signal) {
   return { stream: streamFromText(text, 'pollinations', 'openai') };
 }
 
+async function readBoundedBody(request) {
+  const declared = Number(request.headers.get('content-length') || 0);
+  if (Number.isFinite(declared) && declared > MAX_BODY) {
+    throw new HttpError(413, 'too_large', 'Payload too large');
+  }
+  if (!request.body) return new Uint8Array();
+
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+      total += chunk.byteLength;
+      if (total > MAX_BODY) {
+        await reader.cancel().catch(() => {});
+        throw new HttpError(413, 'too_large', 'Payload too large');
+      }
+      chunks.push(chunk);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   if (request.method === 'GET') {
@@ -234,19 +378,26 @@ export async function onRequest(context) {
   }
   if (request.method !== 'POST') return json({ error: 'Method not allowed', code: 'method' }, 405);
 
-  const len = Number(request.headers.get('content-length') || 0);
-  if (len > MAX_BODY) return json({ error: 'Payload too large', code: 'too_large' }, 413);
-
   let input;
   try {
-    input = await request.json();
-  } catch {
+    const bytes = await readBoundedBody(request);
+    input = JSON.parse(new TextDecoder().decode(bytes));
+  } catch (error) {
+    if (error instanceof HttpError) return json({ error: error.message, code: error.code }, error.status);
     return json({ error: 'Invalid JSON', code: 'bad_json' }, 400);
   }
-  if (!input || typeof input !== 'object') return json({ error: 'Invalid body', code: 'bad_body' }, 400);
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return json({ error: 'Invalid body', code: 'bad_body' }, 400);
+  }
 
-  const messages = buildMessages(input);
-  const images = extractImages(input);
+  let messages = buildMessages(input);
+  const { images, rejected } = extractImages(input);
+  if (rejected) {
+    return json({ error: 'Use JPEG, PNG or WebP images within the size limit.', code: 'unsupported_image' }, 400);
+  }
+  if (messages.length < 2 && images.length) {
+    messages = [...messages, { role: 'user', content: 'Опиши загруженное изображение.' }];
+  }
   if (messages.length < 2) return json({ error: 'Empty message', code: 'empty' }, 400);
 
   const ctrl = new AbortController();

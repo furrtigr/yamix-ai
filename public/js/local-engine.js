@@ -9,29 +9,65 @@ function normalize(s) {
 
 // --- Safe arithmetic parser (recursive descent, no eval) ---
 function evalExpr(src) {
-  const s = String(src).replace(/,/g, '.').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+  // Remove formatting whitespace before parsing; otherwise "2 + 2" was rejected.
+  const s = String(src)
+    .replace(/,/g, '.')
+    .replace(/×/g, '*')
+    .replace(/÷/g, '/')
+    .replace(/−/g, '-')
+    .replace(/\s+/g, '');
   let i = 0;
   const peek = () => s[i];
   const eat = (ch) => { if (s[i] === ch) { i++; return true; } return false; };
+
   function parseExpr() {
     let v = parseTerm();
-    while (peek() === '+' || peek() === '-') { const op = s[i++]; const r = parseTerm(); v = op === '+' ? v + r : v - r; }
+    while (peek() === '+' || peek() === '-') {
+      const op = s[i++];
+      const r = parseTerm();
+      v = op === '+' ? v + r : v - r;
+    }
     return v;
   }
+
   function parseTerm() {
-    let v = parseFactor();
-    while (peek() === '*' || peek() === '/') { const op = s[i++]; const r = parseFactor(); v = op === '*' ? v * r : v / r; }
+    let v = parseUnary();
+    while (peek() === '*' || peek() === '/') {
+      const op = s[i++];
+      const r = parseUnary();
+      v = op === '*' ? v * r : v / r;
+    }
     return v;
   }
-  function parseFactor() {
-    if (eat('-')) return -parseFactor();
-    if (eat('+')) return parseFactor();
-    if (eat('(')) { const v = parseExpr(); eat(')'); return v; }
-    let num = '';
-    while (i < s.length && /[0-9.]/.test(s[i])) num += s[i++];
-    if (!num) throw new Error('bad');
-    return parseFloat(num);
+
+  function parseUnary() {
+    if (eat('-')) return -parseUnary();
+    if (eat('+')) return parseUnary();
+    return parsePower();
   }
+
+  function parsePower() {
+    const base = parsePrimary();
+    if (!eat('^')) return base;
+    // Exponentiation is right-associative and may have a unary exponent.
+    const exponent = parseUnary();
+    if (!Number.isFinite(exponent) || Math.abs(exponent) > 10000) throw new Error('exponent');
+    return base ** exponent;
+  }
+
+  function parsePrimary() {
+    if (eat('(')) {
+      const v = parseExpr();
+      if (!eat(')')) throw new Error('missing-parenthesis');
+      return v;
+    }
+    const start = i;
+    while (i < s.length && /[0-9.]/.test(s[i])) i++;
+    const num = s.slice(start, i);
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(num)) throw new Error('bad-number');
+    return Number(num);
+  }
+
   const v = parseExpr();
   if (i < s.length) throw new Error('trailing');
   if (!Number.isFinite(v)) throw new Error('nonfinite');
