@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">1\.76</);
+  assert.match(html, /id="appVersion">1\.77</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -542,7 +542,7 @@ test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, l
   });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, "1.76");
+  assert.equal(health.version, "1.77");
   assert.equal(health.providers.ovhKeyless, true);
   assert.equal(health.providers.blockrunKeyless, true);
 
@@ -690,7 +690,7 @@ test("v1.75 adds provider cooldowns + live status, sandboxed HTML/SVG preview, c
     env: {},
   });
   const body = await res.json();
-  assert.equal(body.version, "1.76");
+  assert.equal(body.version, "1.77");
   assert.equal(body.providers.vaaya, undefined);
   assert.equal(body.status.vaaya, undefined);
   assert.equal(body.status.ovh, "ok");
@@ -719,27 +719,32 @@ test("v1.75 adds provider cooldowns + live status, sandboxed HTML/SVG preview, c
   assert.match(css, /\.tts-bar/);
 });
 
-test("v1.76 adds slash-command tool routing, expanded offline artillery, and TTFT/tok-s latency telemetry", async () => {
+test("v1.77 removes manual slash commands, fixes Settings swipe-refresh & requires 70% swipe to close, keeps offline artillery & TTFT telemetry", async () => {
   const local = await import("../public/js/local-engine.js");
-  assert.ok(local.SLASH_COMMANDS.length >= 12);
-  assert.equal(local.parseSlashCommand("/img sunset")?.kind, "image");
-  assert.equal(local.parseSlashCommand("/web latest news")?.kind, "web");
-  assert.equal(local.parseSlashCommand("/code sort array")?.kind, "code");
-  assert.match(local.tryLocal("/help"), /Быстрые команды/);
-  assert.match(local.tryLocal('/json {"a":1}'), /JSON валиден/);
-  assert.match(local.tryLocal("/stats 10, 20, 30"), /Среднее: \*\*20\*\*/);
-  assert.match(local.tryLocal("/regex /\\d+/g a1b23"), /23/);
+  assert.equal(local.SLASH_COMMANDS, undefined);
+  assert.equal(local.parseSlashCommand, undefined);
+  assert.match(local.tryLocal('json: {"a":1}'), /JSON валиден/);
+  assert.match(local.tryLocal("stats: 10, 20, 30"), /Среднее: \*\*20\*\*/);
   assert.match(local.tryLocal("2048 мб в гб"), /2 ГБ/);
   assert.match(local.tryLocal("#ff0088"), /rgb\(255, 0, 136\)/);
   assert.match(local.tryLocal("rgb(255, 0, 136)"), /#FF0088/);
   assert.match(local.tryLocal("100 °C в K"), /373\.15 K/);
-  assert.match(local.tryLocal("/jwt " + btoa(JSON.stringify({ alg: "HS256" })) + "." + btoa(JSON.stringify({ sub: "yamix" })) + ".sig"), /yamix/);
+  assert.match(local.tryLocal("jwt: " + btoa(JSON.stringify({ alg: "HS256" })) + "." + btoa(JSON.stringify({ sub: "yamix" })) + ".sig"), /yamix/);
 
   const html = fs.readFileSync("public/index.html", "utf8");
-  assert.match(html, /id="slashMenu"/);
+  assert.doesNotMatch(html, /id="slashMenu"/);
 
-  const chatSrc = fs.readFileSync("functions/api/chat.js", "utf8");
-  assert.match(chatSrc, /input\.webSearch === true/);
+  const settingsSrc = fs.readFileSync("public/js/ui/settings.js", "utf8");
+  assert.match(settingsSrc, /closeRatio:\s*0\.7,\s*strictRatio:\s*true/);
+  assert.match(settingsSrc, /classList\.remove\('is-settled'\)/);
+
+  const taSrc = fs.readFileSync("public/js/ui/text-actions.js", "utf8");
+  assert.match(taSrc, /deltaY >= h \* closeRatio/);
+  assert.match(taSrc, /is-settled/);
+
+  const css = fs.readFileSync("public/styles.css", "utf8");
+  assert.match(css, /\.sheet\.is-settled/);
+  assert.doesNotMatch(css, /\.slash-menu/);
 
   const { createUsageTracker } = await import("../public/js/usage-tracker.js");
   const tr = createUsageTracker();

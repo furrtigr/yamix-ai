@@ -64,8 +64,10 @@ const ACTION_DEFS = [
  * every pixel live, fades the backdrop proportionally, snaps back smoothly if
  * released early, or continues sliding down from the finger position on dismiss.
  */
-export function attachSheetSwipeDismiss(sheet, handleEls, onDismiss, backdropEl = null) {
+export function attachSheetSwipeDismiss(sheet, handleEls, onDismiss, backdropEl = null, opts = null) {
   if (!sheet) return;
+  const closeRatio = typeof opts?.closeRatio === 'number' ? opts.closeRatio : 0.28;
+  const strictRatio = Boolean(opts?.strictRatio);
   let startY = 0;
   let lastY = 0;
   let lastTime = 0;
@@ -83,8 +85,12 @@ export function attachSheetSwipeDismiss(sheet, handleEls, onDismiss, backdropEl 
     }
   }
 
-  function resetStyles() {
+  function resetStyles(didClose) {
     sheet.classList.remove('is-dragging', 'is-swipe-closing');
+    // Keep `.is-settled` after snapping back so CSS entrance animations do NOT
+    // replay (which looked like the Settings screen refreshing on a small tug).
+    if (didClose) sheet.classList.remove('is-settled');
+    else sheet.classList.add('is-settled');
     sheet.style.transform = '';
     sheet.style.transition = '';
     if (backdropEl) {
@@ -135,7 +141,9 @@ export function attachSheetSwipeDismiss(sheet, handleEls, onDismiss, backdropEl 
     settling = true;
 
     const h = Math.max(sheet.offsetHeight || 360, 220);
-    const shouldClose = deltaY > Math.min(115, h * 0.28) || (deltaY > 36 && velocity > 0.55);
+    const shouldClose = strictRatio
+      ? deltaY >= h * closeRatio
+      : (deltaY > Math.min(115, h * closeRatio) || (deltaY > 36 && velocity > 0.55));
 
     if (shouldClose) {
       sheet.classList.add('is-swipe-closing');
@@ -147,7 +155,7 @@ export function attachSheetSwipeDismiss(sheet, handleEls, onDismiss, backdropEl 
       }
       setTimeout(() => {
         onDismiss?.({ immediate: true });
-        resetStyles();
+        resetStyles(true);
         settling = false;
       }, 210);
     } else {
@@ -158,7 +166,7 @@ export function attachSheetSwipeDismiss(sheet, handleEls, onDismiss, backdropEl 
         backdropEl.style.opacity = '1';
       }
       setTimeout(() => {
-        resetStyles();
+        resetStyles(false);
         settling = false;
       }, 250);
     }

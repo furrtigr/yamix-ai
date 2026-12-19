@@ -443,6 +443,7 @@ export function createSettings({ store, usageTracker = null, onCompactChat, onAf
       startLimitsTicker();
     } else if (wasOpen) {
       stopLimitsTicker();
+      modal?.classList.remove('is-settled');
       setProfilePanel(false);
       setToneMenuOpen(false);
       onClose?.();
@@ -969,11 +970,13 @@ export function createSettings({ store, usageTracker = null, onCompactChat, onAf
   });
 
   // Live 1:1 finger-tracking drag-to-dismiss by top handle bar or header.
+  // Settings requires a deliberate 70% downward swipe to close completely.
   attachSheetSwipeDismiss(
     modal,
     [modal?.querySelector('.sheet-handle'), modal?.querySelector('.settings-head')],
     (opts) => setOpen(false, opts),
-    backdrop
+    backdrop,
+    { closeRatio: 0.7, strictRatio: true }
   );
 
   buildEmojiGrid();

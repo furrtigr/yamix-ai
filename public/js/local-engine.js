@@ -1,105 +1,10 @@
 // Yamix AI — On-device local engine (instant, offline, $0, no network)
-// Handles deterministic queries & slash tools without spending model quota:
+// Handles deterministic queries automatically without spending model quota:
 // arithmetic, date/time, unit/color conversion, JSON formatter, JWT decoder,
 // numeric/text stats, regex tester, and smart slash-command routing.
 
 function normalize(s) {
   return String(s || '').trim().replace(/\s+/g, ' ');
-}
-
-// ---------------------------------------------------------------------------
-// 1. Slash commands catalog (autocomplete + automatic tool routing)
-// ---------------------------------------------------------------------------
-export const SLASH_COMMANDS = [
-  { cmd: '/img', argHint: 'описание', descRu: 'Создать изображение', descEn: 'Generate image', kind: 'image' },
-  { cmd: '/web', argHint: 'запрос', descRu: 'Ответ с поиском в сети', descEn: 'Answer with web search', kind: 'web' },
-  { cmd: '/code', argHint: 'задача', descRu: 'Автороутер для кода', descEn: 'Code auto-router', kind: 'code' },
-  { cmd: '/short', argHint: 'вопрос', descRu: 'Очень краткий ответ', descEn: 'Ultra-concise answer', kind: 'prompt' },
-  { cmd: '/ru', argHint: 'текст', descRu: 'Перевести / ответить по-русски', descEn: 'Translate / reply in Russian', kind: 'prompt' },
-  { cmd: '/en', argHint: 'текст', descRu: 'Перевести / ответить на английском', descEn: 'Translate / reply in English', kind: 'prompt' },
-  { cmd: '/json', argHint: '{...}', descRu: 'Оффлайн: проверить и красиво отформатировать JSON', descEn: 'Offline: validate & format JSON', kind: 'local' },
-  { cmd: '/jwt', argHint: 'token', descRu: 'Оффлайн: декодировать JWT и срок exp', descEn: 'Offline: decode JWT & exp', kind: 'local' },
-  { cmd: '/stats', argHint: '1, 2, 3', descRu: 'Оффлайн: min/max/avg/median/sum', descEn: 'Offline: numeric stats', kind: 'local' },
-  { cmd: '/regex', argHint: '/pat/g текст', descRu: 'Оффлайн: проверить regex', descEn: 'Offline: test regex', kind: 'local' },
-  { cmd: '/calc', argHint: '2^10+5', descRu: 'Оффлайн: калькулятор', descEn: 'Offline: calculator', kind: 'local' },
-  { cmd: '/help', argHint: '', descRu: 'Справка по командам и оффлайн-инструментам', descEn: 'Help for commands & offline tools', kind: 'local' },
-];
-
-function buildHelpMarkdown() {
-  return [
-    '**Быстрые команды и оффлайн-инструменты:**',
-    '',
-    '**Инструменты ИИ:**',
-    '- `/img описание` — генерация изображения (даже если выбрана текстовая модель)',
-    '- `/web запрос` — принудительный поиск актуальных данных в сети',
-    '- `/code задача` — отправка в лучший кодерский роутер (`auto-code`)',
-    '- `/short вопрос` — предельно краткий ответ',
-    '- `/ru текст` / `/en текст` — перевод или ответ на нужном языке',
-    '',
-    '**Мгновенно оффлайн (0 запросов квоты):**',
-    '- `/json {...}` — валидация и форматирование JSON',
-    '- `/jwt <token>` — декодирование header/payload и проверка `exp`',
-    '- `/stats 10, 20, 35` — количество, сумма, среднее, медиана, min/max',
-    '- `/regex /шаблон/g текст` — поиск совпадений регулярного выражения',
-    '- `/calc 2^10 + (15 * 3)` — точный калькулятор',
-    '- Без слэша: `15 км в мили`, `25 °C в F`, `2048 мб в гб`, `#ff0088`, `rgb(20, 40, 200)`',
-  ].join('\n');
-}
-
-export function parseSlashCommand(raw) {
-  const s = String(raw || '').trim();
-  if (!s.startsWith('/')) return null;
-  const m = s.match(/^\/([a-z]+)(?:\s+([\s\S]*))?$/i);
-  if (!m) return null;
-  const cmd = `/${m[1].toLowerCase()}`;
-  const arg = (m[2] || '').trim();
-
-  if (cmd === '/help') return { cmd, arg, kind: 'local', text: buildHelpMarkdown() };
-  if (cmd === '/json') {
-    if (!arg) return { cmd, arg, kind: 'local', text: 'Укажите JSON после `/json`, например: `/json {"a":1,"b":[2,3]}`' };
-    return { cmd, arg, kind: 'local', text: formatJsonOffline(arg) };
-  }
-  if (cmd === '/jwt') {
-    if (!arg) return { cmd, arg, kind: 'local', text: 'Укажите JWT-токен после `/jwt`.' };
-    return { cmd, arg, kind: 'local', text: decodeJwtOffline(arg) };
-  }
-  if (cmd === '/stats') {
-    if (!arg) return { cmd, arg, kind: 'local', text: 'Укажите числа после `/stats`, например: `/stats 12, 5, 19, 8`' };
-    return { cmd, arg, kind: 'local', text: numericStatsOffline(arg) || 'Не найдено чисел для расчёта.' };
-  }
-  if (cmd === '/regex') {
-    if (!arg) return { cmd, arg, kind: 'local', text: 'Формат: `/regex /шаблон/g проверяемый текст`' };
-    return { cmd, arg, kind: 'local', text: testRegexOffline(arg) };
-  }
-  if (cmd === '/calc') {
-    if (!arg) return { cmd, arg, kind: 'local', text: 'Укажите выражение, например: `/calc (12 + 8) * 3`' };
-    return { cmd, arg, kind: 'local', text: tryArithmetic(arg) || 'Не удалось вычислить выражение.' };
-  }
-  if (cmd === '/img') {
-    if (!arg) return { cmd, arg, kind: 'local', text: 'Опишите картинку после `/img`, например: `/img закат над горами, минимализм`' };
-    return { cmd, arg, kind: 'image', prompt: arg };
-  }
-  if (cmd === '/web') {
-    if (!arg) return { cmd, arg, kind: 'local', text: 'Напишите вопрос после `/web`.' };
-    return { cmd, arg, kind: 'web', prompt: arg };
-  }
-  if (cmd === '/code') {
-    if (!arg) return { cmd, arg, kind: 'local', text: 'Опишите задачу после `/code`.' };
-    return { cmd, arg, kind: 'code', prompt: arg };
-  }
-  if (cmd === '/short') {
-    if (!arg) return { cmd, arg, kind: 'local', text: 'Напишите вопрос после `/short`.' };
-    return { cmd, arg, kind: 'prompt', prompt: `Ответь максимально кратко (1–3 предложения, без воды):\n${arg}` };
-  }
-  if (cmd === '/ru') {
-    if (!arg) return { cmd, arg, kind: 'local', text: 'Напишите текст после `/ru`.' };
-    return { cmd, arg, kind: 'prompt', prompt: `Переведи на естественный русский язык (или ответь по-русски):\n${arg}` };
-  }
-  if (cmd === '/en') {
-    if (!arg) return { cmd, arg, kind: 'local', text: 'Напишите текст после `/en`.' };
-    return { cmd, arg, kind: 'prompt', prompt: `Translate into natural English (or answer in English):\n${arg}` };
-  }
-  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -475,8 +380,6 @@ function tryTextStats(text) {
 export function tryLocal(text) {
   if (!text || !String(text).trim()) return null;
   const raw = String(text).trim();
-  const cmd = parseSlashCommand(raw);
-  if (cmd?.kind === 'local') return cmd.text;
   if (raw.length > 500) return null;
   if (/^json\s*:\s*/i.test(raw)) return formatJsonOffline(raw.replace(/^json\s*:\s*/i, ''));
   if (/^jwt\s*:\s*/i.test(raw)) return decodeJwtOffline(raw.replace(/^jwt\s*:\s*/i, ''));

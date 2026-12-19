@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.76';
+window.__YAMIX_UI__ = 'yamix-ui-v1.77';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -17,7 +17,7 @@ import { createSidebar } from './ui/sidebar.js';
 import { createSettings } from './ui/settings.js';
 import { findModelById, isImageModel, isImagePrompt } from './models.js';
 import { createUsageTracker, buildGaugeSvg, getQuotaColor, formatQuotaPct } from './usage-tracker.js';
-import { tryLocal, parseSlashCommand, SLASH_COMMANDS } from './local-engine.js';
+import { tryLocal } from './local-engine.js';
 import { streamChat, generateImage, blobToDataUrl } from './chat-api.js';
 
 const usageTracker = createUsageTracker();
@@ -388,10 +388,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
     return;
   }
 
-  const slashCmd = parseSlashCommand(userMsg.text);
-  const selectedModel = slashCmd?.kind === 'code' ? 'auto-code' : (store.getPrefs().selectedModel || 'auto');
-  const effectivePromptText = slashCmd?.prompt || (userMsg.text || '').trim();
-  const forceWebSearch = slashCmd?.kind === 'web';
+  const selectedModel = store.getPrefs().selectedModel || 'auto';
   const modelMeta = findModelById(selectedModel);
   const controller = new AbortController();
   generationController = controller;
@@ -406,12 +403,11 @@ async function generateForUser(chat, userMsg, storedAttachments) {
   try {
     // Dedicated Image Generation route: explicit image model OR global Max router detecting an image request.
     const wantsImage =
-      slashCmd?.kind === 'image' ||
-      ((isImageModel(selectedModel) || (selectedModel === 'auto' && !storedAttachments.length && isImagePrompt(userMsg.text))) &&
-        Boolean((userMsg.text || '').trim()));
+      (isImageModel(selectedModel) || (selectedModel === 'auto' && !storedAttachments.length && isImagePrompt(userMsg.text))) &&
+      Boolean((userMsg.text || '').trim());
     if (wantsImage) {
       const imgRes = await generateImage({
-        prompt: slashCmd?.kind === 'image' ? slashCmd.prompt : (userMsg.text || '').trim(),
+        prompt: (userMsg.text || '').trim(),
         model: isImageModel(selectedModel) ? selectedModel : 'auto-image',
         signal: controller.signal,
       });
@@ -454,7 +450,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
         }
         return { role: m.role, content };
       });
-    let userContent = effectivePromptText || userMsg.text || '';
+    let userContent = userMsg.text || '';
     for (const a of storedAttachments) {
       if (a.kind === 'file') {
         userContent += `\n\n[Вложение: ${a.name}]${a.textSnippet ? `\n${a.textSnippet.slice(0, 5000)}` : ' (содержимое этого формата не извлечено)'}`;
@@ -484,7 +480,6 @@ async function generateForUser(chat, userMsg, storedAttachments) {
           messages,
           images,
           model: selectedModel,
-          webSearch: forceWebSearch,
           personality: {
             ...store.getPrefs().personality,
             name: (store.getPrefs().displayName || '').trim(),
@@ -537,7 +532,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
       usageTracker.recordChat({
         provider: finalMeta?.provider || 'gemini',
         requestBytes: approxReqBytes,
-        usedWebSearch: Boolean(finalMeta?.webSearch || forceWebSearch),
+        usedWebSearch: Boolean(finalMeta?.webSearch),
         ttftMs,
         tokPerSec,
       });
@@ -1331,64 +1326,3 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && codePreviewModal && !codePreviewModal.hidden) closeCodePreview();
 });
 
-// ---------------------------------------------------------------------------
-// v1.76 — Live Slash-Command Autocomplete Menu (#slashMenu)
-// ---------------------------------------------------------------------------
-const slashMenuEl = document.getElementById('slashMenu');
-const promptElForSlash = document.getElementById('promptInput');
-
-function hideSlashMenu() {
-  if (slashMenuEl) slashMenuEl.hidden = true;
-}
-
-function renderSlashMenu(query) {
-  if (!slashMenuEl || !promptElForSlash) return;
-  const q = String(query || '').toLowerCase();
-  const isEn = store.getPrefs().lang === 'en';
-  const items = SLASH_COMMANDS.filter((c) => c.cmd.startsWith(q));
-  if (!items.length) {
-    hideSlashMenu();
-    return;
-  }
-  slashMenuEl.textContent = '';
-  for (const item of items) {
-    const row = document.createElement('button');
-    row.type = 'button';
-    row.className = 'slash-item';
-    row.setAttribute('role', 'option');
-    const cmdSpan = document.createElement('span');
-    cmdSpan.className = 'slash-cmd';
-    cmdSpan.textContent = item.argHint ? item.cmd + ' ' + item.argHint : item.cmd;
-    const descSpan = document.createElement('span');
-    descSpan.className = 'slash-desc';
-    descSpan.textContent = isEn ? item.descEn : item.descRu;
-    row.append(cmdSpan, descSpan);
-    row.addEventListener('click', () => {
-      haptic(5);
-      promptElForSlash.value = item.cmd === '/help' ? '/help' : item.cmd + ' ';
-      promptElForSlash.dispatchEvent(new Event('input', { bubbles: true }));
-      promptElForSlash.focus();
-      hideSlashMenu();
-    });
-    slashMenuEl.appendChild(row);
-  }
-  slashMenuEl.hidden = false;
-}
-
-promptElForSlash?.addEventListener('input', () => {
-  const val = promptElForSlash.value;
-  if (val.startsWith('/') && !/s/.test(val)) {
-    renderSlashMenu(val);
-  } else {
-    hideSlashMenu();
-  }
-});
-promptElForSlash?.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && slashMenuEl && !slashMenuEl.hidden) {
-    e.stopPropagation();
-    hideSlashMenu();
-  }
-});
-promptElForSlash?.addEventListener('blur', () => {
-  setTimeout(hideSlashMenu, 140);
-});
