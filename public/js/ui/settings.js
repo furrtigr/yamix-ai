@@ -19,6 +19,7 @@ import {
   isDefaultPersonality,
   normalizePersonality,
 } from '../utils/personality.js';
+import { getStrings, normalizeLang } from '../utils/i18n.js';
 
 const AVATAR_KEY = 'yamix_avatar_v1';
 const TAG_KEY = 'yamix_tag_v1';
@@ -193,6 +194,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   const hapticsToggle = $('#optHaptics');
   const compressToggle = $('#optCompress');
   const scrollToggle = $('#optAutoScroll');
+  const appLangGroup = $('#appLangGroup');
 
   const displayNameInput = $('#displayNameInput');
   const statsBox = $('#settingsStats');
@@ -294,11 +296,14 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
 
   function renderPersonality() {
     const p = getPersonality();
-    if (toneValueText) toneValueText.textContent = getToneLabel(p.tone);
+    const s = getStrings(store.getPrefs().lang);
+    if (toneValueText) toneValueText.textContent = s.tones[p.tone] || getToneLabel(p.tone);
     toneMenu?.querySelectorAll('.customize-tone-option').forEach((btn) => {
       const selected = btn.dataset.toneId === p.tone;
       btn.classList.toggle('is-selected', selected);
       btn.setAttribute('aria-selected', String(selected));
+      const labelEl = btn.querySelector('span');
+      if (labelEl) labelEl.textContent = s.tones[btn.dataset.toneId] || labelEl.textContent;
     });
     agentGenderGroup?.querySelectorAll('[data-agent-gender]').forEach((btn) => {
       const active = btn.dataset.agentGender === p.gender;
@@ -311,10 +316,21 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
       const val = String(p[trait.key]);
       ctrl.slider.dataset.value = val;
       if (ctrl.input.value !== val) ctrl.input.value = val;
+      const rowLabel = ctrl.slider.closest('.customize-trait-row')?.querySelector('.customize-row-label');
+      if (rowLabel) rowLabel.textContent = s.traits[trait.key] || trait.label;
     }
     if (personalityResetBtn) {
       personalityResetBtn.hidden = isDefaultPersonality(p);
     }
+  }
+
+  function renderLanguage() {
+    const lang = normalizeLang(store.getPrefs().lang);
+    appLangGroup?.querySelectorAll('[data-app-lang]').forEach((btn) => {
+      const active = btn.dataset.appLang === lang;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-checked', String(active));
+    });
   }
 
   function switchTab(tab) {
@@ -505,6 +521,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
 
     renderAvatar();
     renderTag();
+    renderLanguage();
     renderPersonality();
 
     const usage = store.getStats();
@@ -553,6 +570,15 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     if (!btn) return;
     haptic(6);
     updatePersonality({ gender: btn.dataset.agentGender });
+  });
+  appLangGroup?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-app-lang]');
+    if (!btn) return;
+    const lang = normalizeLang(btn.dataset.appLang);
+    haptic(6);
+    store.updatePrefs({ lang });
+    renderLanguage();
+    renderPersonality();
   });
   modal?.addEventListener('pointerdown', (e) => {
     if (toneMenuOpen && toneWrap && !toneWrap.contains(e.target)) {

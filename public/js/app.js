@@ -1,8 +1,9 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.28)
+// Yamix AI — Thin Orchestrator (UI v1.0.29)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.28';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.29';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
+import { getStrings, normalizeLang } from './utils/i18n.js';
 import { createStore } from './store.js';
 import { askConfirm, askPrompt } from './utils/dialog.js';
 import { createVoiceController, stopSpeaking } from './voice.js';
@@ -49,6 +50,7 @@ const lightbox = createLightbox();
 let activeView = 'chat';
 let lastGreeting = '';
 let lastDisplayName = '';
+let lastLang = '';
 let chatMenuOpen = false;
 
 // ---------------------------------------------------------------------------
@@ -75,34 +77,47 @@ try {
 }
 let returningVisit = Boolean(lastVisitAt && Date.now() - lastVisitAt >= RETURN_AFTER_MS);
 
+function applyLanguage() {
+  const lang = normalizeLang(store.getPrefs().lang);
+  const s = getStrings(lang);
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i18n]').forEach((node) => {
+    const key = node.dataset.i18n;
+    if (typeof s[key] === 'string') node.textContent = s[key];
+  });
+  const promptInput = $('#promptInput');
+  if (promptInput) promptInput.placeholder = s.promptPlaceholder;
+  const sidebarSearch = $('#sidebarSearch');
+  if (sidebarSearch) sidebarSearch.placeholder = s.sidebarSearch;
+  const sidebarTitle = $('#sidebarHistoryTitle');
+  if (sidebarTitle) sidebarTitle.textContent = s.sidebarRecent;
+  const displayNameInput = $('#displayNameInput');
+  if (displayNameInput) displayNameInput.placeholder = s.displayNamePlaceholder;
+  const emojiInput = $('#avatarEmojiInput');
+  if (emojiInput) emojiInput.placeholder = s.emojiPlaceholder;
+  const emojiApplyBtn = $('#avatarEmojiApplyBtn');
+  if (emojiApplyBtn) emojiApplyBtn.textContent = s.okBtn;
+  const tagSaveBtn = $('#profileTagSaveBtn');
+  if (tagSaveBtn) tagSaveBtn.textContent = s.saveBtn;
+}
+
 function getTimeGreeting() {
+  const s = getStrings(store.getPrefs().lang).greetings;
   const hour = new Date().getHours();
-  if (hour >= 5 && hour < 12) {
-    return { text: 'Доброе утро', followUp: 'Что планируем на сегодня?' };
-  }
-  if (hour >= 12 && hour < 18) {
-    return { text: 'Добрый день', followUp: 'Что разберём сегодня?' };
-  }
-  if (hour >= 18 && hour < 23) {
-    return { text: 'Добрый вечер', followUp: 'Что обсудим вечером?' };
-  }
-  return { text: 'Доброй ночи', followUp: 'Поздний вопрос? Я на связи.' };
+  if (hour >= 5 && hour < 12) return { text: s.morning[0], followUp: s.morning[1] };
+  if (hour >= 12 && hour < 18) return { text: s.afternoon[0], followUp: s.afternoon[1] };
+  if (hour >= 18 && hour < 23) return { text: s.evening[0], followUp: s.evening[1] };
+  return { text: s.night[0], followUp: s.night[1] };
 }
 
 function getGreetingPool() {
+  const s = getStrings(store.getPrefs().lang).greetings;
   const { text: timeBase, followUp } = getTimeGreeting();
   const name = (store.getPrefs().displayName || '').trim();
   const timeGreeting = name ? `${timeBase}, ${name}` : timeBase;
-  const returnGreeting = name ? `С возвращением, ${name}` : 'С возвращением';
+  const returnGreeting = name ? `${s.returnBack}, ${name}` : s.returnBack;
   const pool = returningVisit ? [returnGreeting, timeGreeting] : [timeGreeting];
-
-  pool.push(
-    followUp,
-    'Чем я могу быть полезен?',
-    'С чего начнём?',
-    'Идея, вопрос или задача?',
-    'Готов к работе — пишите'
-  );
+  pool.push(followUp, ...s.extras);
   return pool;
 }
 
@@ -777,9 +792,12 @@ store.subscribe((reason) => {
   if (reason === 'prefs') {
     composer.syncFromStore();
     syncHeaderAndHero();
+    const curLang = normalizeLang(store.getPrefs().lang);
     const curName = (store.getPrefs().displayName || '').trim();
-    if (curName !== lastDisplayName) {
+    if (curLang !== lastLang || curName !== lastDisplayName) {
+      lastLang = curLang;
       lastDisplayName = curName;
+      applyLanguage();
       if (!store.getChat()?.messages?.length) {
         setGreeting(pickGreeting(false), false);
       }
@@ -901,8 +919,10 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 // Boot
 // ---------------------------------------------------------------------------
 updateViewportHeight();
+lastLang = normalizeLang(store.getPrefs().lang);
 lastDisplayName = (store.getPrefs().displayName || '').trim();
 applyTheme();
+applyLanguage();
 setGreeting(pickGreeting(false), false);
 store.init().then(() => {
   composer.setDraftContext(store.getActiveChatId()); // restore typed-but-unsent text

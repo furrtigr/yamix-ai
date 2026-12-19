@@ -18,6 +18,7 @@ import {
   isDefaultPersonality,
   normalizePersonality,
 } from '../public/js/utils/personality.js';
+import { STRINGS, getStrings, normalizeLang } from '../public/js/utils/i18n.js';
 
 const encoder = new TextEncoder();
 
@@ -254,4 +255,13 @@ test('dom svg helper preserves extra class attribute', () => {
   assert.match(domSrc, /if \(extra\.class\) node\.setAttribute\('class', extra\.class\)/);
   const cssSrc = fs.readFileSync('public/styles.css', 'utf8');
   assert.match(cssSrc, /\.customize-tone-group\s*\{[^}]*z-index:\s*30/);
+});
+
+test('i18n supports strictly Russian and English with matching keys', () => {
+  assert.equal(normalizeLang('en'), 'en');
+  assert.equal(normalizeLang('ru'), 'ru');
+  assert.equal(normalizeLang('fr'), 'ru');
+  assert.deepEqual(Object.keys(STRINGS.ru).sort(), Object.keys(STRINGS.en).sort());
+  assert.equal(getStrings('en').promptPlaceholder, 'Message…');
+  assert.equal(getStrings('ru').promptPlaceholder, 'Напишите…');
 });

@@ -3,6 +3,7 @@
 
 import { uid, clampText, setHapticsEnabled } from './utils/dom.js';
 import { DEFAULT_PERSONALITY, normalizePersonality } from './utils/personality.js';
+import { normalizeLang } from './utils/i18n.js';
 
 const DB_NAME = 'yamix_ai_db';
 const DB_VERSION = 1;
@@ -15,6 +16,7 @@ const DRAFT_MAX_CHARS = 8000; // mirrors the gateway per-message cap
 
 const DEFAULT_PREFS = {
   theme: 'graphite',
+  lang: 'ru',
   haptics: true,
   compressImages: true,
   autoScroll: true,
@@ -33,6 +35,7 @@ function loadPrefs() {
     const merged = {
       ...DEFAULT_PREFS,
       ...parsed,
+      lang: normalizeLang(parsed?.lang),
       personality: normalizePersonality(parsed?.personality),
     };
     // Legacy cleanup: unused model-tool toggles and agent modes were UI stubs;

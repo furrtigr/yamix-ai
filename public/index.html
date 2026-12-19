@@ -25,6 +25,7 @@
   <link rel="modulepreload" href="/js/utils/dom.js" />
   <link rel="modulepreload" href="/js/utils/profile.js" />
   <link rel="modulepreload" href="/js/utils/personality.js" />
+  <link rel="modulepreload" href="/js/utils/i18n.js" />
   <link rel="modulepreload" href="/js/utils/markdown.js" />
   <link rel="modulepreload" href="/js/utils/media.js" />
   <link rel="modulepreload" href="/js/ui/composer.js" />
@@ -319,7 +320,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.0.28</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.0.29</small></div>
       <button type="button" class="icon-btn" id="closeDrawerBtn" aria-label="Закрыть меню">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
           <path d="M6 6l12 12M18 6 6 18" />
@@ -379,7 +380,7 @@
   <section class="sheet settings-sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-label="Настройки Yamix AI" hidden>
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="sheet-head settings-head">
-      <h2 class="sheet-title">Настройки</h2>
+      <h2 class="sheet-title" data-i18n="settingsTitle">Настройки</h2>
       <button type="button" class="icon-btn" id="settingsCloseBtn" aria-label="Закрыть настройки">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
           <path d="M6 6l12 12M18 6 6 18" />
@@ -411,7 +412,7 @@
             <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
             <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
           </svg>
-          <span>Настроить Yamix</span>
+          <span data-i18n="tabCustomize">Настроить Yamix</span>
         </button>
 
         <button type="button" class="settings-tab is-soon" role="tab" id="tabBtnLibrary" data-settings-soon="true" aria-selected="false" aria-disabled="true">
@@ -420,7 +421,7 @@
             <path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20" />
             <path d="M8 7h8M8 11h6" />
           </svg>
-          <span>Библиотека</span>
+          <span data-i18n="tabLibrary">Библиотека</span>
           <span class="soon-pill">Soon</span>
         </button>
       </nav>
@@ -429,13 +430,10 @@
     <div class="sheet-body settings-body">
       <!-- Tab: General -->
       <div class="settings-panel" id="tabPanelGeneral" role="tabpanel" aria-labelledby="tabBtnGeneral">
-        <div class="settings-intro">
-          <h3 class="settings-section-title">General</h3>
-          <p class="settings-section-sub">Локальный профиль, поведение и данные на этом устройстве.</p>
-        </div>
+        <p class="settings-section-sub" data-i18n="subGeneral">Локальный профиль, поведение и данные на этом устройстве.</p>
 
         <div class="sheet-group">
-          <p class="sheet-label">Аккаунт</p>
+          <p class="sheet-label" data-i18n="labelAccount">Аккаунт</p>
           <div class="settings-card settings-profile-card">
             <div class="profile-row">
               <button type="button" class="profile-avatar-btn" id="profileAvatarBtn" aria-label="Изменить аватар" aria-expanded="false" aria-controls="profileActions">
@@ -471,16 +469,16 @@
                     <circle cx="9" cy="9.5" r="1.5" />
                     <path d="m20.5 16-4.5-4.5-5.5 5.5-2.5-2.5L3.5 19" />
                   </svg>
-                  <span>Фото</span>
+                  <span data-i18n="actionPhoto">Фото</span>
                 </button>
                 <button type="button" class="sheet-btn profile-action-btn" id="avatarEmojiBtn">
-                  <span>Эмодзи</span>
+                  <span data-i18n="actionEmoji">Эмодзи</span>
                 </button>
                 <button type="button" class="sheet-btn profile-action-btn" id="avatarTagBtn">
-                  <span>Тег</span>
+                  <span data-i18n="actionTag">Тег</span>
                 </button>
                 <button type="button" class="sheet-btn profile-action-btn is-danger" id="avatarClearBtn" hidden>
-                  <span>Убрать</span>
+                  <span data-i18n="actionClear">Убрать</span>
                 </button>
               </div>
               <input type="file" id="avatarInput" accept="image/*" hidden />
@@ -519,32 +517,40 @@
                 <rect x="5" y="10" width="14" height="11" rx="2" />
                 <path d="M8 10V7a4 4 0 0 1 8 0v3" />
               </svg>
-              <span>Без регистрации — профиль и чаты хранятся только локально.</span>
+              <span data-i18n="profileLocalNote">Без регистрации — профиль и чаты хранятся только локально.</span>
             </p>
           </div>
         </div>
 
         <div class="sheet-group">
-          <p class="sheet-label">Поведение и экономия ресурсов</p>
+          <p class="sheet-label" data-i18n="labelLanguage">Язык</p>
+          <div class="settings-card customize-gender-card" id="appLangGroup" role="radiogroup" aria-label="Язык интерфейса">
+            <button type="button" class="customize-gender-btn is-active" role="radio" data-app-lang="ru" aria-checked="true">Русский</button>
+            <button type="button" class="customize-gender-btn" role="radio" data-app-lang="en" aria-checked="false">English</button>
+          </div>
+        </div>
+
+        <div class="sheet-group">
+          <p class="sheet-label" data-i18n="labelBehavior">Поведение и экономия ресурсов</p>
           <div class="settings-card settings-switch-card">
             <label class="switch-row">
               <span>
-                <strong>Сжимать фото (WebP)</strong>
-                <small>Уменьшает трафик и токены прямо на телефоне</small>
+                <strong data-i18n="compressTitle">Сжимать фото (WebP)</strong>
+                <small data-i18n="compressSub">Уменьшает трафик и токены прямо на телефоне</small>
               </span>
               <input type="checkbox" id="optCompress" checked />
             </label>
             <label class="switch-row">
               <span>
-                <strong>Тактильный отклик</strong>
-                <small>Лёгкая вибрация при нажатиях</small>
+                <strong data-i18n="hapticsTitle">Тактильный отклик</strong>
+                <small data-i18n="hapticsSub">Лёгкая вибрация при нажатиях</small>
               </span>
               <input type="checkbox" id="optHaptics" checked />
             </label>
             <label class="switch-row">
               <span>
-                <strong>Автопрокрутка</strong>
-                <small>Следовать за потоком новых токенов</small>
+                <strong data-i18n="scrollTitle">Автопрокрутка</strong>
+                <small data-i18n="scrollSub">Следовать за потоком новых токенов</small>
               </span>
               <input type="checkbox" id="optAutoScroll" checked />
             </label>
@@ -552,7 +558,7 @@
         </div>
 
         <div class="sheet-group">
-          <p class="sheet-label">Приветствие</p>
+          <p class="sheet-label" data-i18n="labelGreeting">Приветствие</p>
           <div class="settings-card settings-greeting-card">
             <input
               type="text"
@@ -568,14 +574,14 @@
 
         <div class="sheet-group">
           <div class="sheet-label-row">
-            <p class="sheet-label">Локальные данные</p>
+            <p class="sheet-label" data-i18n="labelLocalData">Локальные данные</p>
             <span class="sheet-meta" id="settingsStats">0 чат. · 0 Б</span>
           </div>
           <div class="settings-card settings-data-card">
             <div class="sheet-btn-row">
-              <button type="button" class="sheet-btn" id="exportBtn">Экспорт .yamix</button>
-              <button type="button" class="sheet-btn" id="importBtn">Импорт .yamix</button>
-              <button type="button" class="sheet-btn is-danger" id="clearAllBtn">Очистить чаты</button>
+              <button type="button" class="sheet-btn" id="exportBtn" data-i18n="exportBtn">Экспорт .yamix</button>
+              <button type="button" class="sheet-btn" id="importBtn" data-i18n="importBtn">Импорт .yamix</button>
+              <button type="button" class="sheet-btn is-danger" id="clearAllBtn" data-i18n="clearChatsBtn">Очистить чаты</button>
             </div>
             <input type="file" id="importInput" accept=".yamix,.json,application/json" hidden />
           </div>
@@ -584,36 +590,29 @@
 
       <!-- Tab: Models Limits -->
       <div class="settings-panel" id="tabPanelLimits" role="tabpanel" aria-labelledby="tabBtnLimits" hidden>
-        <div class="settings-intro">
-          <h3 class="settings-section-title">Models Limits</h3>
-          <p class="settings-section-sub">Использование локального хранилища и экономия ресурсов.</p>
-        </div>
+        <p class="settings-section-sub" data-i18n="subLimits">Использование локального хранилища и экономия ресурсов.</p>
 
-        <div class="sheet-group" aria-labelledby="settingsUsageTitle">
-          <p class="sheet-label" id="settingsUsageTitle">Использование и лимиты</p>
+        <div class="sheet-group">
           <div class="settings-usage-grid">
-            <div class="settings-usage-card"><span>Диалоги</span><strong id="usageChats">0</strong></div>
-            <div class="settings-usage-card"><span>Сообщения</span><strong id="usageMessages">0</strong></div>
-            <div class="settings-usage-card"><span>Хранилище</span><strong id="usageStorage">0 Б</strong></div>
-            <div class="settings-usage-card"><span>Экономия на фото</span><strong id="usageSaved">0 Б</strong></div>
+            <div class="settings-usage-card"><span data-i18n="usageChats">Диалоги</span><strong id="usageChats">0</strong></div>
+            <div class="settings-usage-card"><span data-i18n="usageMessages">Сообщения</span><strong id="usageMessages">0</strong></div>
+            <div class="settings-usage-card"><span data-i18n="usageStorage">Хранилище</span><strong id="usageStorage">0 Б</strong></div>
+            <div class="settings-usage-card"><span data-i18n="usageSaved">Экономия на фото</span><strong id="usageSaved">0 Б</strong></div>
           </div>
           <div class="quota-meter" id="quotaMeter" hidden>
             <div class="quota-bar"><i id="quotaFill"></i></div>
             <p class="settings-usage-note" id="quotaText"></p>
           </div>
-          <p class="settings-usage-note">Данные хранятся только на этом устройстве.</p>
+          <p class="settings-usage-note" data-i18n="limitsNote">Данные хранятся только на этом устройстве.</p>
         </div>
       </div>
 
       <!-- Tab: Настроить Yamix (Стиль и тон + Характер) -->
       <div class="settings-panel" id="tabPanelCustomize" role="tabpanel" aria-labelledby="tabBtnCustomize" hidden>
-        <div class="settings-intro">
-          <h3 class="settings-section-title">Настроить Yamix</h3>
-          <p class="settings-section-sub">Стиль и характер будущих ответов.</p>
-        </div>
+        <p class="settings-section-sub" data-i18n="subCustomize">Стиль и характер будущих ответов.</p>
 
         <div class="sheet-group customize-tone-group">
-          <p class="sheet-label">Стиль и тон</p>
+          <p class="sheet-label" data-i18n="labelToneSection">Стиль и тон</p>
           <div class="customize-tone-wrap" id="customizeToneWrap">
             <button
               type="button"
@@ -623,7 +622,7 @@
               aria-expanded="false"
               aria-controls="toneMenu"
             >
-              <span class="customize-row-label">Тон ответов</span>
+              <span class="customize-row-label" data-i18n="labelToneRow">Тон ответов</span>
               <span class="customize-tone-value">
                 <span id="toneValueText">По умолчанию</span>
                 <svg class="customize-tone-chevron" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -636,18 +635,18 @@
         </div>
 
         <div class="sheet-group customize-gender-group">
-          <p class="sheet-label">Род агента</p>
+          <p class="sheet-label" data-i18n="labelGenderSection">Род агента</p>
           <div class="settings-card customize-gender-card" id="agentGenderGroup" role="radiogroup" aria-label="Род агента">
-            <button type="button" class="customize-gender-btn is-active" role="radio" data-agent-gender="male" aria-checked="true">Мужской</button>
-            <button type="button" class="customize-gender-btn" role="radio" data-agent-gender="female" aria-checked="false">Женский</button>
+            <button type="button" class="customize-gender-btn is-active" role="radio" data-agent-gender="male" aria-checked="true" data-i18n="genderMale">Мужской</button>
+            <button type="button" class="customize-gender-btn" role="radio" data-agent-gender="female" aria-checked="false" data-i18n="genderFemale">Женский</button>
           </div>
-          <p class="settings-usage-note customize-gender-note">Агент сам определит по контексту, как обращаться к тебе.</p>
+          <p class="settings-usage-note customize-gender-note" data-i18n="genderNote">Агент сам определит по контексту, как обращаться к тебе.</p>
         </div>
 
         <div class="sheet-group customize-traits-group">
           <div class="sheet-label-row">
-            <p class="sheet-label">Характер</p>
-            <button type="button" class="customize-reset-btn" id="personalityResetBtn" hidden>Сбросить</button>
+            <p class="sheet-label" data-i18n="labelTraitsSection">Характер</p>
+            <button type="button" class="customize-reset-btn" id="personalityResetBtn" hidden data-i18n="resetBtn">Сбросить</button>
           </div>
           <div class="settings-card customize-traits-card" id="traitsCard"></div>
         </div>

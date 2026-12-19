@@ -2,6 +2,7 @@
 
 import { $, el, svg, formatBytes, formatRelativeDay, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { askConfirm, askPrompt } from '../utils/dialog.js';
+import { getStrings } from '../utils/i18n.js';
 
 export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
   const sidebar = $('#sidebar');
@@ -74,7 +75,7 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
     menuBtn.setAttribute('aria-expanded', String(open));
     setAnimatedVisibility(sidebar, open, {
       hide: false,
-      duration: 240,
+      duration: 220,
       animationName: 'yamix-drawer-exit',
       closedInert: true,
     });
@@ -281,23 +282,22 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
       return (chat.messages || []).some((message) => (message.text || '').toLowerCase().includes(query));
     });
 
-    if (historyTitle) historyTitle.textContent = 'Недавние';
+    const s = getStrings(store.getPrefs().lang);
+    if (historyTitle) historyTitle.textContent = s.sidebarRecent;
     if (showAllBtn) {
       setAnimatedVisibility(showAllBtn, !query && chats.length > 6, {
         duration: 180,
         animationName: 'yamix-show-all-exit',
       });
       showAllBtn.setAttribute('aria-expanded', String(showAll));
-      showAllBtn.querySelector('span').textContent = showAll ? 'Свернуть' : 'Показать все';
+      showAllBtn.querySelector('span').textContent = showAll ? s.sidebarCollapse : s.sidebarShowAll;
       showAllBtn.classList.toggle('is-expanded', showAll);
     }
 
     if (!chats.length) {
       historyBox.appendChild(el('p', {
         class: 'sidebar-empty',
-        text: query
-          ? 'Ничего не найдено по запросу.'
-          : 'История пуста. Напишите сообщение — чаты сохранятся на устройстве.',
+        text: query ? s.sidebarNoMatch : s.sidebarEmpty,
       }));
       return;
     }

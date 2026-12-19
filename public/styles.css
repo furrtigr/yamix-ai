@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.28)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.29)
  * Graphite — единственная тема.
  */
 
@@ -3107,10 +3107,14 @@ button:active:not(:disabled) {
 .history-item:nth-child(5) { animation-delay: 125ms; }
 .history-item:nth-child(6) { animation-delay: 150ms; }
 .sidebar {
-  transition: transform 360ms var(--motion-spring), box-shadow 360ms var(--motion-snap);
+  transform: translate3d(-104%, 0, 0);
+  will-change: transform;
+  contain: layout style;
+  transition: transform 240ms cubic-bezier(.32, .72, 0, 1);
 }
 .sidebar.is-open {
-  box-shadow: 18px 0 54px rgba(0, 0, 0, 0.18);
+  transform: translate3d(0, 0, 0);
+  box-shadow: 14px 0 42px rgba(0, 0, 0, 0.28);
 }
 
 /* Calm message entrance and tactile media preview. */
@@ -3558,12 +3562,7 @@ button:active:not(:disabled) {
 .sidebar.is-closing {
   pointer-events: none;
   transition: none;
-  animation: yamix-drawer-exit 240ms cubic-bezier(.4, 0, .76, .32) both;
-}
-.sidebar.is-closing .sidebar-head,
-.sidebar.is-closing .sidebar-section,
-.sidebar.is-closing .sidebar-foot {
-  animation: yamix-drawer-content-exit 150ms cubic-bezier(.42, 0, .76, .32) both;
+  animation: yamix-drawer-exit 220ms cubic-bezier(.32, .72, 0, 1) both;
 }
 
 .lightbox.is-closing {
@@ -3701,10 +3700,8 @@ button:active:not(:disabled) {
   to { opacity: 0; transform: translateY(7px); }
 }
 @keyframes yamix-drawer-exit {
-  0% { opacity: 1; transform: translateX(0); }
-  28% { opacity: 1; transform: translateX(-12%); }
-  70% { opacity: .95; transform: translateX(-70%); }
-  100% { opacity: .88; transform: translateX(-104%); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-104%, 0, 0); }
 }
 @keyframes yamix-drawer-content-exit {
   0% { opacity: 1; transform: translateX(0); }
@@ -3799,30 +3796,30 @@ button:active:not(:disabled) {
 
 /* Composer refresh: compact two-row card, following the supplied reference. */
 .composer {
-  border-radius: 25px;
-  padding: 8px 14px 0;
+  border-radius: 18px;
+  padding: 5px 14px 0;
   overflow: visible;
 }
 .composer[data-expanded="true"] {
-  padding: 8px 14px 0;
-  border-radius: 25px;
+  padding: 5px 14px 0;
+  border-radius: 18px;
 }
 .composer-input-wrap,
 .composer[data-expanded="true"] .composer-input-wrap {
-  min-height: 48px;
-  align-items: center;
-  padding: 0 94px 0 12px;
-}
-.composer[data-expanded="true"] .composer-input { min-height: 40px; }
-.composer-input {
   min-height: 40px;
+  align-items: center;
+  padding: 0 94px 0 10px;
+}
+.composer[data-expanded="true"] .composer-input { min-height: 34px; }
+.composer-input {
+  min-height: 34px;
   font-size: 16px;
-  line-height: 1.45;
+  line-height: 1.4;
 }
 .composer-controls {
-  min-height: 44px;
+  min-height: 38px;
   margin: 0 -14px;
-  padding: 3px 15px 5px;
+  padding: 2px 15px 4px;
   border-top-color: var(--border);
 }
 .controls-left { gap: 12px; }
