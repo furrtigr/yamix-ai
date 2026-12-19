@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.1.3)
+// Yamix AI — Thin Orchestrator (UI v1.1.4)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.1.3';
+window.__YAMIX_UI__ = 'yamix-ui-v1.1.4';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -931,11 +931,29 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 // ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
+let lastOnline = navigator.onLine !== false;
+function syncNetworkStatus(notify = false) {
+  const online = navigator.onLine !== false;
+  const pill = $('#offlinePill');
+  if (pill) pill.hidden = online;
+  if (notify && online !== lastOnline) {
+    const s = getStrings(store.getPrefs().lang);
+    showToast(online ? s.onlineToast : s.offlineToast);
+  }
+  lastOnline = online;
+}
+window.addEventListener('online', () => syncNetworkStatus(true));
+window.addEventListener('offline', () => syncNetworkStatus(true));
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') syncNetworkStatus(false);
+});
+
 updateViewportHeight();
 lastLang = normalizeLang(store.getPrefs().lang);
 lastDisplayName = (store.getPrefs().displayName || '').trim();
 applyTheme();
 applyLanguage();
+syncNetworkStatus(false);
 setGreeting(pickGreeting(false), false);
 store.init().then(() => {
   composer.setDraftContext(store.getActiveChatId()); // restore typed-but-unsent text

@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.1.3)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.1.4)
  * Graphite — единственная тема.
  */
 
@@ -2930,10 +2930,33 @@ mark.chat-hit.is-current {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  max-width: calc(100% - 128px);
+  max-width: calc(100% - 176px);
   display: flex;
   justify-content: center;
   z-index: 5;
+}
+.offline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  color: rgba(253, 230, 138, 0.92);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.offline-pill[hidden] { display: none; }
+.offline-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fbbf24;
+  flex-shrink: 0;
 }
 .chat-title-btn {
   max-width: 100%;

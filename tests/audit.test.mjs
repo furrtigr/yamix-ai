@@ -323,3 +323,13 @@ test('v1.1.2 adds gallery/PDF/code lightbox and global sidebar message search bu
   assert.match(sidebarSrc, /history-match-mark/);
   assert.match(sidebarSrc, /onSelectChat\?\.\(hit\.chat\.id,\s*rawQuery\)/);
 });
+
+test('v1.1.4 adds offline status pill wired to online/offline events', () => {
+  const html = fs.readFileSync('public/index.html', 'utf8');
+  assert.match(html, /id="offlinePill"/);
+  const appSrc = fs.readFileSync('public/js/app.js', 'utf8');
+  assert.match(appSrc, /addEventListener\('online'/);
+  assert.match(appSrc, /addEventListener\('offline'/);
+  assert.equal(getStrings('ru').offlineLabel, 'Оффлайн');
+  assert.equal(getStrings('en').offlineLabel, 'Offline');
+});
