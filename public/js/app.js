@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.0.30)
+// Yamix AI — Thin Orchestrator (UI v1.0.31)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.0.30';
+window.__YAMIX_UI__ = 'yamix-ui-v1.0.31';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -92,7 +92,12 @@ function applyLanguage() {
   const sidebarTitle = $('#sidebarHistoryTitle');
   if (sidebarTitle) sidebarTitle.textContent = s.sidebarRecent;
   const displayNameInput = $('#displayNameInput');
-  if (displayNameInput) displayNameInput.placeholder = s.displayNamePlaceholder;
+  if (displayNameInput) displayNameInput.placeholder = s.fullNamePlaceholder;
+  const userAboutInput = $('#userAboutInput');
+  if (userAboutInput) {
+    userAboutInput.placeholder = s.aboutPlaceholder;
+    userAboutInput.setAttribute('aria-label', s.labelAbout);
+  }
   const emojiInput = $('#avatarEmojiInput');
   if (emojiInput) emojiInput.placeholder = s.emojiPlaceholder;
   const emojiApplyBtn = $('#avatarEmojiApplyBtn');
@@ -427,7 +432,11 @@ async function generateForUser(chat, userMsg, storedAttachments) {
         finalMeta = await streamChat({
           messages,
           images,
-          personality: store.getPrefs().personality,
+          personality: {
+            ...store.getPrefs().personality,
+            name: (store.getPrefs().displayName || '').trim(),
+            about: (store.getPrefs().about || '').trim(),
+          },
           signal: controller.signal,
           onDelta: (_delta, full) => {
             answer = full;

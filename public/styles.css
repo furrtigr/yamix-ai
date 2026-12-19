@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.30)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.31)
  * Graphite — единственная тема.
  */
 
@@ -4479,6 +4479,66 @@ button:active:not(:disabled) {
   background: rgba(255, 255, 255, 0.08);
 }
 .customize-reset-btn[hidden] { display: none; }
+
+/* Customize profile fields (Full name + About you) */
+.customize-profile-group,
+.customize-about-group {
+  position: relative;
+  z-index: 1;
+}
+.customize-name-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 54px;
+  padding: 0 16px;
+}
+.customize-name-label {
+  flex: 0 0 auto;
+  min-width: 96px;
+  font-size: 15px;
+  font-weight: 500;
+  color: rgba(245, 244, 241, 0.56);
+}
+.customize-name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  outline: none;
+  padding: 14px 0;
+  font: inherit;
+  font-size: 15.5px;
+  font-weight: 500;
+  color: #f5f4f1;
+}
+.customize-name-input::placeholder,
+.customize-about-input::placeholder {
+  color: rgba(245, 244, 241, 0.34);
+  font-weight: 400;
+}
+.customize-about-card {
+  padding: 12px 16px;
+}
+.customize-about-input {
+  display: block;
+  width: 100%;
+  min-height: 76px;
+  max-height: 180px;
+  resize: vertical;
+  background: transparent;
+  border: 0;
+  outline: none;
+  padding: 0;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #f5f4f1;
+}
+.customize-field-note {
+  margin-top: 8px;
+}
 
 .customize-traits-card {
   display: flex;

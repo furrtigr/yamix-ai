@@ -46,9 +46,20 @@ function clampTrait(value) {
   return Math.max(0, Math.min(2, Math.round(n)));
 }
 
+function cleanProfileText(value, maxLen) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, maxLen);
+}
+
 function buildSystemPrompt(personality) {
   if (!personality || typeof personality !== 'object') return SYSTEM_PROMPT;
   const extras = [];
+  const name = cleanProfileText(personality.name, 40);
+  if (name) extras.push(`Имя собеседника: «${name}». Обращайся по этому имени, когда это уместно.`);
+
+  const about = cleanProfileText(personality.about, 500);
+  if (about) extras.push(`О собеседнике (учитывай интересы и контекст в ответах): ${about}`);
+
   const gender = personality.gender === 'female' ? 'female' : personality.gender === 'male' ? 'male' : '';
   if (gender) extras.push(GENDER_INSTRUCTIONS[gender]);
 

@@ -320,7 +320,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.0.30</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.0.31</small></div>
       <button type="button" class="icon-btn" id="closeDrawerBtn" aria-label="Закрыть меню">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
           <path d="M6 6l12 12M18 6 6 18" />
@@ -548,21 +548,6 @@
         </div>
 
         <div class="sheet-group">
-          <p class="sheet-label" data-i18n="labelGreeting">Приветствие</p>
-          <div class="settings-card settings-greeting-card">
-            <input
-              type="text"
-              id="displayNameInput"
-              class="sheet-input"
-              maxlength="32"
-              placeholder="Ваше имя (необязательно)"
-              aria-label="Имя для приветствия"
-              autocomplete="given-name"
-            />
-          </div>
-        </div>
-
-        <div class="sheet-group">
           <div class="sheet-label-row">
             <p class="sheet-label" data-i18n="labelLocalData">Локальные данные</p>
             <span class="sheet-meta" id="settingsStats">0 чат. · 0 Б</span>
@@ -597,9 +582,42 @@
         </div>
       </div>
 
-      <!-- Tab: Настроить Yamix (Стиль и тон + Характер) -->
+      <!-- Tab: Настроить Yamix (Имя, О себе, Стиль и тон, Род, Характер) -->
       <div class="settings-panel" id="tabPanelCustomize" role="tabpanel" aria-labelledby="tabBtnCustomize" hidden>
         <p class="settings-section-sub" data-i18n="subCustomize">Стиль и характер будущих ответов.</p>
+
+        <div class="sheet-group customize-profile-group">
+          <div class="settings-card customize-name-card">
+            <label class="customize-name-label" for="displayNameInput" data-i18n="labelFullName">Полное имя</label>
+            <input
+              type="text"
+              id="displayNameInput"
+              class="customize-name-input"
+              maxlength="40"
+              placeholder="Ваше имя"
+              autocomplete="name"
+            />
+          </div>
+          <p class="settings-usage-note customize-field-note" data-i18n="fullNameNote">Yamix использует это имя в приветствии и диалоге.</p>
+        </div>
+
+        <div class="sheet-group customize-about-group">
+          <div class="sheet-label-row">
+            <p class="sheet-label" data-i18n="labelAbout">О себе</p>
+            <span class="sheet-meta" id="userAboutCount">0 / 500</span>
+          </div>
+          <div class="settings-card customize-about-card">
+            <textarea
+              id="userAboutInput"
+              class="customize-about-input"
+              rows="3"
+              maxlength="500"
+              placeholder="Интересы, цели или предпочтения…"
+              aria-label="О себе"
+            ></textarea>
+          </div>
+          <p class="settings-usage-note customize-field-note" data-i18n="aboutNote">Агент запоминает интересы локально и учитывает их в ответах.</p>
+        </div>
 
         <div class="sheet-group customize-tone-group">
           <p class="sheet-label" data-i18n="labelToneSection">Стиль и тон</p>

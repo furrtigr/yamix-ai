@@ -21,6 +21,7 @@ const DEFAULT_PREFS = {
   compressImages: true,
   autoScroll: true,
   displayName: '',
+  about: '',
   voiceLang: 0,
   personality: { ...DEFAULT_PERSONALITY },
 };
@@ -36,6 +37,8 @@ function loadPrefs() {
       ...DEFAULT_PREFS,
       ...parsed,
       lang: normalizeLang(parsed?.lang),
+      displayName: typeof parsed?.displayName === 'string' ? parsed.displayName.slice(0, 40) : '',
+      about: typeof parsed?.about === 'string' ? parsed.about.slice(0, 500) : '',
       personality: normalizePersonality(parsed?.personality),
     };
     // Legacy cleanup: unused model-tool toggles and agent modes were UI stubs;

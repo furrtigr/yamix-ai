@@ -197,6 +197,8 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   const appLangGroup = $('#appLangGroup');
 
   const displayNameInput = $('#displayNameInput');
+  const userAboutInput = $('#userAboutInput');
+  const userAboutCount = $('#userAboutCount');
   const statsBox = $('#settingsStats');
 
   const exportBtn = $('#exportBtn');
@@ -518,6 +520,13 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     if (displayNameInput && document.activeElement !== displayNameInput) {
       displayNameInput.value = prefs.displayName || '';
     }
+    const aboutVal = typeof prefs.about === 'string' ? prefs.about : '';
+    if (userAboutInput && document.activeElement !== userAboutInput) {
+      userAboutInput.value = aboutVal;
+    }
+    if (userAboutCount) {
+      userAboutCount.textContent = `${aboutVal.length} / 500`;
+    }
 
     renderAvatar();
     renderTag();
@@ -725,7 +734,13 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   scrollToggle?.addEventListener('change', (e) => store.updatePrefs({ autoScroll: e.target.checked }));
 
   displayNameInput?.addEventListener('input', () => {
-    store.updatePrefs({ displayName: displayNameInput.value.trim() });
+    store.updatePrefs({ displayName: displayNameInput.value.replace(/^\s+/, '').slice(0, 40) });
+  });
+
+  userAboutInput?.addEventListener('input', () => {
+    const val = userAboutInput.value.slice(0, 500);
+    if (userAboutCount) userAboutCount.textContent = `${val.length} / 500`;
+    store.updatePrefs({ about: val });
   });
 
   exportBtn?.addEventListener('click', () => {

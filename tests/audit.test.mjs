@@ -248,6 +248,23 @@ test('personality normalization clamps traits and gateway applies sanitized inst
   assert.match(customSystem, /Энтузиазм: энергичная/);
   assert.match(customSystem, /заголовки и структурированные списки/);
   assert.match(customSystem, /не используй эмодзи/);
+
+  let profileSystem = '';
+  await callGateway(
+    {
+      messages: [{ role: 'user', content: 'hi' }],
+      personality: {
+        tone: 'default',
+        gender: 'male',
+        name: '  Даня\nИванов  ',
+        about: 'Люблю TypeScript\n\tи   мобильный UI',
+      },
+    },
+    async (_model, input) => { profileSystem = input.messages[0].content; return { response: 'ok' }; },
+  );
+  assert.match(profileSystem, /Имя собеседника: «Даня Иванов»/);
+  assert.match(profileSystem, /О собеседнике \(учитывай интересы и контекст в ответах\): Люблю TypeScript и мобильный UI/);
+  assert.doesNotMatch(profileSystem, /\n/);
 });
 
 test('dom svg helper preserves extra class attribute', () => {
