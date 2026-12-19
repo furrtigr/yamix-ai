@@ -381,4 +381,10 @@ test('v1.3.0 adds Whisper /api/transcribe, text-actions bottom sheet, smart titl
   assert.doesNotMatch(threadSrc, /savingsPercent/);
   assert.match(threadSrc, /makeCopySwapHandler/);
   assert.match(threadSrc, /highlightMessageByQuery/);
+
+  const taSrc = fs.readFileSync('public/js/ui/text-actions.js', 'utf8');
+  assert.match(taSrc, /is-dragging/);
+  assert.match(taSrc, /is-swipe-closing/);
+  const cssSrc = fs.readFileSync('public/styles.css', 'utf8');
+  assert.match(cssSrc, /\.sheet\.is-dragging/);
 });

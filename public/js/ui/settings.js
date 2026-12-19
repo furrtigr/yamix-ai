@@ -402,7 +402,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     }
   }
 
-  function setOpen(next) {
+  function setOpen(next, { immediate = false } = {}) {
     if (!modal || !backdrop) return;
     const wasOpen = open;
     open = Boolean(next);
@@ -411,19 +411,26 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
       return;
     }
     haptic(6);
-    setAnimatedVisibility(modal, open, {
-      duration: 280,
-      animationName: 'yamix-sheet-exit',
-    });
-    setAnimatedVisibility(backdrop, open, {
-      duration: 180,
-      animationName: 'yamix-backdrop-exit',
-      inertWhileClosing: false,
-    });
+    if (!open && immediate) {
+      modal.classList.remove('is-closing');
+      modal.hidden = true;
+      backdrop.classList.remove('is-closing');
+      backdrop.hidden = true;
+    } else {
+      setAnimatedVisibility(modal, open, {
+        duration: 280,
+        animationName: 'yamix-sheet-exit',
+      });
+      setAnimatedVisibility(backdrop, open, {
+        duration: 180,
+        animationName: 'yamix-backdrop-exit',
+        inertWhileClosing: false,
+      });
+    }
     clearArmed = false;
     clearTimeout(clearTimer);
     if (clearBtn) {
-      clearBtn.textContent = 'Очистить чаты';
+      clearBtn.textContent = getStrings(store.getPrefs().lang).clearChatsBtn;
       clearBtn.classList.remove('is-armed');
     }
     if (open) {
@@ -770,11 +777,12 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     onAfterClear?.();
   });
 
-  // Swipe down by top handle bar or header to dismiss settings sheet smoothly.
+  // Live 1:1 finger-tracking drag-to-dismiss by top handle bar or header.
   attachSheetSwipeDismiss(
     modal,
     [modal?.querySelector('.sheet-handle'), modal?.querySelector('.settings-head')],
-    () => setOpen(false)
+    (opts) => setOpen(false, opts),
+    backdrop
   );
 
   buildEmojiGrid();

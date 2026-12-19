@@ -1,5 +1,5 @@
 // Yamix AI — Bottom sheet for quick actions on an assistant reply ("What do you want to do with the text?")
-// Swipe down by the top handle bar to dismiss. Ready to wire to model endpoints later.
+// Live finger-tracking drag-to-dismiss swipe-down by the top handle bar & header.
 
 import { $, el, svg, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { getStrings } from '../utils/i18n.js';
@@ -58,40 +58,110 @@ const ACTION_DEFS = [
   },
 ];
 
-/** Attach smooth drag-to-dismiss swipe-down on a bottom sheet's handle & header area. */
-export function attachSheetSwipeDismiss(sheet, handleEls, onDismiss) {
+/**
+ * Attach real-time 1:1 finger-tracking drag-to-dismiss on a bottom sheet.
+ * Clears fill-mode `animation` via `.is-dragging` so inline `translate3d` tracks
+ * every pixel live, fades the backdrop proportionally, snaps back smoothly if
+ * released early, or continues sliding down from the finger position on dismiss.
+ */
+export function attachSheetSwipeDismiss(sheet, handleEls, onDismiss, backdropEl = null) {
   if (!sheet) return;
   let startY = 0;
+  let lastY = 0;
+  let lastTime = 0;
+  let velocity = 0;
   let deltaY = 0;
   let dragging = false;
+  let settling = false;
+
+  function applyProgress(dy) {
+    sheet.style.transform = `translate3d(0, ${dy}px, 0)`;
+    if (backdropEl) {
+      const h = Math.max(sheet.offsetHeight || 360, 220);
+      const progress = Math.min(1, dy / h);
+      backdropEl.style.opacity = String(Math.max(0, 1 - progress));
+    }
+  }
+
+  function resetStyles() {
+    sheet.classList.remove('is-dragging', 'is-swipe-closing');
+    sheet.style.transform = '';
+    sheet.style.transition = '';
+    if (backdropEl) {
+      backdropEl.style.opacity = '';
+      backdropEl.style.transition = '';
+      backdropEl.style.animation = '';
+    }
+  }
 
   const onStart = (e) => {
-    if (e.touches.length !== 1) return;
+    if (settling || e.touches.length !== 1) return;
+    // Do not hijack taps on header buttons (e.g. Close icon).
+    if (e.target?.closest?.('button, a, input, textarea, select')) return;
     startY = e.touches[0].clientY;
+    lastY = startY;
+    lastTime = performance.now();
+    velocity = 0;
     deltaY = 0;
     dragging = true;
+    sheet.classList.add('is-dragging');
     sheet.style.transition = 'none';
-  };
-  const onMove = (e) => {
-    if (!dragging || e.touches.length !== 1) return;
-    const raw = e.touches[0].clientY - startY;
-    deltaY = Math.max(0, raw);
-    if (deltaY > 0) {
-      e.preventDefault();
-      sheet.style.transform = `translate3d(0, ${deltaY}px, 0)`;
+    sheet.style.transform = 'translate3d(0, 0, 0)';
+    if (backdropEl) {
+      backdropEl.style.animation = 'none';
+      backdropEl.style.transition = 'none';
     }
   };
+
+  const onMove = (e) => {
+    if (!dragging || e.touches.length !== 1) return;
+    const y = e.touches[0].clientY;
+    const now = performance.now();
+    const dt = Math.max(1, now - lastTime);
+    velocity = (y - lastY) / dt; // px/ms
+    lastY = y;
+    lastTime = now;
+
+    const raw = y - startY;
+    // Rubber-band tiny upward drag for tactile feel; 1:1 follow downward.
+    deltaY = raw >= 0 ? raw : raw * 0.14;
+    if (raw > 0) e.preventDefault();
+    applyProgress(deltaY);
+  };
+
   const onEnd = () => {
     if (!dragging) return;
     dragging = false;
-    sheet.style.transition = 'transform 190ms cubic-bezier(.22, 1, .36, 1)';
-    if (deltaY > 82) {
-      sheet.style.transform = '';
-      onDismiss?.();
+    settling = true;
+
+    const h = Math.max(sheet.offsetHeight || 360, 220);
+    const shouldClose = deltaY > Math.min(115, h * 0.28) || (deltaY > 36 && velocity > 0.55);
+
+    if (shouldClose) {
+      sheet.classList.add('is-swipe-closing');
+      sheet.style.transition = 'transform 200ms cubic-bezier(.32, .72, 0, 1)';
+      sheet.style.transform = `translate3d(0, ${Math.ceil(h + 24)}px, 0)`;
+      if (backdropEl) {
+        backdropEl.style.transition = 'opacity 190ms ease-out';
+        backdropEl.style.opacity = '0';
+      }
+      setTimeout(() => {
+        onDismiss?.({ immediate: true });
+        resetStyles();
+        settling = false;
+      }, 210);
     } else {
-      sheet.style.transform = '';
+      sheet.style.transition = 'transform 240ms cubic-bezier(.22, 1, .36, 1)';
+      sheet.style.transform = 'translate3d(0, 0, 0)';
+      if (backdropEl) {
+        backdropEl.style.transition = 'opacity 220ms ease-out';
+        backdropEl.style.opacity = '1';
+      }
+      setTimeout(() => {
+        resetStyles();
+        settling = false;
+      }, 250);
     }
-    setTimeout(() => { sheet.style.transition = ''; }, 210);
   };
 
   for (const h of handleEls.filter(Boolean)) {
@@ -149,10 +219,19 @@ export function createTextActionsSheet({ store }) {
     setAnimatedVisibility(sheet, true);
   }
 
-  function close() {
+  function close({ immediate = false } = {}) {
     if (!sheet || !open) return;
     open = false;
     activeMsg = null;
+    if (immediate) {
+      if (backdrop) {
+        backdrop.classList.remove('is-closing');
+        backdrop.hidden = true;
+      }
+      sheet.classList.remove('is-closing');
+      sheet.hidden = true;
+      return;
+    }
     setAnimatedVisibility(backdrop, false, { duration: 190 });
     setAnimatedVisibility(sheet, false, {
       duration: 210,
@@ -160,12 +239,12 @@ export function createTextActionsSheet({ store }) {
     });
   }
 
-  backdrop?.addEventListener('click', close);
+  backdrop?.addEventListener('click', () => close());
   document.addEventListener('keydown', (e) => {
     if (open && e.key === 'Escape') close();
   });
 
-  attachSheetSwipeDismiss(sheet, [handle, head], close);
+  attachSheetSwipeDismiss(sheet, [handle, head], (opts) => close(opts), backdrop);
 
   return {
     openFor,

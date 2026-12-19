@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.3.0)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.3.1)
  * Graphite — единственная тема.
  */
 
@@ -5168,10 +5168,24 @@ button:active:not(:disabled) {
   -webkit-overflow-scrolling: touch;
 }
 
-/* Handle touch target for effortless swipe-to-dismiss */
+/* Handle touch target for effortless swipe-to-dismiss (1:1 finger tracking) */
+.sheet.is-dragging,
+.sheet.is-swipe-closing {
+  animation: none !important;
+  will-change: transform;
+}
+.sheet.is-dragging .sheet-group {
+  animation: none !important;
+}
 .sheet-handle {
+  position: relative;
   touch-action: none;
   cursor: grab;
+}
+.sheet-handle::before {
+  content: '';
+  position: absolute;
+  inset: -12px -48px -10px;
 }
 .settings-head {
   touch-action: none;
