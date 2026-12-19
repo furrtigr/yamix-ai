@@ -1,8 +1,10 @@
 // Yamix AI — Settings Bottom Sheet (tabbed layout, local avatar, emoji-only input, #000-#999 tags)
 
-import { $, el, svg, formatBytes, downloadTextFile, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
+import { $, el, svg, formatBytes, downloadTextFile, haptic, setAnimatedVisibility, showToast, uid } from '../utils/dom.js';
 import { savingsPercent } from '../utils/media.js';
 import { attachSheetSwipeDismiss } from './text-actions.js';
+import { askConfirm, askPrompt } from '../utils/dialog.js';
+import { MEMORY_MAX_CHARS, normalizeMemory } from '../store.js';
 import {
   DEV_TAG,
   extractSingleEmoji,
@@ -118,6 +120,23 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   const panelGeneral = $('#tabPanelGeneral');
   const panelLimits = $('#tabPanelLimits');
   const panelCustomize = $('#tabPanelCustomize');
+  const panelMemory = $('#tabPanelMemory');
+
+  const memOverview = $('#memoryOverview');
+  const memEditor = $('#memoryEditor');
+  const memEnabledToggle = $('#optMemoryEnabled');
+  const memSensitiveToggle = $('#optMemorySensitive');
+  const memEnabledMoreBtn = $('#memEnabledMoreBtn');
+  const memEnabledMore = $('#memEnabledMore');
+  const memSensitiveMoreBtn = $('#memSensitiveMoreBtn');
+  const memSensitiveMore = $('#memSensitiveMore');
+  const memManageBtn = $('#memManageBtn');
+  const memBackBtn = $('#memBackBtn');
+  const memCharsMeta = $('#memCharsMeta');
+  const memAddForm = $('#memAddForm');
+  const memAddInput = $('#memAddInput');
+  const memItemsList = $('#memItemsList');
+  const memClearAllBtn = $('#memClearAllBtn');
 
   const toneWrap = $('#customizeToneWrap');
   const toneTriggerBtn = $('#toneTriggerBtn');
@@ -294,13 +313,107 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     });
   }
 
+  function getMemory() {
+    return normalizeMemory(store.getPrefs().memory);
+  }
+
+  function usedMemoryChars(mem) {
+    return mem.items.reduce((sum, item) => sum + item.text.length, 0);
+  }
+
+  function renderMemory() {
+    const s = getStrings(store.getPrefs().lang);
+    const mem = getMemory();
+    if (memEnabledToggle) memEnabledToggle.checked = Boolean(mem.enabled);
+    if (memSensitiveToggle) memSensitiveToggle.checked = Boolean(mem.sensitive);
+    const used = usedMemoryChars(mem);
+    if (memCharsMeta) memCharsMeta.textContent = `${used} / ${MEMORY_MAX_CHARS}`;
+    if (memClearAllBtn) memClearAllBtn.hidden = mem.items.length === 0;
+    if (!memItemsList) return;
+    memItemsList.textContent = '';
+    if (!mem.items.length) {
+      memItemsList.appendChild(el('p', { class: 'memory-empty', text: s.memEmpty }));
+      return;
+    }
+    for (const item of mem.items) {
+      memItemsList.appendChild(
+        el(
+          'div',
+          { class: 'settings-card memory-item-card' },
+          el('span', { class: 'memory-item-text', text: item.text }),
+          el(
+            'div',
+            { class: 'memory-item-actions' },
+            el(
+              'button',
+              {
+                type: 'button',
+                class: 'msg-action-btn',
+                'aria-label': s.memEditPromptTitle,
+                title: s.memEditPromptTitle,
+                onclick: () => {
+                  haptic(4);
+                  askPrompt({
+                    title: s.memEditPromptTitle,
+                    labelText: s.memEditPromptLabel,
+                    value: item.text,
+                    okLabel: s.saveBtn,
+                    onSubmit: (nextText) => {
+                      const clean = String(nextText || '').trim().replace(/\s+/g, ' ').slice(0, 160);
+                      if (!clean) return;
+                      const cur = getMemory();
+                      const others = usedMemoryChars(cur) - item.text.length;
+                      if (others + clean.length > MEMORY_MAX_CHARS) {
+                        showToast(s.memLimitToast);
+                        return;
+                      }
+                      cur.items = cur.items.map((x) => (x.id === item.id ? { ...x, text: clean, ts: Date.now() } : x));
+                      store.updatePrefs({ memory: cur });
+                      showToast(s.memSavedToast);
+                    },
+                  });
+                },
+              },
+              svg('0 0 24 24', [{ d: 'M12 20h9' }, { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }], 14)
+            ),
+            el(
+              'button',
+              {
+                type: 'button',
+                class: 'msg-action-btn is-danger-icon',
+                'aria-label': s.menuDelete,
+                title: s.menuDelete,
+                onclick: () => {
+                  haptic(5);
+                  const cur = getMemory();
+                  cur.items = cur.items.filter((x) => x.id !== item.id);
+                  store.updatePrefs({ memory: cur });
+                },
+              },
+              svg('0 0 24 24', [{ d: 'M4 7h16' }, { d: 'M10 11v6M14 11v6' }, { d: 'M6 7l1 12h10l1-12' }, { d: 'M9 7V4h6v3' }], 14)
+            )
+          )
+        )
+      );
+    }
+  }
+
+  function setMemoryEditorOpen(next) {
+    const showEditor = Boolean(next);
+    if (memOverview) memOverview.hidden = showEditor;
+    if (memEditor) memEditor.hidden = !showEditor;
+    if (sheetBody) sheetBody.scrollTop = 0;
+    if (showEditor) renderMemory();
+  }
+
   function switchTab(tab) {
-    if (tab !== 'general' && tab !== 'limits' && tab !== 'customize') return;
+    if (tab !== 'general' && tab !== 'limits' && tab !== 'customize' && tab !== 'memory') return;
     setToneMenuOpen(false);
     activeTab = tab;
     if (panelGeneral) panelGeneral.hidden = tab !== 'general';
     if (panelLimits) panelLimits.hidden = tab !== 'limits';
     if (panelCustomize) panelCustomize.hidden = tab !== 'customize';
+    if (panelMemory) panelMemory.hidden = tab !== 'memory';
     if (sheetBody) sheetBody.scrollTop = 0;
     tabsBar?.querySelectorAll('[data-settings-tab]').forEach((btn) => {
       const active = btn.dataset.settingsTab === tab;
@@ -309,6 +422,10 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     });
     if (tab === 'limits') renderQuota();
     if (tab === 'customize') renderPersonality();
+    if (tab === 'memory') {
+      setMemoryEditorOpen(false);
+      renderMemory();
+    }
   }
 
   function renderAvatar() {
@@ -502,6 +619,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     renderTag();
     renderLanguage();
     renderPersonality();
+    renderMemory();
 
     const usage = store.getStats();
     $('#usageChats')?.replaceChildren(document.createTextNode(String(usage.chats)));
@@ -709,6 +827,70 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   compressToggle?.addEventListener('change', (e) => store.updatePrefs({ compressImages: e.target.checked }));
   scrollToggle?.addEventListener('change', (e) => store.updatePrefs({ autoScroll: e.target.checked }));
   enterSendToggle?.addEventListener('change', (e) => store.updatePrefs({ enterToSend: e.target.checked }));
+
+  // Events: Memory tab
+  function wireMoreToggle(btn, box) {
+    btn?.addEventListener('click', () => {
+      if (!box) return;
+      const s = getStrings(store.getPrefs().lang);
+      const nextOpen = box.hidden;
+      box.hidden = !nextOpen;
+      btn.setAttribute('aria-expanded', String(nextOpen));
+      btn.textContent = nextOpen ? s.memLessBtn : s.memMoreBtn;
+    });
+  }
+  wireMoreToggle(memEnabledMoreBtn, memEnabledMore);
+  wireMoreToggle(memSensitiveMoreBtn, memSensitiveMore);
+
+  memEnabledToggle?.addEventListener('change', (e) => {
+    const cur = getMemory();
+    cur.enabled = Boolean(e.target.checked);
+    store.updatePrefs({ memory: cur });
+  });
+  memSensitiveToggle?.addEventListener('change', (e) => {
+    const cur = getMemory();
+    cur.sensitive = Boolean(e.target.checked);
+    store.updatePrefs({ memory: cur });
+  });
+  memManageBtn?.addEventListener('click', () => {
+    haptic(5);
+    setMemoryEditorOpen(true);
+  });
+  memBackBtn?.addEventListener('click', () => {
+    haptic(4);
+    setMemoryEditorOpen(false);
+  });
+  memAddForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const s = getStrings(store.getPrefs().lang);
+    const clean = String(memAddInput?.value || '').trim().replace(/\s+/g, ' ').slice(0, 160);
+    if (!clean) return;
+    const cur = getMemory();
+    if (usedMemoryChars(cur) + clean.length > MEMORY_MAX_CHARS || cur.items.length >= 25) {
+      showToast(s.memLimitToast);
+      return;
+    }
+    cur.items.unshift({ id: uid('mem'), text: clean, ts: Date.now() });
+    if (memAddInput) memAddInput.value = '';
+    haptic(6);
+    store.updatePrefs({ memory: cur });
+    showToast(s.memSavedToast);
+  });
+  memClearAllBtn?.addEventListener('click', () => {
+    const s = getStrings(store.getPrefs().lang);
+    haptic(7);
+    askConfirm({
+      title: s.memClearConfirmTitle,
+      text: s.memClearConfirmText,
+      okLabel: s.memClearAllBtn,
+      onConfirm: () => {
+        const cur = getMemory();
+        cur.items = [];
+        store.updatePrefs({ memory: cur });
+        showToast(s.memClearedToast);
+      },
+    });
+  });
 
   displayNameInput?.addEventListener('input', () => {
     store.updatePrefs({ displayName: displayNameInput.value.replace(/^\s+/, '').slice(0, 20) });

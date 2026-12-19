@@ -412,3 +412,22 @@ test('v1.3.3 adds Enter-to-send toggle defaulting to off', () => {
   const composerSrc = fs.readFileSync('public/js/ui/composer.js', 'utf8');
   assert.match(composerSrc, /enterToSend/);
 });
+
+test('v1.4.0 adds dedicated Memory settings tab with persistence and preserves enterToSend', async () => {
+  const html = fs.readFileSync('public/index.html', 'utf8');
+  assert.match(html, /id="tabBtnMemory"/);
+  assert.match(html, /id="tabPanelMemory"/);
+  assert.match(html, /id="optMemoryEnabled"/);
+  assert.match(html, /id="optMemorySensitive"/);
+  assert.match(html, /id="memoryEditor"/);
+
+  const storeSrc = fs.readFileSync('public/js/store.js', 'utf8');
+  assert.doesNotMatch(storeSrc, /delete merged\.enterToSend/);
+  assert.match(storeSrc, /export function normalizeMemory/);
+
+  const cssSrc = fs.readFileSync('public/styles.css', 'utf8');
+  const nonNoneShadows = [...cssSrc.matchAll(/box-shadow:\s*([^;}]+)/g)]
+    .map((m) => m[1].trim())
+    .filter((v) => v !== 'none');
+  assert.deepEqual(nonNoneShadows, []);
+});

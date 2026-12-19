@@ -326,7 +326,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.3.3</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.4.0</small></div>
       <div class="sidebar-head-actions">
         <button type="button" class="sidebar-search-toggle" id="sidebarGlobalSearchBtn" aria-label="Поиск по сообщениям" aria-expanded="false" title="Поиск по сообщениям">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
@@ -427,6 +427,14 @@
             <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
           </svg>
           <span data-i18n="tabCustomize">Настроить Yamix</span>
+        </button>
+
+        <button type="button" class="settings-tab" role="tab" id="tabBtnMemory" data-settings-tab="memory" aria-selected="false" aria-controls="tabPanelMemory">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9.5 4.5a3.5 3.5 0 0 0-3.4 4.3A3.2 3.2 0 0 0 4.5 14a3.4 3.4 0 0 0 2.5 5.6A3.2 3.2 0 0 0 12 20V5.2a3.4 3.4 0 0 0-2.5-.7Z" />
+            <path d="M14.5 4.5a3.5 3.5 0 0 1 3.4 4.3 3.2 3.2 0 0 1 1.6 5.2 3.4 3.4 0 0 1-2.5 5.6A3.2 3.2 0 0 1 12 20V5.2a3.4 3.4 0 0 1 2.5-.7Z" />
+          </svg>
+          <span data-i18n="tabMemory">Память</span>
         </button>
       </nav>
     </div>
@@ -682,6 +690,82 @@
             <button type="button" class="customize-reset-btn" id="personalityResetBtn" hidden data-i18n="resetBtn">Сбросить</button>
           </div>
           <div class="settings-card customize-traits-card" id="traitsCard"></div>
+        </div>
+      </div>
+
+      <!-- Tab: Memory -->
+      <div class="settings-panel" id="tabPanelMemory" role="tabpanel" aria-labelledby="tabBtnMemory" hidden>
+        <div id="memoryOverview">
+          <p class="settings-section-sub" data-i18n="subMemory">Компактный контекст предпочтений и фактов о вас — локально на устройстве.</p>
+
+          <div class="memory-card-list">
+            <div class="settings-card memory-card">
+              <div class="memory-row">
+                <div class="memory-copy">
+                  <strong class="memory-title" data-i18n="memEnabledTitle">Запоминать важное из диалогов</strong>
+                  <p class="memory-desc">
+                    <span data-i18n="memEnabledSub">Позволяет Yamix выделять полезные факты и предпочтения из переписки, чтобы точнее отвечать в следующих чатах. Всё хранится локально.</span>
+                    <button type="button" class="memory-more-link" id="memEnabledMoreBtn" aria-expanded="false" aria-controls="memEnabledMore" data-i18n="memMoreBtn">Подробнее</button>
+                  </p>
+                  <p class="memory-more-box" id="memEnabledMore" hidden data-i18n="memEnabledMore">Память передаётся короткой выжимкой (до 500 символов), чтобы не перегружать контекст и беречь лимиты. Её можно отключить или очистить в любой момент.</p>
+                </div>
+                <label class="memory-switch-wrap" aria-label="Запоминать важное из диалогов">
+                  <input type="checkbox" class="memory-switch-input" id="optMemoryEnabled" checked />
+                </label>
+              </div>
+            </div>
+
+            <div class="settings-card memory-card">
+              <div class="memory-row">
+                <div class="memory-copy">
+                  <strong class="memory-title" data-i18n="memSensitiveTitle">Учитывать личные и чувствительные темы</strong>
+                  <p class="memory-desc">
+                    <span data-i18n="memSensitiveSub">Разрешает сохранять деликатные детали — например, самочувствие, привычки, убеждения или личные обстоятельства.</span>
+                    <button type="button" class="memory-more-link" id="memSensitiveMoreBtn" aria-expanded="false" aria-controls="memSensitiveMore" data-i18n="memMoreBtn">Подробнее</button>
+                  </p>
+                  <p class="memory-more-box" id="memSensitiveMore" hidden data-i18n="memSensitiveMore">По умолчанию выключено ради приватности. Даже при включении такие записи хранятся только в вашем браузере и удаляются в один тап.</p>
+                </div>
+                <label class="memory-switch-wrap" aria-label="Учитывать личные и чувствительные темы">
+                  <input type="checkbox" class="memory-switch-input" id="optMemorySensitive" />
+                </label>
+              </div>
+            </div>
+
+            <button type="button" class="settings-card memory-card memory-nav-card" id="memManageBtn">
+              <div class="memory-copy">
+                <strong class="memory-title" data-i18n="memManageTitle">Записи памяти Yamix</strong>
+                <p class="memory-desc" data-i18n="memManageSub">Открывайте, добавляйте вручную, редактируйте или удаляйте сохранённые факты и предпочтения.</p>
+              </div>
+              <svg class="memory-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="memory-editor" id="memoryEditor" hidden>
+          <div class="memory-editor-head">
+            <button type="button" class="memory-back-btn" id="memBackBtn">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+              <span data-i18n="memBackBtn">К настройкам памяти</span>
+            </button>
+            <span class="sheet-meta" id="memCharsMeta">0 / 500</span>
+          </div>
+
+          <p class="memory-editor-hint" data-i18n="memEditorHint">Добавляйте короткие факты, которые Yamix должен учитывать. Автопополнение из чатов появится после подключения моделей.</p>
+
+          <form class="memory-add-row" id="memAddForm">
+            <input type="text" class="sheet-input memory-add-input" id="memAddInput" maxlength="160" autocomplete="off" placeholder="Например: предпочитаю короткие ответы без воды" data-i18n-placeholder="memAddPlaceholder" />
+            <button type="submit" class="sheet-btn memory-add-btn" id="memAddBtn" data-i18n="memAddBtn">Добавить</button>
+          </form>
+
+          <div class="memory-items-list" id="memItemsList"></div>
+
+          <div class="memory-editor-foot">
+            <button type="button" class="sheet-btn is-danger" id="memClearAllBtn" hidden data-i18n="memClearAllBtn">Очистить всё</button>
+          </div>
         </div>
       </div>
     </div>

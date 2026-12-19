@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.3.3)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.4.0)
  * Graphite — единственная тема.
  */
 
@@ -5198,4 +5198,211 @@ button:active:not(:disabled) {
 }
 .settings-head {
   touch-action: none;
+}
+
+/* UI v1.4.0: Dedicated Memory tab inside Settings */
+.memory-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.memory-card {
+  padding: 15px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.memory-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.memory-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+.memory-title {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.28;
+  color: var(--text);
+}
+.memory-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.44;
+  color: var(--text-secondary);
+}
+.memory-more-link {
+  display: inline;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.memory-more-link:active { opacity: 0.7; }
+.memory-more-box {
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  animation: yamix-panel-in 180ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.memory-switch-wrap {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding-top: 2px;
+}
+.memory-switch-input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 46px;
+  height: 27px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+.memory-switch-input::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #f5f4f1;
+  transition: transform 180ms cubic-bezier(.22, 1, .36, 1);
+}
+.memory-switch-input:checked {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(255, 255, 255, 0.9);
+}
+.memory-switch-input:checked::after {
+  background: #171614;
+  transform: translateX(19px);
+}
+.memory-nav-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.memory-nav-card:active {
+  background: rgba(255, 255, 255, 0.08);
+}
+.memory-chevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+/* Memory sub-editor */
+.memory-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: yamix-panel-in 200ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.memory-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.memory-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px 6px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.memory-back-btn:active { opacity: 0.7; }
+.memory-editor-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: var(--text-muted);
+}
+.memory-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.memory-add-input {
+  flex: 1;
+  min-width: 0;
+}
+.memory-add-btn {
+  flex-shrink: 0;
+  height: 44px;
+  padding: 0 14px;
+}
+.memory-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.memory-item-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 13px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.memory-item-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--text);
+  word-break: break-word;
+}
+.memory-item-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.memory-item-actions .is-danger-icon {
+  color: rgba(248, 113, 113, 0.86);
+}
+.memory-empty {
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  text-align: center;
+}
+.memory-editor-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
 }
