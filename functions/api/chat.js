@@ -9,6 +9,7 @@
 
 import { defaultRegistry, defaultSandbox, runToolOrchestrator, TOOLS_API_VERSION } from '../tools/index.js';
 import { buildSmartRouteChain, createRequestBudget, MAX_SUB_REQUESTS } from '../router.js';
+import { buildHierarchicalMemory, HOT_WINDOW_SIZE, MAX_HISTORY_READ } from '../memory.js';
 
 const TEXT_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
 const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
@@ -416,16 +417,27 @@ function contentToText(content) {
   return content == null ? '' : String(content);
 }
 
-function buildMessages(input) {
-  const raw = Array.isArray(input.messages) ? input.messages.slice(-MAX_MESSAGES) : [];
-  const messages = [{ role: 'system', content: buildSystemPrompt(input.personality) }];
+function buildMessagesWithMemory(input) {
+  const raw = Array.isArray(input.messages) ? input.messages.slice(-MAX_HISTORY_READ) : [];
+  const normalized = [];
   for (const m of raw) {
     if (!m || (m.role !== 'user' && m.role !== 'assistant')) continue;
     const content = contentToText(m.content).slice(0, MAX_CHARS_PER_MSG);
     if (!content.trim()) continue;
-    messages.push({ role: m.role, content });
+    normalized.push({ role: m.role, content });
   }
-  return messages;
+  const mem = buildHierarchicalMemory(normalized, {
+    hotWindow: HOT_WINDOW_SIZE,
+    maxCharsPerMsg: MAX_CHARS_PER_MSG,
+  });
+  const messages = [{ role: 'system', content: buildSystemPrompt(input.personality) }];
+  if (mem.memoryPrompt) {
+    messages.push({ role: 'system', content: mem.memoryPrompt });
+  }
+  for (const m of mem.hotMessages) {
+    messages.push(m);
+  }
+  return { messages, memoryStats: mem.stats };
 }
 
 function validImageDataUrl(value) {
@@ -921,11 +933,17 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '1.82',
+      version: '1.83',
       router: {
         enabled: true,
         tiers: [0, 1, 2, 3],
         maxSubRequests: MAX_SUB_REQUESTS,
+      },
+      memory: {
+        enabled: true,
+        layers: ['L1-hot', 'L2-episodes', 'L3-fact-graph'],
+        hotWindow: HOT_WINDOW_SIZE,
+        maxHistoryRead: MAX_HISTORY_READ,
       },
       toolsApi: {
         version: TOOLS_API_VERSION,
@@ -967,7 +985,7 @@ export async function onRequest(context) {
     return json({ error: 'Invalid body', code: 'bad_body' }, 400);
   }
 
-  let messages = buildMessages(input);
+  let { messages, memoryStats } = buildMessagesWithMemory(input);
   const { images, rejected } = extractImages(input);
   if (rejected) {
     return json({ error: 'Use JPEG, PNG or WebP images within the size limit.', code: 'unsupported_image' }, 400);
@@ -1040,7 +1058,7 @@ export async function onRequest(context) {
     try {
       const { stream } = await runTarget(target, env, messages, images, useSearch, ctrl.signal);
       clearCooldown(providerKey);
-      const routeMeta = { ...route, target, budget: budget.snapshot() };
+      const routeMeta = { ...route, target, budget: budget.snapshot(), memory: memoryStats };
       return new Response(wrapStreamWithMeta(stream, { tools: toolPills, route: routeMeta }), { headers: sseHeaders() });
     } catch (e) {
       lastErr = e;
@@ -1056,7 +1074,7 @@ export async function onRequest(context) {
   if (budget.consume(1)) {
     try {
       const { stream } = await viaWorkersAIRest(env, messages, images, ctrl.signal);
-      const routeMeta = { ...route, target: 'cf:rest', budget: budget.snapshot() };
+      const routeMeta = { ...route, target: 'cf:rest', budget: budget.snapshot(), memory: memoryStats };
       return new Response(wrapStreamWithMeta(stream, { tools: toolPills, route: routeMeta }), { headers: sseHeaders() });
     } catch (e) {
       lastErr = e || lastErr;

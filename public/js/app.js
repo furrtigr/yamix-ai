@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.82';
+window.__YAMIX_UI__ = 'yamix-ui-v1.83';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -448,11 +448,13 @@ async function generateForUser(chat, userMsg, storedAttachments) {
 
     const prior = current.messages
       .filter((m) => m.id !== userMsg.id && (m.role === 'user' || m.role === 'assistant'))
-      .slice(-23)
-      .map((m) => {
+      .slice(-80)
+      .map((m, idx, arr) => {
+        const isRecent = idx >= arr.length - 8;
         let content = m.text || '';
+        const snipCap = isRecent ? 5000 : 800;
         for (const a of m.attachments || []) {
-          if (a.textSnippet) content += `\n\n[Файл ${a.name}: ${a.textSnippet.slice(0, 5000)}]`;
+          if (a.textSnippet) content += `\n\n[Файл ${a.name}: ${a.textSnippet.slice(0, snipCap)}]`;
           else if (a.kind === 'audio') content += `\n\n[Аудиозапись ${a.name}: текст не распознан]`;
         }
         return { role: m.role, content };
