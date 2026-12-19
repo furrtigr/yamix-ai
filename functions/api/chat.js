@@ -7,9 +7,11 @@
 //   - Yamix Tools API Orchestrator (registry + isolated sandbox + auto/parallel tool calls)
 //   - Pure ESM zero-dependency compatibility + SSE normalization
 
-import { defaultRegistry, defaultSandbox, runToolOrchestrator, TOOLS_API_VERSION } from '../tools/index.js';
+import { defaultRegistry, defaultSandbox, runToolOrchestrator, getScratchpadIndex, TOOLS_API_VERSION } from '../tools/index.js';
 import { buildSmartRouteChain, createRequestBudget, MAX_SUB_REQUESTS } from '../router.js';
 import { buildHierarchicalMemory, HOT_WINDOW_SIZE, MAX_HISTORY_READ } from '../memory.js';
+import { compressWithChunkRetrieval, CHUNK_TRIGGER_CHARS, MAX_RAW_INPUT_CHARS } from '../chunking.js';
+import { extractRequirementChecklist, buildChecklistPrompt } from '../orchestrator-advanced.js';
 
 const TEXT_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
 const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
@@ -422,10 +424,27 @@ function buildMessagesWithMemory(input) {
   const normalized = [];
   for (const m of raw) {
     if (!m || (m.role !== 'user' && m.role !== 'assistant')) continue;
-    const content = contentToText(m.content).slice(0, MAX_CHARS_PER_MSG);
+    // Preserve oversized last user inputs for Chunking + Retrieval instead of truncating blindly.
+    const cap = m === raw[raw.length - 1] && m.role === 'user' ? MAX_RAW_INPUT_CHARS : MAX_CHARS_PER_MSG;
+    const content = contentToText(m.content).slice(0, cap);
     if (!content.trim()) continue;
     normalized.push({ role: m.role, content });
   }
+
+  // Apply CSA-style Chunking + Retrieval when the latest user message is huge.
+  let chunkStats = null;
+  if (normalized.length > 0 && normalized[normalized.length - 1].role === 'user') {
+    const last = normalized[normalized.length - 1];
+    if (last.content.length > CHUNK_TRIGGER_CHARS) {
+      const chunked = compressWithChunkRetrieval(last.content, String(input.queryHint || ''), {
+        triggerChars: CHUNK_TRIGGER_CHARS,
+        maxOutputChars: MAX_CHARS_PER_MSG - 400,
+      });
+      last.content = chunked.text;
+      chunkStats = chunked.stats;
+    }
+  }
+
   const mem = buildHierarchicalMemory(normalized, {
     hotWindow: HOT_WINDOW_SIZE,
     maxCharsPerMsg: MAX_CHARS_PER_MSG,
@@ -434,10 +453,24 @@ function buildMessagesWithMemory(input) {
   if (mem.memoryPrompt) {
     messages.push({ role: 'system', content: mem.memoryPrompt });
   }
+  // Expose scratchpad file index across user turns (does NOT reset between messages!)
+  const notes = getScratchpadIndex();
+  if (notes.length) {
+    messages.push({
+      role: 'system',
+      content: `[Yamix Scratchpad Index] Available persistent notes: ${notes.slice(0, 12).map((n) => `${n.path} (${n.chars}ch)`).join(', ')}`,
+    });
+  }
+  // Zero-cost Spec/Checklist Guard for multi-requirement user prompts
+  const lastUser = [...mem.hotMessages].reverse().find((m) => m.role === 'user')?.content || '';
+  const checklist = extractRequirementChecklist(lastUser);
+  if (checklist.length >= 2) {
+    messages.push({ role: 'system', content: buildChecklistPrompt(checklist) });
+  }
   for (const m of mem.hotMessages) {
     messages.push(m);
   }
-  return { messages, memoryStats: mem.stats };
+  return { messages, memoryStats: chunkStats ? { ...mem.stats, chunking: chunkStats } : mem.stats };
 }
 
 function validImageDataUrl(value) {
@@ -933,7 +966,7 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '1.83',
+      version: '1.84',
       router: {
         enabled: true,
         tiers: [0, 1, 2, 3],
@@ -941,9 +974,20 @@ export async function onRequest(context) {
       },
       memory: {
         enabled: true,
-        layers: ['L1-hot', 'L2-episodes', 'L3-fact-graph'],
+        layers: ['L1-hot', 'L2-episodes', 'L3-fact-graph', 'scratchpad'],
         hotWindow: HOT_WINDOW_SIZE,
         maxHistoryRead: MAX_HISTORY_READ,
+      },
+      chunking: {
+        enabled: true,
+        triggerChars: CHUNK_TRIGGER_CHARS,
+        maxRawInputChars: MAX_RAW_INPUT_CHARS,
+      },
+      advancedOrchestrator: {
+        enabled: true,
+        maxSubRequests: MAX_SUB_REQUESTS,
+        modes: ['checklist', 'verify', 'deep-research', 'panel', 'pipeline'],
+        endpoint: '/api/research',
       },
       toolsApi: {
         version: TOOLS_API_VERSION,

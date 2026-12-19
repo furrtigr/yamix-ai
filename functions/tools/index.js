@@ -9,8 +9,9 @@ import { dateTimeTool } from './datetime.js';
 import { textAnalyzerTool } from './text-analyzer.js';
 import { jsonFormatterTool } from './json-formatter.js';
 import { webSearchTool } from './web-search.js';
+import { scratchpadTool, getScratchpadIndex, resetScratchpad } from './scratchpad.js';
 
-export const TOOLS_API_VERSION = '1.81';
+export const TOOLS_API_VERSION = '1.84';
 
 export const BUILTIN_TOOLS = Object.freeze([
   calculatorTool,
@@ -18,7 +19,10 @@ export const BUILTIN_TOOLS = Object.freeze([
   textAnalyzerTool,
   jsonFormatterTool,
   webSearchTool,
+  scratchpadTool,
 ]);
+
+export { getScratchpadIndex, resetScratchpad };
 
 // Singleton default registry & isolated sandbox for Cloudflare Pages Functions
 export const defaultRegistry = createToolRegistry(BUILTIN_TOOLS);

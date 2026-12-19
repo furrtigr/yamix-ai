@@ -17,8 +17,8 @@ import {
 import { onRequest as toolsHandler } from '../functions/api/tools.js';
 
 test('Tool Registry enforces all 4 required properties (name, description, parameters, execute)', () => {
-  assert.equal(TOOLS_API_VERSION, '1.81');
-  assert.equal(BUILTIN_TOOLS.length, 5);
+  assert.equal(TOOLS_API_VERSION, '1.84');
+  assert.equal(BUILTIN_TOOLS.length, 6);
   for (const t of BUILTIN_TOOLS) {
     assert.equal(typeof t.name, 'string');
     assert.equal(typeof t.description, 'string');
@@ -35,7 +35,7 @@ test('Tool Registry enforces all 4 required properties (name, description, param
   assert.throws(() => reg2.register({ name: 'dup_tool', description: 'duplicate tool desc', parameters: { type: 'object' }, execute: () => 2 }));
 
   const discovered = defaultRegistry.listPublicTools();
-  assert.equal(discovered.length, 5);
+  assert.equal(discovered.length, 6);
   assert.ok(discovered.every((d) => !('execute' in d)), 'Discovery output must never expose execute');
 });
 
@@ -224,8 +224,8 @@ test('/api/tools endpoint supports GET discovery, POST single & parallel executi
   assert.equal(getRes.status, 200);
   const meta = await getRes.json();
   assert.equal(meta.ok, true);
-  assert.equal(meta.version, '1.81');
-  assert.equal(meta.count, 5);
+  assert.equal(meta.version, '1.84');
+  assert.equal(meta.count, 6);
   assert.equal(meta.sandbox.isolated, true);
   assert.equal(meta.sandbox.noDynamicEval, true);
 
