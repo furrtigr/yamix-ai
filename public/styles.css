@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.25)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.0.26)
  * Graphite — единственная тема.
  */
 
@@ -4158,33 +4158,93 @@ button:active:not(:disabled) {
   color: #171614;
   border: 2px solid #1e1d1b;
 }
-.profile-name-pill {
+.profile-tag-pill {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px 0 14px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: #f5f4f1;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  transition: transform 140ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+.profile-tag-pill:active { transform: scale(.96); }
+.profile-tag-pill.is-empty { color: rgba(245, 244, 241, 0.56); }
+.profile-tag-pill.is-dev {
+  background: rgba(245, 244, 241, 0.14);
+  border-color: rgba(245, 244, 241, 0.24);
+  color: #ffffff;
+}
+.profile-tag-chevron {
+  flex: 0 0 13px;
+  opacity: 0.65;
+}
+.profile-row .profile-more-btn { margin-left: auto; }
+.profile-tag-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.profile-tag-panel[hidden] { display: none; }
+.profile-tag-editor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.profile-tag-field {
   flex: 1 1 auto;
   min-width: 0;
   height: 38px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
-.profile-pill-icon {
-  flex: 0 0 15px;
-  color: rgba(245, 244, 241, 0.65);
+.profile-tag-prefix {
+  color: rgba(245, 244, 241, 0.56);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
 }
-.profile-name-input {
+.profile-tag-input {
   width: 100%;
   min-width: 0;
   border: 0;
   outline: 0;
   background: transparent;
   color: #f5f4f1;
-  font-size: 14px;
-  font-weight: 500;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
 }
-.profile-name-input::placeholder { color: rgba(245, 244, 241, 0.48); }
+.profile-tag-input:disabled { opacity: 0.5; }
+.profile-tag-input::placeholder { color: rgba(245, 244, 241, 0.35); }
+.profile-tag-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: rgba(245, 244, 241, 0.56);
+}
+.profile-tag-hint.is-cooldown { color: rgba(245, 244, 241, 0.78); }
+.settings-greeting-card { padding: 10px 12px; }
+.settings-greeting-card .sheet-input {
+  border: 0;
+  background: transparent;
+  padding: 4px 2px;
+  min-height: 32px;
+}
 .profile-more-btn {
   flex: 0 0 34px;
   width: 34px;

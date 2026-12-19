@@ -5,6 +5,14 @@ import fs from 'node:fs';
 import { tryLocal } from '../public/js/local-engine.js';
 import { streamChat } from '../public/js/chat-api.js';
 import { onRequest } from '../functions/api/chat.js';
+import {
+  TAG_COOLDOWN_MS,
+  extractSingleEmoji,
+  getTagChangeStatus,
+  isValidNumericTag,
+  normalizeNumericTag,
+  stripNonEmoji,
+} from '../public/js/utils/profile.js';
 
 const encoder = new TextEncoder();
 
@@ -170,4 +178,34 @@ test('version markers stay locked and SW avoids redirected /index.html and /sw.j
   assert.match(sw, /url\.pathname === '\/sw\.js'/);
   assert.match(sw, /!res\.redirected/);
   assert.match(headers, /\/sw\.js\s+Cache-Control:\s*no-store/);
+});
+
+test('emoji validator accepts only emoji and rejects text or digits', () => {
+  assert.equal(extractSingleEmoji('🔥'), '🔥');
+  assert.equal(extractSingleEmoji('🐯'), '🐯');
+  assert.equal(extractSingleEmoji('❤️'), '❤️');
+  assert.equal(extractSingleEmoji('👨‍💻'), '👨‍💻');
+  assert.equal(extractSingleEmoji('a'), '');
+  assert.equal(extractSingleEmoji('Привет'), '');
+  assert.equal(extractSingleEmoji('123'), '');
+  assert.equal(extractSingleEmoji(''), '');
+  assert.equal(stripNonEmoji('a🔥b12😎!'), '🔥😎');
+});
+
+test('profile tags allow strictly 3 digits and enforce 7-day cooldown', () => {
+  assert.equal(isValidNumericTag('007'), true);
+  assert.equal(isValidNumericTag('456'), true);
+  assert.equal(isValidNumericTag('000'), true);
+  assert.equal(isValidNumericTag('7'), false);
+  assert.equal(isValidNumericTag('45'), false);
+  assert.equal(isValidNumericTag('1234'), false);
+  assert.equal(isValidNumericTag('Dev'), false);
+  assert.equal(normalizeNumericTag('#4a5b67'), '456');
+
+  const now = 1_700_000_000_000;
+  assert.equal(getTagChangeStatus({ tag: '', updatedAt: 0 }, now).allowed, true);
+  const blocked = getTagChangeStatus({ tag: '007', updatedAt: now }, now + 24 * 60 * 60 * 1000);
+  assert.equal(blocked.allowed, false);
+  assert.match(blocked.label, /6 дн\./);
+  assert.equal(getTagChangeStatus({ tag: '007', updatedAt: now }, now + TAG_COOLDOWN_MS).allowed, true);
 });

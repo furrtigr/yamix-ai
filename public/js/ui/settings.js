@@ -1,9 +1,19 @@
-// Yamix AI — Settings Bottom Sheet (tabbed layout, local profile avatar, limits, export/import)
+// Yamix AI — Settings Bottom Sheet (tabbed layout, local avatar, emoji-only input, #000-#999 tags)
 
 import { $, el, svg, formatBytes, downloadTextFile, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { savingsPercent } from '../utils/media.js';
+import {
+  DEV_TAG,
+  extractSingleEmoji,
+  formatTag,
+  getTagChangeStatus,
+  isValidNumericTag,
+  normalizeNumericTag,
+  stripNonEmoji,
+} from '../utils/profile.js';
 
 const AVATAR_KEY = 'yamix_avatar_v1';
+const TAG_KEY = 'yamix_tag_v1';
 const AVATAR_MAX_CHARS = 120_000;
 const PRESET_EMOJIS = [
   '🐯', '🐱', '🦊', '🐻', '🐼', '🐺', '🚀', '⚡',
@@ -15,8 +25,9 @@ function loadAvatar() {
     const raw = localStorage.getItem(AVATAR_KEY);
     if (!raw) return { kind: 'empty', value: '' };
     const parsed = JSON.parse(raw);
-    if (parsed?.kind === 'emoji' && typeof parsed.value === 'string' && parsed.value.trim()) {
-      return { kind: 'emoji', value: parsed.value.trim().slice(0, 8) };
+    if (parsed?.kind === 'emoji' && typeof parsed.value === 'string') {
+      const emoji = extractSingleEmoji(parsed.value);
+      if (emoji) return { kind: 'emoji', value: emoji };
     }
     if (
       parsed?.kind === 'image' &&
@@ -45,15 +56,45 @@ function saveAvatar(avatar) {
   }
 }
 
-function firstGrapheme(text) {
-  const clean = String(text || '').trim();
-  if (!clean) return '';
-  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
-    const seg = new Intl.Segmenter('ru', { granularity: 'grapheme' });
-    const first = seg.segment(clean)[Symbol.iterator]().next();
-    return first?.value?.segment || '';
+function loadTagState() {
+  try {
+    const raw = localStorage.getItem(TAG_KEY);
+    if (!raw) return { tag: '', updatedAt: 0 };
+    const parsed = JSON.parse(raw);
+    if (parsed?.tag === DEV_TAG) {
+      return { tag: DEV_TAG, updatedAt: Number(parsed.updatedAt) || 0 };
+    }
+    if (isValidNumericTag(parsed?.tag)) {
+      return { tag: parsed.tag, updatedAt: Number(parsed.updatedAt) || 0 };
+    }
+    return { tag: '', updatedAt: 0 };
+  } catch {
+    return { tag: '', updatedAt: 0 };
   }
-  return Array.from(clean)[0] || '';
+}
+
+function saveTagState(state) {
+  try {
+    if (!state?.tag) localStorage.removeItem(TAG_KEY);
+    else localStorage.setItem(TAG_KEY, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function maybeClaimDevTagFromUrl() {
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('settag') !== DEV_TAG) return null;
+    const state = { tag: DEV_TAG, updatedAt: Date.now() };
+    saveTagState(state);
+    url.searchParams.delete('settag');
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    return state;
+  } catch {
+    return null;
+  }
 }
 
 async function compressAvatarFile(file, size = 160) {
@@ -113,16 +154,24 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
 
   const avatarBtn = $('#profileAvatarBtn');
   const avatarPreview = $('#profileAvatarPreview');
+  const profileTagBtn = $('#profileTagBtn');
+  const profileTagText = $('#profileTagText');
   const profileMenuBtn = $('#profileMenuBtn');
   const profileActions = $('#profileActions');
   const avatarPhotoBtn = $('#avatarPhotoBtn');
   const avatarEmojiBtn = $('#avatarEmojiBtn');
+  const avatarTagBtn = $('#avatarTagBtn');
   const avatarClearBtn = $('#avatarClearBtn');
   const avatarInput = $('#avatarInput');
   const emojiPanel = $('#avatarEmojiPanel');
   const emojiGrid = $('#avatarEmojiGrid');
   const emojiInput = $('#avatarEmojiInput');
   const emojiApplyBtn = $('#avatarEmojiApplyBtn');
+
+  const tagPanel = $('#profileTagPanel');
+  const tagInput = $('#profileTagInput');
+  const tagSaveBtn = $('#profileTagSaveBtn');
+  const tagHint = $('#profileTagHint');
 
   const hapticsToggle = $('#optHaptics');
   const compressToggle = $('#optCompress');
@@ -141,8 +190,9 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   let open = false;
   let activeTab = 'general';
   let avatar = loadAvatar();
-  let avatarMenuOpen = false;
-  let emojiPanelOpen = false;
+  let tagState = maybeClaimDevTagFromUrl() || loadTagState();
+  let activeSubPanel = null; // null | 'emoji' | 'tag'
+  let profileMenuOpen = false;
 
   function switchTab(tab) {
     if (tab !== 'general' && tab !== 'limits') return;
@@ -181,13 +231,46 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     if (avatarClearBtn) avatarClearBtn.hidden = avatar.kind === 'empty';
   }
 
-  function setAvatarMenuOpen(next) {
-    avatarMenuOpen = Boolean(next);
-    if (!avatarMenuOpen) emojiPanelOpen = false;
-    if (profileActions) profileActions.hidden = !avatarMenuOpen;
-    if (emojiPanel) emojiPanel.hidden = !avatarMenuOpen || !emojiPanelOpen;
-    avatarBtn?.setAttribute('aria-expanded', String(avatarMenuOpen));
-    profileMenuBtn?.setAttribute('aria-expanded', String(avatarMenuOpen));
+  function renderTag() {
+    const isDev = tagState.tag === DEV_TAG;
+    const cooldown = getTagChangeStatus(tagState);
+    if (profileTagText) profileTagText.textContent = formatTag(tagState.tag);
+    profileTagBtn?.classList.toggle('is-dev', isDev);
+    profileTagBtn?.classList.toggle('is-empty', !tagState.tag);
+
+    if (tagInput) {
+      tagInput.disabled = !cooldown.allowed;
+      if (document.activeElement !== tagInput) {
+        tagInput.value = isDev ? '' : tagState.tag;
+      }
+    }
+    if (tagSaveBtn) {
+      tagSaveBtn.disabled = !cooldown.allowed;
+    }
+    if (tagHint) {
+      tagHint.classList.toggle('is-cooldown', !cooldown.allowed);
+      if (isDev && !cooldown.allowed) {
+        tagHint.textContent = `Тег #Dev закреплён. ${cooldown.label}.`;
+      } else if (!cooldown.allowed) {
+        tagHint.textContent = `Менять тег можно 1 раз в неделю. ${cooldown.label}.`;
+      } else if (isDev) {
+        tagHint.textContent = 'Тег #Dev активен. Для смены введите 3 цифры (000–999).';
+      } else {
+        tagHint.textContent = 'Только 3 цифры (000–999). Смена — 1 раз в неделю.';
+      }
+    }
+  }
+
+  function setProfilePanel(nextOpen, subPanel = null) {
+    profileMenuOpen = Boolean(nextOpen);
+    activeSubPanel = profileMenuOpen ? subPanel : null;
+    if (profileActions) profileActions.hidden = !profileMenuOpen;
+    if (emojiPanel) emojiPanel.hidden = !profileMenuOpen || activeSubPanel !== 'emoji';
+    if (tagPanel) tagPanel.hidden = !profileMenuOpen || activeSubPanel !== 'tag';
+    avatarBtn?.setAttribute('aria-expanded', String(profileMenuOpen));
+    profileMenuBtn?.setAttribute('aria-expanded', String(profileMenuOpen));
+    profileTagBtn?.setAttribute('aria-expanded', String(profileMenuOpen && activeSubPanel === 'tag'));
+    if (profileMenuOpen && activeSubPanel === 'tag') renderTag();
   }
 
   function applyAvatar(next, toastText) {
@@ -211,7 +294,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
         onclick: () => {
           haptic(6);
           applyAvatar({ kind: 'emoji', value: emoji }, 'Аватар обновлён');
-          setAvatarMenuOpen(false);
+          setProfilePanel(false);
         },
       });
       emojiGrid.appendChild(btn);
@@ -246,7 +329,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
       switchTab(activeTab);
       syncUI();
     } else if (wasOpen) {
-      setAvatarMenuOpen(false);
+      setProfilePanel(false);
       onClose?.();
     }
   }
@@ -295,6 +378,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     }
 
     renderAvatar();
+    renderTag();
 
     const usage = store.getStats();
     $('#usageChats')?.replaceChildren(document.createTextNode(String(usage.chats)));
@@ -331,13 +415,20 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     }
   });
 
-  // Events: local profile avatar
-  const toggleAvatarMenu = () => {
+  // Events: local profile avatar & tags
+  const toggleProfileMenu = () => {
     haptic(5);
-    setAvatarMenuOpen(!avatarMenuOpen);
+    setProfilePanel(!profileMenuOpen, null);
   };
-  avatarBtn?.addEventListener('click', toggleAvatarMenu);
-  profileMenuBtn?.addEventListener('click', toggleAvatarMenu);
+  avatarBtn?.addEventListener('click', toggleProfileMenu);
+  profileMenuBtn?.addEventListener('click', toggleProfileMenu);
+
+  profileTagBtn?.addEventListener('click', () => {
+    haptic(5);
+    const shouldClose = profileMenuOpen && activeSubPanel === 'tag';
+    setProfilePanel(!shouldClose, 'tag');
+    if (!shouldClose && tagInput && !tagInput.disabled) tagInput.focus();
+  });
 
   avatarPhotoBtn?.addEventListener('click', () => {
     haptic(5);
@@ -356,7 +447,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
       }
       const dataUrl = await compressAvatarFile(file, 160);
       applyAvatar({ kind: 'image', value: dataUrl }, 'Фото профиля обновлено');
-      setAvatarMenuOpen(false);
+      setProfilePanel(false);
     } catch (err) {
       showToast(err?.message || 'Не удалось загрузить фото');
     }
@@ -365,21 +456,29 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   avatarEmojiBtn?.addEventListener('click', () => {
     haptic(5);
     buildEmojiGrid();
-    emojiPanelOpen = !emojiPanelOpen;
-    if (emojiPanel) emojiPanel.hidden = !emojiPanelOpen;
-    if (emojiPanelOpen) emojiInput?.focus();
+    const openEmoji = activeSubPanel !== 'emoji' || !profileMenuOpen;
+    setProfilePanel(openEmoji, openEmoji ? 'emoji' : null);
+    if (openEmoji) emojiInput?.focus();
+  });
+
+  emojiInput?.addEventListener('input', () => {
+    const cleaned = stripNonEmoji(emojiInput.value);
+    const single = extractSingleEmoji(cleaned);
+    if (emojiInput.value !== single) {
+      emojiInput.value = single;
+    }
   });
 
   const applyCustomEmoji = () => {
-    const glyph = firstGrapheme(emojiInput?.value);
+    const glyph = extractSingleEmoji(emojiInput?.value);
     if (!glyph) {
-      showToast('Введите эмодзи');
+      showToast('Можно ввести только эмодзи');
       return;
     }
     if (emojiInput) emojiInput.value = '';
     haptic(6);
     applyAvatar({ kind: 'emoji', value: glyph }, 'Аватар обновлён');
-    setAvatarMenuOpen(false);
+    setProfilePanel(false);
   };
   emojiApplyBtn?.addEventListener('click', applyCustomEmoji);
   emojiInput?.addEventListener('keydown', (e) => {
@@ -389,10 +488,56 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     }
   });
 
+  avatarTagBtn?.addEventListener('click', () => {
+    haptic(5);
+    const openTag = activeSubPanel !== 'tag' || !profileMenuOpen;
+    setProfilePanel(openTag, openTag ? 'tag' : null);
+    if (openTag && tagInput && !tagInput.disabled) tagInput.focus();
+  });
+
+  tagInput?.addEventListener('input', () => {
+    const cleaned = normalizeNumericTag(tagInput.value);
+    if (tagInput.value !== cleaned) tagInput.value = cleaned;
+  });
+
+  const applyTag = () => {
+    const cooldown = getTagChangeStatus(tagState);
+    if (!cooldown.allowed) {
+      showToast(cooldown.label);
+      return;
+    }
+    const digits = normalizeNumericTag(tagInput?.value);
+    if (!isValidNumericTag(digits)) {
+      showToast('Введите ровно 3 цифры (например, 007)');
+      return;
+    }
+    if (digits === tagState.tag) {
+      showToast(`Тег #${digits} уже выбран`);
+      return;
+    }
+    const next = { tag: digits, updatedAt: Date.now() };
+    if (!saveTagState(next)) {
+      showToast('Не удалось сохранить тег');
+      return;
+    }
+    tagState = next;
+    renderTag();
+    haptic(7);
+    showToast(`Тег обновлён: #${digits}`);
+    setProfilePanel(false);
+  };
+  tagSaveBtn?.addEventListener('click', applyTag);
+  tagInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyTag();
+    }
+  });
+
   avatarClearBtn?.addEventListener('click', () => {
     haptic(6);
     applyAvatar({ kind: 'empty', value: '' }, 'Аватар сброшен');
-    setAvatarMenuOpen(false);
+    setProfilePanel(false);
   });
 
   // Events: prefs & data
@@ -457,6 +602,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
 
   buildEmojiGrid();
   renderAvatar();
+  renderTag();
 
   return {
     setOpen,
