@@ -151,7 +151,7 @@ export function stripToolCallTags(text) {
   return String(text || '').replace(TOOL_CALL_RE, '').trim();
 }
 
-// 3. Build UI-ready compact tool pills (compatible with thread.js renderToolsRow).
+// 3. Build UI-ready structured activity entries (compatible with thread.js v1.86 Activity Stream).
 export function toToolPills(results = []) {
   return results.map((r) => {
     const labelParts = [];
@@ -163,13 +163,54 @@ export function toToolPills(results = []) {
     } catch {
       detail = String(r.error || r.summary || '');
     }
-    return {
-      name: r.tool,
+
+    const name = r.tool;
+    const args = r.args && typeof r.args === 'object' ? r.args : {};
+    const data = r.data && typeof r.data === 'object' ? r.data : {};
+
+    let kind = 'command';
+    if (name === 'web_search') kind = 'search';
+    else if (name === 'scratchpad' && (args.action === 'read' || args.action === 'list' || args.action === 'search')) kind = 'read';
+    else if (name === 'scratchpad' && (args.action === 'write' || args.action === 'delete')) kind = 'edit';
+    else if (name === 'calculator') kind = 'calc';
+    else if (name === 'datetime') kind = 'time';
+    else if (name === 'json_formatter') kind = 'json';
+    else if (name === 'text_analyzer') kind = 'text';
+
+    const entry = {
+      name,
+      kind,
       status: r.ok ? 'ok' : 'error',
       label: labelParts.join(' · ') || (r.ok ? 'ok' : 'error'),
       durationMs: r.durationMs,
+      summary: r.summary || '',
       detail,
     };
+
+    if (kind === 'search') {
+      entry.query = String(args.query || data.query || r.summary || '').slice(0, 120);
+      if (Array.isArray(data.results)) {
+        entry.sources = data.results.slice(0, 6).map((s) => ({
+          title: String(s.title || s.url || '').slice(0, 120),
+          url: String(s.url || ''),
+          snippet: String(s.snippet || '').slice(0, 220),
+        })).filter((s) => s.url);
+      }
+    }
+    if (kind === 'read' || kind === 'edit') {
+      entry.path = String(args.path || data.path || (args.action === 'search' ? args.query || 'scratchpad' : 'scratchpad'));
+      entry.action = String(args.action || '');
+      if (kind === 'edit' && args.action === 'write' && args.content !== undefined) {
+        entry.content = String(args.content).slice(0, 4000);
+      }
+    }
+    if (kind === 'calc' && data.result !== undefined) {
+      entry.result = data.result;
+    }
+    if (kind === 'json' && typeof data.valid === 'boolean') {
+      entry.valid = data.valid;
+    }
+    return entry;
   });
 }
 

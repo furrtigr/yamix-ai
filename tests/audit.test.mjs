@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">1\.85</);
+  assert.match(html, /id="appVersion">1\.86</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -542,7 +542,7 @@ test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, l
   });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, "1.85");
+  assert.equal(health.version, "1.86");
   assert.equal(health.providers.ovhKeyless, true);
   assert.equal(health.providers.blockrunKeyless, true);
 
@@ -690,7 +690,7 @@ test("v1.75 adds provider cooldowns + live status, sandboxed HTML/SVG preview, c
     env: {},
   });
   const body = await res.json();
-  assert.equal(body.version, "1.85");
+  assert.equal(body.version, "1.86");
   assert.equal(body.providers.vaaya, undefined);
   assert.equal(body.status.vaaya, undefined);
   assert.equal(body.status.ovh, "ok");
@@ -835,4 +835,32 @@ test("v1.85 enforces agent gender (М/Ж), user name, and preferences with profi
   assert.ok(settingsSrc.includes("genderNoteFemale"));
   const appSrc = fs.readFileSync("public/js/app.js", "utf8");
   assert.ok((appSrc.match(/displayName \|\| ''/g) || []).length >= 2);
+});
+
+test("v1.86 renders Activity Stream matching screenshots (Search citations, Explored, Edited files, Running commands shimmer, File Artifact cards)", () => {
+  const th = fs.readFileSync("public/js/ui/thread.js", "utf8");
+  assert.ok(th.includes("Searched for "));
+  assert.ok(th.includes("act-cite-num"));
+  assert.ok(th.includes("act-cite-title"));
+  assert.ok(th.includes("Explored"));
+  assert.ok(th.includes("Edited files"));
+  assert.ok(th.includes("act-path-chip"));
+  assert.ok(th.includes("Running commands"));
+  assert.ok(th.includes("Running Sandbox"));
+  assert.ok(th.includes("act-file-card"));
+  assert.ok(th.includes("act-file-ext"));
+  assert.ok(th.includes("Calculated"));
+  assert.ok(th.includes("Checked time"));
+  assert.ok(th.includes("Checked JSON"));
+
+  const css = fs.readFileSync("public/styles.css", "utf8");
+  assert.ok(css.includes(".act-cite-title"));
+  assert.ok(css.includes("#2d9cdb"));
+  assert.ok(css.includes(".act-file-card"));
+  assert.ok(css.includes(".act-path-chip"));
+
+  const orch = fs.readFileSync("functions/tools/orchestrator.js", "utf8");
+  assert.ok(orch.includes("entry.sources ="));
+  assert.ok(orch.includes("kind = 'edit'"));
+  assert.ok(orch.includes("kind = 'read'"));
 });

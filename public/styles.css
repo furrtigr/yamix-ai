@@ -849,67 +849,298 @@ mark.chat-hit.is-current {
   }
 }
 
-.tools-row {
+/* v1.86 — Activity Stream UI (matches screenshots: Search citations, Explored, Edited files,
+   Running commands/Sandbox shimmer, final File Artifact cards, 0 box-shadow) */
+.act-stream {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
+  margin: 2px 0 10px;
 }
 
-.tool-pill {
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  background: var(--surface);
-  overflow: hidden;
+.act-group {
+  border: 0;
+  background: transparent;
 }
 
-.tool-summary {
+.act-summary {
   list-style: none;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 10px;
-  font-size: 12px;
-  min-width: 0;
+  padding: 2px 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: #cfcdc6;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  max-width: 100%;
 }
 
-.tool-summary::-webkit-details-marker {
+.act-summary::-webkit-details-marker {
   display: none;
 }
 
-.tool-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--r-pill);
+.act-search-summary {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  color: #a9a9a6;
+}
+
+.act-search-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.act-search-chev {
   flex-shrink: 0;
-  background: var(--accent);
+  margin-left: 4px;
+  color: #a9a9a6;
+  transition: transform var(--dur-fast) var(--ease);
 }
 
-.tool-dot.is-running {
-  background: var(--warn);
+.act-search[open] .act-search-chev {
+  transform: rotate(180deg);
 }
 
-.tool-name {
-  font-family: var(--font-mono);
+.act-chev {
+  flex-shrink: 0;
+  color: #9e9d97;
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.act-group[open] > .act-summary > .act-chev {
+  transform: rotate(90deg);
+}
+
+.act-icon {
+  flex-shrink: 0;
+  color: #cfcdc6;
+}
+
+.act-title {
+  font-weight: 500;
+  color: #eceae4;
+  flex-shrink: 0;
+}
+
+.act-count {
+  font-weight: 400;
+  color: #a3a29c;
+  white-space: nowrap;
+}
+
+.act-body {
+  margin: 6px 0 4px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  animation: yamix-expand-in 170ms var(--ease) both;
+}
+
+/* Screenshot 2: Numbered citation links inside expanded web search */
+.act-search-list {
+  margin: 8px 0 4px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  animation: yamix-expand-in 180ms var(--ease) both;
+}
+
+.act-cite-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.act-cite-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.act-cite-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #232320;
+  color: #c8c6be;
   font-size: 11.5px;
-  color: var(--text);
+  font-weight: 500;
+  line-height: 1;
   flex-shrink: 0;
 }
 
-.tool-label {
-  color: var(--text-muted);
+.act-cite-title {
+  color: #2d9cdb;
+  font-size: 14px;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.tool-detail {
-  padding: 6px 10px 8px;
-  border-top: 1px solid var(--border);
-  font-family: var(--font-mono);
+.act-cite-url {
+  color: #9e9d97;
+  font-size: 12.5px;
+  line-height: 1.35;
+  word-break: break-all;
+}
+
+/* Screenshots 3 & 4: Explored reads / Edited files rows */
+.act-read-row,
+.act-edit-row,
+.act-cmd-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.act-verb {
+  color: #eceae4;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.act-muted-name {
+  color: #a3a29c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.act-path-chip {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 12.5px;
+  color: #dfddd6;
+  background: #1a1a18;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 2px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.act-repeat {
+  color: #8f8e88;
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
+
+.act-cmd-label {
+  color: #b7b5ae;
+  font-weight: 500;
+}
+
+.act-mini-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: #b9d7c5;
+  border: 1px solid rgba(185, 215, 197, 0.3);
+  border-radius: 5px;
+  padding: 1px 6px;
+  flex-shrink: 0;
+}
+
+.act-mini-badge.is-error {
+  color: #f0a4a4;
+  border-color: rgba(240, 164, 164, 0.35);
+}
+
+.act-detail-text {
+  margin: 6px 0 4px 22px;
+  padding: 8px 10px;
+  border-left: 1.5px solid rgba(255, 255, 255, 0.16);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--text-secondary);
+  line-height: 1.5;
+  color: #a9a8a2;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.act-mem-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 1px 0;
+  font-size: 13px;
+  color: #a3a29c;
+}
+
+/* Screenshot 5: Rounded dark File Artifact Cards below the assistant message */
+.act-files {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 6px;
+}
+
+.act-file-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #232320;
+  color: #f2f1ec;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.act-file-card:active {
+  background: #2c2c28;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.act-file-icon {
+  flex-shrink: 0;
+  color: #e2e0d9;
+}
+
+.act-file-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #f2f1ec;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.act-file-ext {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #c8c6be;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  padding: 3px 8px;
+  line-height: 1.1;
 }
 
 /* Editorial Markdown Output */

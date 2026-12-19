@@ -352,23 +352,348 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
     return details;
   }
 
-  function renderToolsRow(tools = []) {
-    if (!tools.length) return null;
-    const list = el('div', { class: 'tools-row' });
-    for (const t of tools) {
-      const box = el(
+  function activityIcon(kind) {
+    if (kind === 'globe') {
+      return svg('0 0 24 24', [
+        { tag: 'circle', cx: 12, cy: 12, r: 9 },
+        { d: 'M3.5 12h17M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18' },
+      ], 16, 'act-icon');
+    }
+    if (kind === 'eye') {
+      return svg('0 0 24 24', [
+        { d: 'M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z' },
+        { tag: 'circle', cx: 12, cy: 12, r: 2.5 },
+      ], 16, 'act-icon');
+    }
+    if (kind === 'list') {
+      return svg('0 0 24 24', [
+        { d: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01' },
+      ], 16, 'act-icon');
+    }
+    if (kind === 'terminal') {
+      return svg('0 0 24 24', [
+        { d: 'm5 8 5 4-5 4M12 16h7' },
+      ], 16, 'act-icon');
+    }
+    if (kind === 'calc') {
+      return svg('0 0 24 24', [
+        { tag: 'rect', x: 5, y: 3, width: 14, height: 18, rx: 2 },
+        { d: 'M9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01' },
+      ], 15, 'act-icon');
+    }
+    if (kind === 'clock') {
+      return svg('0 0 24 24', [
+        { tag: 'circle', cx: 12, cy: 12, r: 9 },
+        { d: 'M12 7v5l3 2' },
+      ], 15, 'act-icon');
+    }
+    if (kind === 'braces') {
+      return svg('0 0 24 24', [
+        { d: 'M8 4c-2 0-3 1-3 3v3c0 1-1 2-2 2 1 0 2 1 2 2v3c0 2 1 3 3 3M16 4c2 0 3 1 3 3v3c0 1 1 2 2 2-1 0-2 1-2 2v3c0 2-1 3-3 3' },
+      ], 15, 'act-icon');
+    }
+    if (kind === 'layers') {
+      return svg('0 0 24 24', [
+        { d: 'm12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5' },
+      ], 15, 'act-icon');
+    }
+    if (kind === 'code') {
+      return svg('0 0 24 24', [
+        { d: 'm8 7-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14' },
+      ], 16, 'act-file-icon');
+    }
+    if (kind === 'html') {
+      return svg('0 0 24 24', [
+        { tag: 'rect', x: 3, y: 4, width: 18, height: 15, rx: 2 },
+        { d: 'M3 9h18M12 13l4 3-2 1-1 2-1-6Z' },
+      ], 16, 'act-file-icon');
+    }
+    return svg('0 0 24 24', [
+      { d: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z' },
+      { d: 'M14 3v5h5M9 13h6M9 17h4' },
+    ], 16, 'act-file-icon');
+  }
+
+  function chevronRightSvg() {
+    return svg('0 0 24 24', [{ d: 'm9 6 6 6-6 6' }], 14, 'act-chev');
+  }
+
+  function extInfo(filename) {
+    const clean = String(filename || '').trim();
+    const parts = clean.split('.');
+    const ext = parts.length > 1 ? parts.pop().toUpperCase().slice(0, 5) : 'FILE';
+    let icon = 'doc';
+    if (['JS', 'MJS', 'TS', 'TSX', 'JSX', 'PY', 'SH', 'GO', 'RS', 'SQL'].includes(ext)) icon = 'code';
+    else if (['HTML', 'HTM', 'SVG'].includes(ext)) icon = 'html';
+    else if (ext === 'JSON') icon = 'braces';
+    return { ext, icon };
+  }
+
+  function renderToolsRow(tools = [], msg = null) {
+    const safeTools = Array.isArray(tools) ? tools : [];
+    const memStats = msg?.route?.memory;
+    const hasMemoryRow = Boolean(memStats && memStats.compressedCount > 0);
+    if (!safeTools.length && !hasMemoryRow) return null;
+
+    const wrap = el('div', { class: 'act-stream' });
+
+    const searches = [];
+    const reads = [];
+    const edits = [];
+    const commands = [];
+    const others = [];
+
+    for (const t of safeTools) {
+      const kind = t.kind || (
+        t.name === 'web_search' ? 'search'
+          : t.name === 'calculator' ? 'calc'
+            : t.name === 'datetime' ? 'time'
+              : t.name === 'json_formatter' ? 'json'
+                : t.name === 'text_analyzer' ? 'text'
+                  : 'command'
+      );
+      if (kind === 'search') searches.push(t);
+      else if (kind === 'read') reads.push(t);
+      else if (kind === 'edit') edits.push(t);
+      else if (kind === 'command') commands.push(t);
+      else others.push({ ...t, kind });
+    }
+
+    // Screenshots 1 & 2: Web search row with globe + chevron + numbered blue citations
+    for (const sItem of searches) {
+      const query = sItem.query || sItem.label || 'web search';
+      const sources = Array.isArray(sItem.sources) ? sItem.sources : [];
+      const row = el(
         'details',
-        { class: 'tool-pill' },
+        { class: 'act-group act-search' },
         el(
           'summary',
-          { class: 'tool-summary' },
-          el('span', { class: `tool-dot is-${t.status || 'ok'}`, 'aria-hidden': 'true' }),
-          el('span', { class: 'tool-name', text: t.name }),
-          el('span', { class: 'tool-label', text: t.label })
+          { class: 'act-summary act-search-summary' },
+          activityIcon('globe'),
+          el('span', { class: 'act-search-label', text: `Searched for "${query}"` }),
+          svg('0 0 24 24', [{ d: 'm6 9 6 6 6-6' }], 16, 'act-search-chev')
         ),
-        t.detail ? el('div', { class: 'tool-detail', text: t.detail }) : null
+        el(
+          'div',
+          { class: 'act-search-list' },
+          ...(sources.length
+            ? sources.map((src, i) =>
+                el(
+                  'a',
+                  {
+                    class: 'act-cite-item',
+                    href: src.url,
+                    target: '_blank',
+                    rel: 'noopener noreferrer',
+                  },
+                  el(
+                    'div',
+                    { class: 'act-cite-top' },
+                    el('span', { class: 'act-cite-num', text: String(i + 1) }),
+                    el('span', { class: 'act-cite-title', text: src.title || src.url })
+                  ),
+                  el('span', { class: 'act-cite-url', text: src.url })
+                )
+              )
+            : [el('div', { class: 'act-detail-text', text: sItem.detail || sItem.label || 'No citation links returned.' })])
+        )
       );
-      list.appendChild(box);
+      wrap.appendChild(row);
+    }
+
+    // Screenshot 3: Explored N reads (eye icon + Read <file>)
+    if (reads.length) {
+      const group = el(
+        'details',
+        { class: 'act-group' },
+        el(
+          'summary',
+          { class: 'act-summary' },
+          chevronRightSvg(),
+          activityIcon('eye'),
+          el('span', { class: 'act-title', text: 'Explored' }),
+          el('span', { class: 'act-count', text: `${reads.length} ${reads.length === 1 ? 'read' : 'reads'}` })
+        ),
+        el(
+          'div',
+          { class: 'act-body' },
+          ...reads.map((r) =>
+            el(
+              'div',
+              { class: 'act-read-row' },
+              el('span', { class: 'act-verb', text: 'Read' }),
+              el('span', { class: 'act-muted-name', text: r.path || r.label || r.name })
+            )
+          )
+        )
+      );
+      wrap.appendChild(group);
+    }
+
+    // Screenshot 4: Edited files N (list icon + nested Edit [path] xN chips)
+    if (edits.length) {
+      const grouped = new Map();
+      for (const ed of edits) {
+        const key = ed.path || ed.name || 'note.md';
+        grouped.set(key, (grouped.get(key) || 0) + 1);
+      }
+      const group = el(
+        'details',
+        { class: 'act-group' },
+        el(
+          'summary',
+          { class: 'act-summary' },
+          chevronRightSvg(),
+          activityIcon('list'),
+          el('span', { class: 'act-title', text: 'Edited files' }),
+          el('span', { class: 'act-count', text: String(grouped.size) })
+        ),
+        el(
+          'div',
+          { class: 'act-body' },
+          ...[...grouped.entries()].map(([path, cnt]) =>
+            el(
+              'div',
+              { class: 'act-edit-row' },
+              chevronRightSvg(),
+              el('span', { class: 'act-verb', text: 'Edit' }),
+              el('span', { class: 'act-path-chip', text: path }),
+              cnt > 1 ? el('span', { class: 'act-repeat', text: `×${cnt}` }) : null
+            )
+          )
+        )
+      );
+      wrap.appendChild(group);
+    }
+
+    // Screenshot 6: Running commands / Isolated Sandbox (>_ icon + shimmer while running)
+    if (commands.length) {
+      const anyRunning = commands.some((c) => c.status === 'running');
+      const group = el(
+        'details',
+        { class: `act-group${anyRunning ? ' is-running' : ''}`, open: anyRunning },
+        el(
+          'summary',
+          { class: 'act-summary' },
+          chevronRightSvg(),
+          activityIcon('terminal'),
+          el('span', { class: `act-title${anyRunning ? ' trace-shimmer' : ''}`, text: anyRunning ? 'Running commands' : 'Ran commands' }),
+          el('span', { class: 'act-count', text: String(commands.length) })
+        ),
+        el(
+          'div',
+          { class: 'act-body' },
+          ...commands.map((c) => {
+            const running = c.status === 'running';
+            return el(
+              'div',
+              { class: 'act-cmd-row' },
+              chevronRightSvg(),
+              el('span', { class: running ? 'act-cmd-label trace-shimmer' : 'act-cmd-label', text: running ? 'Running Sandbox' : (c.name || 'Sandbox') }),
+              !running && c.summary ? el('span', { class: 'act-path-chip', text: c.summary }) : null
+            );
+          })
+        )
+      );
+      wrap.appendChild(group);
+    }
+
+    // Bonus matching cards for built-in Yamix Tools API (calc, time, json, text)
+    for (const o of others) {
+      const iconName = o.kind === 'calc' ? 'calc' : o.kind === 'time' ? 'clock' : o.kind === 'json' ? 'braces' : 'doc';
+      const titleText = o.kind === 'calc' ? 'Calculated' : o.kind === 'time' ? 'Checked time' : o.kind === 'json' ? 'Checked JSON' : 'Analyzed text';
+      const badgeText = o.kind === 'json' && typeof o.valid === 'boolean'
+        ? (o.valid ? 'VALID' : 'ERROR')
+        : (Number.isFinite(o.durationMs) ? `${o.durationMs}ms` : '');
+
+      const box = el(
+        'details',
+        { class: 'act-group' },
+        el(
+          'summary',
+          { class: 'act-summary' },
+          chevronRightSvg(),
+          activityIcon(iconName),
+          el('span', { class: 'act-title', text: titleText }),
+          el('span', { class: 'act-path-chip', text: o.summary || o.label || o.name }),
+          badgeText ? el('span', { class: `act-mini-badge${o.valid === false || o.status === 'error' ? ' is-error' : ''}`, text: badgeText }) : null
+        ),
+        o.detail ? el('div', { class: 'act-detail-text', text: o.detail }) : null
+      );
+      wrap.appendChild(box);
+    }
+
+    // Bonus subtle L2/L3 memory indicator when hierarchical memory compressed older turns
+    if (hasMemoryRow) {
+      wrap.appendChild(
+        el(
+          'div',
+          { class: 'act-mem-row' },
+          activityIcon('layers'),
+          el('span', { class: 'act-title', text: 'Memory' }),
+          el('span', { class: 'act-count', text: `L2/L3 · ${memStats.compressedCount} compressed · ${memStats.factsCount || 0} facts` })
+        )
+      );
+    }
+
+    return wrap;
+  }
+
+  // Screenshot 5: Rounded dark file artifact cards below the answer (README.md [MD], sw.js [JS], index.html [HTML])
+  function collectArtifactFiles(msg) {
+    const map = new Map();
+    const add = (path, content = '') => {
+      const clean = String(path || '').trim();
+      if (!clean) return;
+      const name = clean.split('/').pop() || clean;
+      if (!map.has(name)) map.set(name, { name, path: clean, content: String(content || '') });
+    };
+    if (Array.isArray(msg?.artifacts)) {
+      for (const a of msg.artifacts) add(a.path || a.name, a.content || '');
+    }
+    if (Array.isArray(msg?.tools)) {
+      for (const t of msg.tools) {
+        if ((t.kind === 'edit' || t.name === 'scratchpad') && t.action === 'write' && t.path) {
+          add(t.path, t.content || '');
+        }
+      }
+    }
+    // Auto-detect fenced code blocks with an explicit filename header (e.g. ```js // file: sw.js)
+    const text = String(msg?.text || '');
+    const re = /```[a-z0-9_-]*[ \t]+(?:\/\/|#|--|\/\*)\s*(?:file|path):\s*([^\n*]+)\n([\s\S]*?)```/gi;
+    let m;
+    while ((m = re.exec(text)) !== null && map.size < 8) {
+      add(m[1].trim(), m[2]);
+    }
+    return [...map.values()];
+  }
+
+  function renderArtifactCards(msg) {
+    const files = collectArtifactFiles(msg);
+    if (!files.length) return null;
+    const list = el('div', { class: 'act-files' });
+    for (const f of files) {
+      const { ext, icon } = extInfo(f.name);
+      const card = el(
+        'button',
+        {
+          type: 'button',
+          class: 'act-file-card',
+          onclick: () => {
+            haptic(5);
+            if (f.content) {
+              lightbox?.openText?.({ name: f.name, text: f.content, size: f.content.length });
+            } else {
+              copyToClipboard(f.path || f.name).catch(() => {});
+              showToast(f.name, 1600, { allow: true });
+            }
+          },
+        },
+        activityIcon(icon),
+        el('span', { class: 'act-file-name', text: f.name }),
+        el('span', { class: 'act-file-ext', text: ext })
+      );
+      list.appendChild(card);
     }
     return list;
   }
@@ -541,9 +866,10 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
         headTail
       ),
       renderThinkingBlock(msg.thinking, { active: showThinkingActive, thinkingMs: msg.thinkingMs }),
-      textEmpty ? null : renderToolsRow(msg.tools),
+      renderToolsRow(msg.tools, msg),
       genMedia,
       body,
+      textEmpty ? null : renderArtifactCards(msg),
       textEmpty
         ? null
         : el(
