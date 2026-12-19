@@ -328,7 +328,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.74</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.75</small></div>
       <div class="sidebar-head-actions">
         <button type="button" class="sidebar-search-toggle" id="sidebarGlobalSearchBtn" aria-label="Поиск по сообщениям" aria-expanded="false" title="Поиск по сообщениям">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
@@ -615,6 +615,17 @@
             <div class="quota-bar"><i id="quotaFill"></i></div>
             <p class="settings-usage-note" id="quotaText"></p>
           </div>
+          <div class="settings-card context-card" id="contextCard">
+            <div class="context-card-head">
+              <div>
+                <strong id="contextCardTitle">Контекст текущего чата</strong>
+                <span class="settings-meta" id="contextMeterVal">0 ток.</span>
+              </div>
+              <button type="button" class="sheet-btn" id="compactChatBtn" disabled>Сжать историю</button>
+            </div>
+            <div class="provider-limit-bar"><i id="contextFill"></i></div>
+            <p class="settings-usage-note" id="contextNote">Сжатие заменяет старые сообщения кратким резюме, сохраняя последние 2 реплики и экономя лимит токенов.</p>
+          </div>
         </div>
 
         <div class="sheet-group">
@@ -761,6 +772,39 @@
         <button type="button" class="confirm-btn is-primary" id="appDialogOkBtn" data-i18n="saveBtn">Сохранить</button>
         <button type="button" class="confirm-btn" id="appDialogCancelBtn" data-i18n="cancelBtn">Отмена</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Compact TTS Playback Bar (visible only while speaking) -->
+  <div class="tts-bar" id="ttsBar" role="region" aria-label="Озвучка ответа" hidden>
+    <button type="button" class="tts-btn" id="ttsPauseBtn" aria-label="Пауза">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      <span id="ttsPauseLabel">Пауза</span>
+    </button>
+    <button type="button" class="tts-btn tts-rate-btn" id="ttsRateBtn" aria-label="Скорость озвучки">1×</button>
+    <button type="button" class="tts-btn tts-stop-btn" id="ttsStopBtn" aria-label="Остановить озвучку">
+      <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+      <span>Стоп</span>
+    </button>
+  </div>
+
+  <!-- Sandboxed HTML/SVG Code Preview Modal (no allow-same-origin) -->
+  <div class="lightbox code-preview-modal" id="codePreviewModal" role="dialog" aria-modal="true" aria-label="Превью кода" hidden>
+    <div class="lightbox-head">
+      <div class="lightbox-info">
+        <strong id="codePreviewTitle">HTML / SVG</strong>
+        <span>Изолированная песочница</span>
+      </div>
+      <div class="lightbox-actions">
+        <button type="button" class="icon-btn" id="codePreviewCloseBtn" aria-label="Закрыть превью">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="code-preview-body">
+      <iframe id="codePreviewFrame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Sandboxed preview"></iframe>
     </div>
   </div>
 

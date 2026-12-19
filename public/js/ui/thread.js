@@ -31,7 +31,7 @@ function currentLogoSrc() {
   return '/assets/yamix-logo.webp';
 }
 
-export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessage, onRetry }) {
+export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessage, onRetry, onContinue }) {
   const scrollWrap = $('#chatView');
   const hero = $('#hero');
   const thread = $('#thread');
@@ -480,7 +480,23 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
             },
           },
           svg('0 0 24 24', [{ d: 'M12 20h9' }, { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }], 14)
-        )
+        ),
+        !isError && onContinue && (msg.text || '').length >= 600
+          ? el(
+              'button',
+              {
+                type: 'button',
+                class: 'msg-action-btn msg-continue-btn',
+                'aria-label': store.getPrefs().lang === 'en' ? 'Continue' : 'Продолжить',
+                title: store.getPrefs().lang === 'en' ? 'Continue' : 'Продолжить',
+                onclick: () => {
+                  haptic(6);
+                  onContinue(msg);
+                },
+              },
+              el('span', { text: store.getPrefs().lang === 'en' ? 'Continue' : 'Продолжить' })
+            )
+          : null
       )
     );
     const asstCopyBtn = article.querySelector('.msg-copy-btn');

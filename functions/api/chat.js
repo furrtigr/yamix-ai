@@ -20,6 +20,57 @@ const RATE_LIMIT_MAX = 30;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const ipBuckets = new Map();
 
+// Smart per-isolate provider cooldowns (skip 429/503/403 providers automatically).
+const providerCooldowns = new Map();
+
+function normalizeCooldownKey(provider) {
+  const p = String(provider || '').toLowerCase();
+  if (p === 'poll') return 'pollinations';
+  if (p === 'cf' || p.startsWith('workers')) return 'workers-ai';
+  return p;
+}
+
+function markCooldown(provider, ms, reason = '429') {
+  const key = normalizeCooldownKey(provider);
+  providerCooldowns.set(key, { until: Date.now() + ms, reason });
+}
+
+function clearCooldown(provider) {
+  providerCooldowns.delete(normalizeCooldownKey(provider));
+}
+
+function isCoolingDown(provider) {
+  const key = normalizeCooldownKey(provider);
+  const rec = providerCooldowns.get(key);
+  if (!rec) return false;
+  if (Date.now() >= rec.until) {
+    providerCooldowns.delete(key);
+    return false;
+  }
+  return true;
+}
+
+function getProviderStatusMap(env) {
+  const has = {
+    gemini: splitKeys(env.GEMINI_API_KEYS).length > 0,
+    groq: splitKeys(env.GROQ_API_KEYS).length > 0,
+    cohere: splitKeys(env.COHERE_API_KEYS).length > 0,
+    pollinations: splitKeys(env.POLLINATIONS_API_KEYS).length > 0,
+    openrouter: splitKeys(env.OPENROUTER_API_KEYS).length > 0,
+    kilo: splitKeys(env.KILO_API_KEYS).length > 0,
+    unorouter: splitKeys(env.UNOROUTER_API_KEYS).length > 0,
+    cheapllm: splitKeys(env.CHEAPLLM_API_KEYS).length > 0,
+    ovh: true,
+    blockrun: true,
+    'workers-ai': Boolean(env.AI?.run),
+  };
+  const out = {};
+  for (const [k, enabled] of Object.entries(has)) {
+    out[k] = !enabled ? 'off' : isCoolingDown(k) ? 'cooldown' : 'ok';
+  }
+  return out;
+}
+
 function checkRateLimit(request) {
   const ip =
     request.headers.get('cf-connecting-ip') ||
@@ -786,7 +837,7 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '1.74',
+      version: '1.75',
       rateLimit: { chatPerMin: RATE_LIMIT_MAX, windowSec: 60 },
       providers: {
         gemini: splitKeys(env.GEMINI_API_KEYS).length,
@@ -801,6 +852,7 @@ export async function onRequest(context) {
         blockrunKeyless: true,
         workersAiBinding: Boolean(env.AI?.run),
       },
+      status: getProviderStatusMap(env),
       models: { text: TEXT_MODEL, vision: VISION_MODEL },
     });
   }
@@ -839,14 +891,25 @@ export async function onRequest(context) {
   request.signal?.addEventListener('abort', onAbort, { once: true });
 
   const chain = buildRouteChain(input.model, lastUserText, images, env);
+  const explicitTarget = input.model && input.model !== 'auto' && input.model !== 'auto-code' && String(input.model).includes(':')
+    ? String(input.model)
+    : '';
   let lastErr = null;
 
   for (const target of chain) {
+    const providerKey = target.includes(':') ? target.split(':')[0] : 'cf';
+    // Skip cooling-down providers during automatic routing so replies stay fast.
+    if (target !== explicitTarget && isCoolingDown(providerKey)) continue;
     try {
       const { stream } = await runTarget(target, env, messages, images, useSearch, ctrl.signal);
+      clearCooldown(providerKey);
       return new Response(stream, { headers: sseHeaders() });
     } catch (e) {
       lastErr = e;
+      const msg = String(e?.message || '');
+      if (/429/.test(msg)) markCooldown(providerKey, 60_000, '429');
+      else if (/503|502/.test(msg)) markCooldown(providerKey, 30_000, '503');
+      else if (/403|401|not_activated/i.test(msg)) markCooldown(providerKey, 180_000, 'auth');
       if (ctrl.signal.aborted) break;
     }
   }

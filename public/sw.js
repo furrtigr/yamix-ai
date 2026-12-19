@@ -7,7 +7,7 @@
 //   3. /sw.js and /api/* always bypass the SW fetch handler.
 //   4. Old 'yamix-*' caches are removed on activate.
 
-const CACHE_NAME = 'yamix-ui-v1.74';
+const CACHE_NAME = 'yamix-ui-v1.75';
 
 const APP_SHELL = [
   '/',

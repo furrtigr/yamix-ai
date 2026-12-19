@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">1\.74</);
+  assert.match(html, /id="appVersion">1\.75</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -542,7 +542,7 @@ test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, l
   });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, "1.74");
+  assert.equal(health.version, "1.75");
   assert.equal(health.providers.ovhKeyless, true);
   assert.equal(health.providers.blockrunKeyless, true);
 
@@ -681,4 +681,40 @@ test("v1.74 formats quota percentages with 2 decimals + leading zero in Limits t
 
   assert.match(buildGaugeSvg(99.9948, 36, "composer", "compact"), />99\.9</);
   assert.match(buildGaugeSvg(0.6, 74, "hero", "detail"), />00\.60</);
+});
+
+test("v1.75 adds provider cooldowns + live status, sandboxed HTML/SVG preview, context compact, Continue button, and TTS bar (no Vaaya)", async () => {
+  const { onRequest } = await import("../functions/api/chat.js");
+  const res = await onRequest({
+    request: new Request("https://yamix-ai.pages.dev/api/chat", { method: "GET" }),
+    env: {},
+  });
+  const body = await res.json();
+  assert.equal(body.version, "1.75");
+  assert.equal(body.providers.vaaya, undefined);
+  assert.equal(body.status.vaaya, undefined);
+  assert.equal(body.status.ovh, "ok");
+  assert.equal(body.status.blockrun, "ok");
+
+  const html = fs.readFileSync("public/index.html", "utf8");
+  assert.match(html, /id="codePreviewModal"/);
+  assert.match(html, /id="codePreviewFrame"\s+sandbox="allow-scripts"/);
+  assert.doesNotMatch(html, /sandbox="[^"]*allow-same-origin/);
+  assert.match(html, /id="ttsBar"/);
+  assert.match(html, /id="contextCard"/);
+  assert.match(html, /id="compactChatBtn"/);
+
+  const md = fs.readFileSync("public/js/utils/markdown.js", "utf8");
+  assert.match(md, /yamix:preview-code/);
+
+  const threadSrc = fs.readFileSync("public/js/ui/thread.js", "utf8");
+  assert.match(threadSrc, /msg-continue-btn/);
+
+  const voiceSrc = fs.readFileSync("public/js/voice.js", "utf8");
+  assert.match(voiceSrc, /export function toggleSpeechPause/);
+  assert.match(voiceSrc, /export function cycleSpeechRate/);
+
+  const css = fs.readFileSync("public/styles.css", "utf8");
+  assert.match(css, /\.provider-status-dot\.is-cooldown/);
+  assert.match(css, /\.tts-bar/);
 });

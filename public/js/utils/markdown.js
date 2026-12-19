@@ -99,6 +99,24 @@ function buildCodeBlock(lang, code) {
     copyLabel
   );
 
+  const isPreviewable = cleanLang === 'html' || cleanLang === 'htm' || cleanLang === 'svg';
+  const previewBtn = isPreviewable
+    ? el(
+        'button',
+        {
+          type: 'button',
+          class: 'code-copy-btn code-preview-btn',
+          'aria-label': document.documentElement.lang === 'en' ? 'Preview' : 'Превью',
+          onclick: () => {
+            haptic(6);
+            window.dispatchEvent(new CustomEvent('yamix:preview-code', { detail: { lang: cleanLang, code } }));
+          },
+        },
+        svg('0 0 24 24', [{ d: 'M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z' }, { tag: 'circle', cx: 12, cy: 12, r: 2.5 }], 14),
+        el('span', { text: document.documentElement.lang === 'en' ? 'Preview' : 'Превью' })
+      )
+    : null;
+
   const lineCount = code ? code.split('\n').length : 0;
   const wrap = el(
     'div',
@@ -107,7 +125,7 @@ function buildCodeBlock(lang, code) {
       'div',
       { class: 'md-code-head' },
       el('span', { class: 'md-code-lang', text: `${cleanLang}${lineCount > 1 ? ` · ${lineCount} ${s.codeLinesUnit}` : ''}` }),
-      copyBtn
+      el('div', { class: 'md-code-actions' }, previewBtn, copyBtn)
     ),
     el('pre', { class: 'md-pre' }, el('code', { text: code }))
   );

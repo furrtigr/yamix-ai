@@ -574,6 +574,14 @@ export function createStore() {
     addMessage,
     updateMessage,
     deleteMessageFrom,
+    replaceMessages: async (chatId, nextMessages) => {
+      const chat = chats.find((c) => c.id === chatId);
+      if (!chat) return null;
+      chat.messages = Array.isArray(nextMessages) ? nextMessages : [];
+      chat.updatedAt = Date.now();
+      await saveChat(chat);
+      return chat;
+    },
     togglePinChat,
     renameChat,
     archiveChat,

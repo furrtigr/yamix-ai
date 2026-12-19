@@ -100,12 +100,67 @@ export function stripMarkdownForSpeech(md = '') {
     .trim();
 }
 
+const SPEECH_RATES = [1, 1.25, 1.5];
+let speechRate = 1;
+let lastSpeakArgs = null;
+const speechListeners = new Set();
+
+function notifySpeechState() {
+  const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+  const state = {
+    active: Boolean(currentSpeakId),
+    id: currentSpeakId,
+    paused: Boolean(synth?.paused),
+    rate: speechRate,
+  };
+  for (const fn of speechListeners) {
+    try { fn(state); } catch { /* noop */ }
+  }
+}
+
+export function onSpeechState(fn) {
+  speechListeners.add(fn);
+  return () => speechListeners.delete(fn);
+}
+
+export function getSpeechRate() {
+  return speechRate;
+}
+
+export function cycleSpeechRate() {
+  const idx = SPEECH_RATES.indexOf(speechRate);
+  speechRate = SPEECH_RATES[(idx + 1) % SPEECH_RATES.length];
+  if (currentSpeakId && lastSpeakArgs && 'speechSynthesis' in window) {
+    const { id, text, onEnd } = lastSpeakArgs;
+    stopSpeaking();
+    speakText(id, text, onEnd);
+  } else {
+    notifySpeechState();
+  }
+  return speechRate;
+}
+
+export function toggleSpeechPause() {
+  if (!('speechSynthesis' in window) || !currentSpeakId) return false;
+  const synth = window.speechSynthesis;
+  try {
+    if (synth.paused) synth.resume();
+    else synth.pause();
+  } catch {
+    // ignore
+  }
+  notifySpeechState();
+  return synth.paused;
+}
+
 export function speakText(id, text, onEnd) {
   if (!('speechSynthesis' in window)) return false;
   const synth = window.speechSynthesis;
   if (currentSpeakId === id && synth.speaking) {
     synth.cancel();
     currentSpeakId = null;
+    lastSpeakArgs = null;
+    notifySpeechState();
     onEnd?.();
     return false;
   }
@@ -116,22 +171,32 @@ export function speakText(id, text, onEnd) {
   const utt = new SpeechSynthesisUtterance(clean);
   const hasCyrillic = /[а-яё]/i.test(clean);
   utt.lang = hasCyrillic ? 'ru-RU' : 'en-US';
-  utt.rate = 1.03;
+  utt.rate = speechRate;
 
   const voices = synth.getVoices?.() || [];
   const preferred = voices.find((v) => v.lang?.toLowerCase().startsWith(hasCyrillic ? 'ru' : 'en'));
   if (preferred) utt.voice = preferred;
 
   currentSpeakId = id;
+  lastSpeakArgs = { id, text, onEnd };
   utt.onend = () => {
-    if (currentSpeakId === id) currentSpeakId = null;
+    if (currentSpeakId === id) {
+      currentSpeakId = null;
+      lastSpeakArgs = null;
+      notifySpeechState();
+    }
     onEnd?.();
   };
   utt.onerror = () => {
-    if (currentSpeakId === id) currentSpeakId = null;
+    if (currentSpeakId === id) {
+      currentSpeakId = null;
+      lastSpeakArgs = null;
+      notifySpeechState();
+    }
     onEnd?.();
   };
   synth.speak(utt);
+  notifySpeechState();
   return true;
 }
 
@@ -144,6 +209,8 @@ export function stopSpeaking() {
     }
   }
   currentSpeakId = null;
+  lastSpeakArgs = null;
+  notifySpeechState();
 }
 
 export function getSpeakingId() {

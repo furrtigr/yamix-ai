@@ -1,12 +1,12 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.74';
+window.__YAMIX_UI__ = 'yamix-ui-v1.75';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
 import { createStore } from './store.js';
 import { askConfirm, askPrompt } from './utils/dialog.js';
-import { createVoiceController, stopSpeaking } from './voice.js';
+import { createVoiceController, stopSpeaking, onSpeechState, toggleSpeechPause, cycleSpeechRate, getSpeechRate } from './voice.js';
 import { createLightbox } from './ui/lightbox.js';
 import { createTextActionsSheet } from './ui/text-actions.js';
 import { createModelPicker } from './ui/model-picker.js';
@@ -648,6 +648,46 @@ const settings = createSettings({
   store,
   usageTracker,
   onClose: () => syncSectionLinks(activeView),
+  onCompactChat: async () => {
+    const chat = store.getChat();
+    if (!chat || (chat.messages || []).length < 4 || generationController) return;
+    const isEn = store.getPrefs().lang === 'en';
+    const older = chat.messages.slice(0, -2);
+    const tail = chat.messages.slice(-2);
+    const transcript = older
+      .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${(m.text || '').slice(0, 1200)}`)
+      .join('\n\n')
+      .slice(0, 14000);
+    const prompt = isEn
+      ? `Summarize this earlier chat history concisely in bullet points so we can continue without losing facts, decisions, or code context:\n\n${transcript}`
+      : `Сожми эту прошлую переписку в краткое структурированное резюме (факты, решения, контекст кода), чтобы продолжить диалог без потери смысла:\n\n${transcript}`;
+    let summary = '';
+    try {
+      const ctrl = new AbortController();
+      await streamChat({
+        messages: [{ role: 'user', content: prompt }],
+        model: 'auto',
+        signal: ctrl.signal,
+        onDelta: (chunk) => { summary += chunk; },
+      });
+    } catch {
+      return;
+    }
+    const clean = summary.trim();
+    if (!clean) return;
+    const summaryMsg = {
+      id: uid('msg'),
+      role: 'assistant',
+      text: `**${isEn ? 'Earlier context summary' : 'Сводка предыдущего контекста'}**\n\n${clean}`,
+      ts: Date.now(),
+      tokens: estimateTokens(clean),
+      modelLabel: 'compact',
+    };
+    await store.replaceMessages(chat.id, [summaryMsg, ...tail]);
+    await thread.renderChat(store.getChat(chat.id));
+    chatSearch.refresh();
+    syncHeaderAndHero();
+  },
   onAfterClear: () => startNewChat(),
   onAfterImport: async () => {
     sidebar.render();
@@ -714,6 +754,20 @@ const thread = createThread({
   lightbox,
   onOpenTextActions: (msg) => textActionsSheet.openFor(msg),
   onRetry: retryFailed,
+  onContinue: async () => {
+    if (generationController) return;
+    const chat = store.getChat();
+    if (!chat) return;
+    const isEn = store.getPrefs().lang === 'en';
+    const text = isEn
+      ? 'Continue exactly from where you stopped, without repeating.'
+      : 'Продолжи ровно с того места, где остановился, без повторов.';
+    const userMsg = { id: uid('msg'), role: 'user', text, ts: Date.now(), tokens: estimateTokens(text), attachments: [] };
+    await store.addMessage(chat.id, userMsg);
+    thread.appendMessage(userMsg);
+    syncHeaderAndHero();
+    await generateForUser(chat, userMsg, []);
+  },
   onDeleteMessage: async (msgId) => {
     const cid = store.getActiveChatId();
     if (!cid) return;
@@ -1201,4 +1255,64 @@ store.init().then(() => {
   syncHeaderAndHero();
   renderUsage();
   sidebar.render();
+});
+
+// ---------------------------------------------------------------------------
+// v1.75 — Compact TTS Playback Bar (shown strictly while speaking)
+// ---------------------------------------------------------------------------
+const ttsBar = document.getElementById('ttsBar');
+const ttsPauseBtn = document.getElementById('ttsPauseBtn');
+const ttsPauseLabel = document.getElementById('ttsPauseLabel');
+const ttsRateBtn = document.getElementById('ttsRateBtn');
+const ttsStopBtn = document.getElementById('ttsStopBtn');
+
+if (ttsBar) {
+  const syncTtsBar = (st) => {
+    const isEn = store.getPrefs().lang === 'en';
+    setAnimatedVisibility(ttsBar, Boolean(st?.active));
+    if (ttsPauseLabel) {
+      ttsPauseLabel.textContent = st?.paused
+        ? (isEn ? 'Resume' : 'Далее')
+        : (isEn ? 'Pause' : 'Пауза');
+    }
+    if (ttsRateBtn) ttsRateBtn.textContent = `${st?.rate || getSpeechRate()}×`;
+  };
+  onSpeechState(syncTtsBar);
+  ttsPauseBtn?.addEventListener('click', () => { haptic(5); toggleSpeechPause(); });
+  ttsRateBtn?.addEventListener('click', () => { haptic(5); cycleSpeechRate(); });
+  ttsStopBtn?.addEventListener('click', () => { haptic(6); stopSpeaking(); });
+}
+
+// ---------------------------------------------------------------------------
+// v1.75 — Sandboxed HTML / SVG Code Preview (sandbox="allow-scripts" only)
+// ---------------------------------------------------------------------------
+const codePreviewModal = document.getElementById('codePreviewModal');
+const codePreviewTitle = document.getElementById('codePreviewTitle');
+const codePreviewFrame = document.getElementById('codePreviewFrame');
+const codePreviewCloseBtn = document.getElementById('codePreviewCloseBtn');
+
+function closeCodePreview() {
+  if (!codePreviewModal) return;
+  setAnimatedVisibility(codePreviewModal, false);
+  if (codePreviewFrame) codePreviewFrame.srcdoc = '';
+}
+
+window.addEventListener('yamix:preview-code', (e) => {
+  const { lang, code } = e.detail || {};
+  if (!codePreviewModal || !codePreviewFrame || !code) return;
+  const cleanLang = String(lang || 'html').toLowerCase();
+  if (codePreviewTitle) codePreviewTitle.textContent = cleanLang.toUpperCase();
+  codePreviewFrame.srcdoc =
+    cleanLang === 'svg'
+      ? `<!doctype html><html><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0e0f;color:#fff">${code}</body></html>`
+      : code;
+  setAnimatedVisibility(codePreviewModal, true);
+});
+
+codePreviewCloseBtn?.addEventListener('click', () => { haptic(5); closeCodePreview(); });
+codePreviewModal?.addEventListener('click', (e) => {
+  if (e.target === codePreviewModal) closeCodePreview();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && codePreviewModal && !codePreviewModal.hidden) closeCodePreview();
 });

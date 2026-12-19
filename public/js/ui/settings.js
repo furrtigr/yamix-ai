@@ -1,6 +1,6 @@
 // Yamix AI — Settings Bottom Sheet (tabbed layout, local avatar, emoji-only input, #000-#999 tags)
 
-import { $, el, svg, formatBytes, downloadTextFile, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
+import { $, el, svg, estimateTokens, formatBytes, downloadTextFile, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { savingsPercent } from '../utils/media.js';
 import { formatCountdown, buildGaugeSvg, getQuotaColor, formatQuotaPct } from '../usage-tracker.js';
 import { askConfirm } from '../utils/dialog.js';
@@ -110,7 +110,7 @@ function maybeClaimDevTagFromUrl() {
   }
 }
 
-export function createSettings({ store, usageTracker = null, onAfterClear, onAfterImport, onClose }) {
+export function createSettings({ store, usageTracker = null, onCompactChat, onAfterClear, onAfterImport, onClose }) {
   const modal = $('#settingsSheet');
   const backdrop = $('#settingsBackdrop');
   const closeBtn = $('#settingsCloseBtn');
@@ -528,6 +528,15 @@ export function createSettings({ store, usageTracker = null, onAfterClear, onAft
         const pctBadge = el('span', { class: 'provider-limit-pct', text: `${formatQuotaPct(p.remainingPct, 'detail')}%` });
         pctBadge.style.color = p.color;
 
+        const statusState = p.status === 'cooldown' ? 'cooldown' : p.status === 'off' ? 'off' : 'ok';
+        const statusTitle =
+          statusState === 'cooldown'
+            ? (isEn ? 'Cooldown (429/503)' : 'Пауза (429/503)')
+            : statusState === 'off'
+              ? (isEn ? 'Disabled' : 'Выкл')
+              : (isEn ? 'Online' : 'Онлайн');
+        const statusDot = el('span', { class: `provider-status-dot is-${statusState}`, title: statusTitle, 'aria-label': statusTitle });
+
         list.appendChild(
           el(
             'div',
@@ -535,7 +544,7 @@ export function createSettings({ store, usageTracker = null, onAfterClear, onAft
             el(
               'div',
               { class: 'provider-limit-head' },
-              el('strong', { text: p.name }),
+              el('div', { class: 'provider-limit-name' }, statusDot, el('strong', { text: p.name })),
               el('div', { class: 'provider-limit-head-right' }, pctBadge, el('span', { class: 'provider-limit-keys', text: keyLabel }))
             ),
             el('div', { class: 'provider-limit-bar' }, barFill),
@@ -564,6 +573,37 @@ export function createSettings({ store, usageTracker = null, onAfterClear, onAft
     if (resetBtn) resetBtn.textContent = isEn ? 'Reset' : 'Сбросить';
     const provLabel = document.getElementById('providerLimitsLabel');
     if (provLabel) provLabel.textContent = isEn ? 'Provider limits (live)' : 'Лимиты провайдеров (live)';
+
+    // Update current-chat context meter & compact button state
+    const chat = store.getChat();
+    const msgs = chat?.messages || [];
+    const tokens = msgs.reduce((acc, m) => acc + estimateTokens(m.text || ''), 0);
+    const softBudget = 8000;
+    const pct = Math.min(100, Math.round((tokens / softBudget) * 100));
+    const ctxTitle = $('#contextCardTitle');
+    if (ctxTitle) ctxTitle.textContent = isEn ? 'Current chat context' : 'Контекст текущего чата';
+    const ctxVal = $('#contextMeterVal');
+    if (ctxVal) {
+      ctxVal.textContent = isEn
+        ? `${tokens.toLocaleString('en-US')} tok. · ${msgs.length} msg (${pct}%)`
+        : `${tokens.toLocaleString('ru-RU')} ток. · ${msgs.length} сообщ. (${pct}%)`;
+    }
+    const ctxFill = $('#contextFill');
+    if (ctxFill) {
+      ctxFill.style.width = `${Math.max(msgs.length ? 3 : 0, pct)}%`;
+      ctxFill.style.background = pct >= 80 ? '#ef4444' : pct >= 50 ? '#f59e0b' : '#22c55e';
+    }
+    const ctxNote = $('#contextNote');
+    if (ctxNote) {
+      ctxNote.textContent = isEn
+        ? 'Compacting summarizes older messages while keeping the latest 2 turns.'
+        : 'Сжатие заменяет старые сообщения кратким резюме, сохраняя последние 2 реплики и экономя лимит токенов.';
+    }
+    const compactBtn = $('#compactChatBtn');
+    if (compactBtn) {
+      compactBtn.disabled = msgs.length < 4;
+      compactBtn.textContent = isEn ? 'Compact history' : 'Сжать историю';
+    }
   }
 
   function startLimitsTicker() {
@@ -831,6 +871,20 @@ export function createSettings({ store, usageTracker = null, onAfterClear, onAft
     haptic(6);
     applyAvatar({ kind: 'empty', value: '' }, 'Аватар сброшен');
     setProfilePanel(false);
+  });
+
+  $('#compactChatBtn')?.addEventListener('click', async () => {
+    const btn = $('#compactChatBtn');
+    if (!btn || btn.disabled || !onCompactChat) return;
+    haptic(8);
+    btn.disabled = true;
+    const isEn = store.getPrefs().lang === 'en';
+    btn.textContent = isEn ? 'Compacting…' : 'Сжимаю…';
+    try {
+      await onCompactChat();
+    } finally {
+      renderProviderLimits();
+    }
   });
 
   // Events: prefs & data

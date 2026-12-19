@@ -293,6 +293,7 @@ function normalizeProviderId(provider) {
 export function createUsageTracker() {
   let state = readState();
   let liveKeyCounts = null;
+  let liveStatus = null;
   let listeners = new Set();
 
   function emit() {
@@ -362,8 +363,11 @@ export function createUsageTracker() {
       const data = await r.json();
       if (data?.providers && typeof data.providers === 'object') {
         liveKeyCounts = data.providers;
-        emit();
       }
+      if (data?.status && typeof data.status === 'object') {
+        liveStatus = data.status;
+      }
+      if (data?.providers || data?.status) emit();
     } catch {
       // Offline or unreachable — keep cached defaults.
     }
@@ -403,6 +407,7 @@ export function createUsageTracker() {
         color: getQuotaColor(remainingPct),
         reqTotal,
         reqUsed,
+        status: liveStatus?.[meta.id] || (serverCount > 0 ? 'ok' : 'off'),
       };
     });
 
