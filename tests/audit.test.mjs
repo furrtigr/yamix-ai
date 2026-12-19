@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">1\.71</);
+  assert.match(html, /id="appVersion">1\.72</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -542,7 +542,7 @@ test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, l
   });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, "1.71");
+  assert.equal(health.version, "1.72");
   assert.equal(health.providers.ovhKeyless, true);
   assert.equal(health.providers.blockrunKeyless, true);
 
@@ -634,4 +634,13 @@ test("v1.71 updates voice input to auto-lang fading waveform, white square stop,
   assert.match(css, /\.voice-wave[\s\S]*?mask-image:\s*linear-gradient/);
   assert.match(css, /\.voice-stop-btn/);
   assert.match(css, /\.voice-error-card/);
+});
+
+test("v1.72 displays selected model brand icon inside composer model picker button", () => {
+  const html = fs.readFileSync("public/index.html", "utf8");
+  assert.match(html, /id="modelPickerIcon"/);
+  const pickerSrc = fs.readFileSync("public/js/ui/model-picker.js", "utf8");
+  assert.match(pickerSrc, /composerTriggerIcon\.appendChild\(createBrandBadge\(info\.brand\)\)/);
+  const css = fs.readFileSync("public/styles.css", "utf8");
+  assert.match(css, /\.model-picker-icon/);
 });

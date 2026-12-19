@@ -269,6 +269,7 @@ export function createModelPicker({ store, usageTracker = null, onSelect }) {
   const headingEl = $('#modelSheetHeading');
   const listEl = $('#modelSheetList');
   const composerTriggerBtn = $('#modelPicker');
+  const composerTriggerIcon = $('#modelPickerIcon');
   const composerTriggerLabel = $('#modelPickerLabel');
 
   let open = false;
@@ -289,6 +290,10 @@ export function createModelPicker({ store, usageTracker = null, onSelect }) {
       : info.isBackup && info.providerLabel
         ? `${info.name} (${info.providerLabel})`
         : info.name;
+    if (composerTriggerIcon) {
+      composerTriggerIcon.textContent = '';
+      composerTriggerIcon.appendChild(createBrandBadge(info.brand));
+    }
     if (composerTriggerLabel) composerTriggerLabel.textContent = text;
     composerTriggerBtn?.setAttribute('aria-label', aria);
   }

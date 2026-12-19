@@ -8,7 +8,7 @@
 // In a clean state the guard costs one promise and immediately imports the app.
 
 (function () {
-  var EXPECTED = 'yamix-ui-v1.71'; // must equal SW CACHE_NAME and app.js __YAMIX_UI__
+  var EXPECTED = 'yamix-ui-v1.72'; // must equal SW CACHE_NAME and app.js __YAMIX_UI__
   var RELOAD_FLAG = 'yamix_boot_reload_v2';
 
   function readFlag() {

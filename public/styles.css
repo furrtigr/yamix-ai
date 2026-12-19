@@ -1707,6 +1707,33 @@ mark.chat-hit.is-current {
   -webkit-tap-highlight-color: transparent;
 }
 
+.model-picker-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+
+.model-picker-icon .model-brand-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 9.5px;
+}
+
+.model-picker-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+#modelPickerLabel {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .model-picker:active {
   background: var(--surface-hover);
 }
