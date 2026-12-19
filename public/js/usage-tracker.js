@@ -142,9 +142,29 @@ export function getQuotaColor(remainingPct) {
   return '#22c55e';
 }
 
-export function buildGaugeSvg(remainingPct, size = 34, uid = 'qg') {
-  const p = Math.max(0, Math.min(100, Math.round(Number(remainingPct) || 0)));
+// Exact remaining percentage formatting (floored so even 1 request visibly drops below 100):
+//   - 'detail'  (Limits tab):      99.99, 32.88, 00.60, 100.00
+//   - 'compact' (composer gauge):  99.9, 50.5, 0.6, 100
+export function formatQuotaPct(pct, mode = 'detail') {
+  const raw = Math.max(0, Math.min(100, Number(pct) || 0));
+  if (mode === 'compact') {
+    if (raw >= 100) return '100';
+    const floored = Math.floor(raw * 10 + 1e-9) / 10;
+    return floored.toFixed(1);
+  }
+  if (raw >= 100) return '100.00';
+  const floored = Math.floor(raw * 100 + 1e-9) / 100;
+  const fixed = floored.toFixed(2);
+  const [intPart, decPart] = fixed.split('.');
+  return `${intPart.padStart(2, '0')}.${decPart}`;
+}
+
+export function buildGaugeSvg(remainingPct, size = 34, uid = 'qg', labelMode = 'compact') {
+  const p = Math.max(0, Math.min(100, Number(remainingPct) || 0));
   const color = getQuotaColor(p);
+  const label = formatQuotaPct(p, labelMode);
+  const fontSize =
+    label.length >= 6 ? 8.3 : label.length === 5 ? 9.1 : label.length === 4 ? 9.8 : 11.2;
   const gradId = `qgTrack-${String(uid).replace(/[^a-zA-Z0-9_-]/g, '') || 'qg'}`;
   // 220-degree speedometer arc centered at (24, 26), radius 16
   const cx = 24;
@@ -178,7 +198,7 @@ export function buildGaugeSvg(remainingPct, size = 34, uid = 'qg') {
     `<path d="${trackD}" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="6.5" stroke-linecap="round"/>` +
     `<path d="${trackD}" fill="none" stroke="url(#${gradId})" stroke-width="4.4" stroke-linecap="round"/>` +
     (valD ? `<path d="${valD}" fill="none" stroke="${color}" stroke-width="4.4" stroke-linecap="round" style="transition:all 260ms ease"/>` : '') +
-    `<text x="24" y="29" text-anchor="middle" fill="${color}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11.5" font-weight="700">${p}</text>` +
+    `<text x="24" y="29" text-anchor="middle" fill="${color}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="${fontSize}" font-weight="700">${label}</text>` +
     `</svg>`
   );
 }
@@ -365,9 +385,10 @@ export function createUsageTracker() {
       const effectiveKeys = meta.sharedAccount ? 1 : Math.max(1, serverCount);
       const limit = meta.limitPerKey * effectiveKeys;
       const resetMs = getMsUntilReset(meta.windowType, now);
-      const pct = Math.min(100, limit > 0 ? Math.round((used / limit) * 100) : 0);
+      const pct = Math.min(100, limit > 0 ? (used / limit) * 100 : 0);
       const remaining = Math.max(0, limit - used);
-      const remainingPct = Math.max(0, Math.min(100, limit > 0 ? Math.round((remaining / limit) * 100) : 0));
+      const remainingPct =
+        limit <= 0 ? 0 : remaining >= limit ? 100 : Math.max(0, Math.floor((remaining / limit) * 10000 + 1e-9) / 100);
       const reqTotal = meta.requestEquivalent ? meta.requestEquivalent * effectiveKeys : limit;
       const reqUsed = meta.requestEquivalent ? Math.min(reqTotal, Math.round(used / 25)) : Math.min(reqTotal, used);
       return {
@@ -388,7 +409,12 @@ export function createUsageTracker() {
     const totalLimit = providers.reduce((s, p) => s + p.reqTotal, 0);
     const totalUsed = providers.reduce((s, p) => s + p.reqUsed, 0);
     const totalRemaining = Math.max(0, totalLimit - totalUsed);
-    const totalRemainingPct = totalLimit > 0 ? Math.max(0, Math.min(100, Math.round((totalRemaining / totalLimit) * 100))) : 100;
+    const totalRemainingPct =
+      totalLimit <= 0
+        ? 100
+        : totalRemaining >= totalLimit
+          ? 100
+          : Math.max(0, Math.floor((totalRemaining / totalLimit) * 10000 + 1e-9) / 100);
 
     return {
       messages: state.messages,

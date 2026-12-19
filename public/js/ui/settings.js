@@ -2,7 +2,7 @@
 
 import { $, el, svg, formatBytes, downloadTextFile, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { savingsPercent } from '../utils/media.js';
-import { formatCountdown, buildGaugeSvg, getQuotaColor } from '../usage-tracker.js';
+import { formatCountdown, buildGaugeSvg, getQuotaColor, formatQuotaPct } from '../usage-tracker.js';
 import { askConfirm } from '../utils/dialog.js';
 import { attachSheetSwipeDismiss } from './text-actions.js';
 import {
@@ -492,11 +492,11 @@ export function createSettings({ store, usageTracker = null, onAfterClear, onAft
     const totalGauge = $('#totalQuotaGauge');
     if (totalGauge && lastHeroGaugePct !== snap.totalRemainingPct) {
       lastHeroGaugePct = snap.totalRemainingPct;
-      totalGauge.innerHTML = buildGaugeSvg(snap.totalRemainingPct, 74, 'hero');
+      totalGauge.innerHTML = buildGaugeSvg(snap.totalRemainingPct, 74, 'hero', 'detail');
     }
     const totalVal = $('#totalQuotaValue');
     if (totalVal) {
-      totalVal.textContent = `${snap.totalRemainingPct}%`;
+      totalVal.textContent = `${formatQuotaPct(snap.totalRemainingPct, 'detail')}%`;
       totalVal.style.color = getQuotaColor(snap.totalRemainingPct);
     }
     const totalDetail = $('#totalQuotaDetail');
@@ -525,7 +525,7 @@ export function createSettings({ store, usageTracker = null, onAfterClear, onAft
         barFill.style.width = `${p.remainingPct}%`;
         barFill.style.background = p.color;
 
-        const pctBadge = el('span', { class: 'provider-limit-pct', text: `${p.remainingPct}%` });
+        const pctBadge = el('span', { class: 'provider-limit-pct', text: `${formatQuotaPct(p.remainingPct, 'detail')}%` });
         pctBadge.style.color = p.color;
 
         list.appendChild(

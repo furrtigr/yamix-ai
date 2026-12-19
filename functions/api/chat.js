@@ -786,7 +786,7 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '1.73',
+      version: '1.74',
       rateLimit: { chatPerMin: RATE_LIMIT_MAX, windowSec: 60 },
       providers: {
         gemini: splitKeys(env.GEMINI_API_KEYS).length,

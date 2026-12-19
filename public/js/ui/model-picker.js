@@ -4,7 +4,7 @@
 
 import { $, el, svg, haptic, setAnimatedVisibility } from '../utils/dom.js';
 import { MAX_ROUTER, MODEL_TABS, MODEL_CATALOG, findModelById } from '../models.js';
-import { getQuotaColor } from '../usage-tracker.js';
+import { getQuotaColor, formatQuotaPct } from '../usage-tracker.js';
 import { attachSheetSwipeDismiss } from './text-actions.js';
 
 function rawSvg(viewBox, inner, size = 20) {
@@ -323,7 +323,7 @@ export function createModelPicker({ store, usageTracker = null, onSelect }) {
       maxSlot.textContent = '';
       const isMaxSelected = selectedId === 'auto';
       const maxPct = usageTracker ? usageTracker.getSnapshot().totalRemainingPct : 100;
-      const maxPctEl = el('span', { class: 'model-quota-pill', text: `${maxPct}%` });
+      const maxPctEl = el('span', { class: 'model-quota-pill', text: `${formatQuotaPct(maxPct, 'detail')}%` });
       maxPctEl.style.color = getQuotaColor(maxPct);
       maxSlot.appendChild(
         el(
@@ -393,7 +393,7 @@ export function createModelPicker({ store, usageTracker = null, onSelect }) {
       }
       if (usageTracker) {
         const pct = usageTracker.getModelRemainingPct(m.id);
-        const pctEl = el('span', { class: 'model-quota-pill', text: `${pct}%` });
+        const pctEl = el('span', { class: 'model-quota-pill', text: `${formatQuotaPct(pct, 'compact')}%` });
         pctEl.style.color = getQuotaColor(pct);
         right.appendChild(pctEl);
       }

@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">1\.73</);
+  assert.match(html, /id="appVersion">1\.74</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -519,7 +519,7 @@ test("v2.5.0 adds volumetric speedometer quota gauge, removes operation limits t
   assert.equal(getQuotaColor(5), "#ef4444");
   const svgStr = buildGaugeSvg(78, 36);
   assert.match(svgStr, /<svg/);
-  assert.match(svgStr, />78</);
+  assert.match(svgStr, />78\.0</);
 
   const tracker = createUsageTracker();
   const snap = tracker.getSnapshot();
@@ -542,7 +542,7 @@ test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, l
   });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, "1.73");
+  assert.equal(health.version, "1.74");
   assert.equal(health.providers.ovhKeyless, true);
   assert.equal(health.providers.blockrunKeyless, true);
 
@@ -665,4 +665,20 @@ test("v1.73 fixes duplicate gauge gradient IDs, guards AudioContext close, skips
   assert.match(css, /@keyframes yamix-slide-up-in/);
   assert.match(css, /overscroll-behavior:\s*contain/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
+});
+
+test("v1.74 formats quota percentages with 2 decimals + leading zero in Limits tab and 1 decimal in composer gauge", async () => {
+  const { formatQuotaPct, buildGaugeSvg } = await import("../public/js/usage-tracker.js");
+  assert.equal(formatQuotaPct(99.9948, "detail"), "99.99");
+  assert.equal(formatQuotaPct(32.88, "detail"), "32.88");
+  assert.equal(formatQuotaPct(0.6, "detail"), "00.60");
+  assert.equal(formatQuotaPct(100, "detail"), "100.00");
+
+  assert.equal(formatQuotaPct(99.9948, "compact"), "99.9");
+  assert.equal(formatQuotaPct(50.56, "compact"), "50.5");
+  assert.equal(formatQuotaPct(1.74, "compact"), "1.7");
+  assert.equal(formatQuotaPct(100, "compact"), "100");
+
+  assert.match(buildGaugeSvg(99.9948, 36, "composer", "compact"), />99\.9</);
+  assert.match(buildGaugeSvg(0.6, 74, "hero", "detail"), />00\.60</);
 });
