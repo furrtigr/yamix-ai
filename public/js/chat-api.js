@@ -13,10 +13,11 @@ function errorText(value, fallback) {
   return fallback;
 }
 
-export async function streamChat({ messages, images = [], personality = null, model = 'auto', webSearch = false, signal, onDelta, onReasoning, onTools }) {
+export async function streamChat({ messages, images = [], personality = null, model = 'auto', webSearch = false, routerHints = null, signal, onDelta, onReasoning, onTools, onRoute }) {
   const body = { messages, images, model };
   if (webSearch) body.webSearch = true;
   if (personality && typeof personality === 'object') body.personality = personality;
+  if (routerHints && typeof routerHints === 'object') body.routerHints = routerHints;
   const res = await fetch('/api/chat', {
     method: 'POST',
     signal,
@@ -38,6 +39,7 @@ export async function streamChat({ messages, images = [], personality = null, mo
   let full = '';
   let fullThinking = '';
   let toolsUsed = [];
+  let routeInfo = null;
   let inThinkTag = false;
   let meta = {};
   let sawDone = false;
@@ -88,6 +90,10 @@ export async function streamChat({ messages, images = [], personality = null, mo
       toolsUsed = obj.tools;
       onTools?.(toolsUsed);
     }
+    if (obj.route && typeof obj.route === 'object') {
+      routeInfo = obj.route;
+      onRoute?.(routeInfo);
+    }
     if (typeof obj.reasoning === 'string' && obj.reasoning) {
       emitReasoning(obj.reasoning);
     }
@@ -127,7 +133,7 @@ export async function streamChat({ messages, images = [], personality = null, mo
   if (!sawDone) {
     throw streamError('Поток завершился до подтверждения ответа');
   }
-  return { ...meta, text: full, thinking: fullThinking, tools: toolsUsed };
+  return { ...meta, text: full, thinking: fullThinking, tools: toolsUsed, route: routeInfo };
 }
 
 export async function generateImage({ prompt, model = 'auto-image', width = 1024, height = 1024, signal }) {

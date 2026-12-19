@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.81';
+window.__YAMIX_UI__ = 'yamix-ui-v1.82';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -483,16 +483,33 @@ async function generateForUser(chat, userMsg, storedAttachments) {
       if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
       answer = '';
       try {
+        const routerHints = (() => {
+          try {
+            const snap = usageTracker.getSnapshot();
+            const map = {};
+            for (const p of snap.providers || []) {
+              const remainingPct = p.reqTotal > 0 ? Math.max(0, Math.round(((p.reqTotal - p.reqUsed) / p.reqTotal) * 1000) / 10) : 100;
+              map[p.id] = { remainingPct, ttftMs: p.latency?.ttftMs || 0 };
+            }
+            return map;
+          } catch {
+            return null;
+          }
+        })();
         finalMeta = await streamChat({
           messages,
           images,
           model: selectedModel,
+          routerHints,
           personality: {
             ...store.getPrefs().personality,
             name: (store.getPrefs().displayName || '').trim(),
             about: (store.getPrefs().about || '').trim(),
           },
           signal: controller.signal,
+          onRoute: (route) => {
+            assistantMsg.route = route;
+          },
           onTools: (tools) => {
             assistantMsg.tools = tools;
             store.updateMessage(chat.id, assistantMsg.id, { tools });

@@ -8,6 +8,7 @@
 //   - Pure ESM zero-dependency compatibility + SSE normalization
 
 import { defaultRegistry, defaultSandbox, runToolOrchestrator, TOOLS_API_VERSION } from '../tools/index.js';
+import { buildSmartRouteChain, createRequestBudget, MAX_SUB_REQUESTS } from '../router.js';
 
 const TEXT_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
 const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
@@ -866,14 +867,16 @@ async function readBoundedBody(request) {
   return bytes;
 }
 
-function wrapStreamWithTools(upstream, toolPills) {
-  if (!Array.isArray(toolPills) || !toolPills.length) return upstream;
+function wrapStreamWithMeta(upstream, { tools: toolPills = [], route = null } = {}) {
+  const hasTools = Array.isArray(toolPills) && toolPills.length > 0;
+  if (!hasTools && !route) return upstream;
   const enc = new TextEncoder();
   const dec = new TextDecoder();
   return new ReadableStream({
     async start(controller) {
-      // Emit tool pills immediately so the UI shows verified sandbox results while the model streams.
-      controller.enqueue(enc.encode(sseEvent({ tools: toolPills })));
+      // Emit tool pills / route info immediately so the UI updates while the model streams.
+      if (hasTools) controller.enqueue(enc.encode(sseEvent({ tools: toolPills })));
+      if (route) controller.enqueue(enc.encode(sseEvent({ route })));
       const reader = upstream.getReader();
       let buf = '';
       try {
@@ -891,7 +894,10 @@ function wrapStreamWithTools(upstream, toolPills) {
                 try {
                   const obj = JSON.parse(payload);
                   if (obj && obj.done) {
-                    controller.enqueue(enc.encode(sseEvent({ ...obj, tools: toolPills })));
+                    const enriched = { ...obj };
+                    if (hasTools) enriched.tools = toolPills;
+                    if (route) enriched.route = route;
+                    controller.enqueue(enc.encode(sseEvent(enriched)));
                     continue;
                   }
                 } catch { /* pass through verbatim */ }
@@ -915,7 +921,12 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '1.81',
+      version: '1.82',
+      router: {
+        enabled: true,
+        tiers: [0, 1, 2, 3],
+        maxSubRequests: MAX_SUB_REQUESTS,
+      },
       toolsApi: {
         version: TOOLS_API_VERSION,
         count: defaultRegistry.size,
@@ -993,20 +1004,44 @@ export async function onRequest(context) {
     }
   }
 
-  const chain = buildRouteChain(input.model, lastUserText, images, env);
+  const hasExternalKeys = Boolean(
+    env.GEMINI_API_KEYS ||
+    env.GROQ_API_KEYS ||
+    env.POLLINATIONS_API_KEYS ||
+    env.COHERE_API_KEYS ||
+    env.OPENROUTER_API_KEYS ||
+    env.KILO_API_KEYS ||
+    env.UNOROUTER_API_KEYS ||
+    env.CHEAPLLM_API_KEYS
+  );
+  const budget = createRequestBudget(MAX_SUB_REQUESTS);
+  const providerStats = input.routerHints && typeof input.routerHints === 'object' ? input.routerHints : null;
+  const { chain, route } = buildSmartRouteChain({
+    requestedModel: input.model,
+    lastUserText,
+    images,
+    toolCount: toolPills.length,
+    webSearch: useSearch,
+    hasExternalKeys,
+    isCoolingDown,
+    providerStats,
+  });
   const explicitTarget = input.model && input.model !== 'auto' && input.model !== 'auto-code' && String(input.model).includes(':')
     ? String(input.model)
     : '';
   let lastErr = null;
 
   for (const target of chain) {
+    if (!budget.canConsume(1)) break;
     const providerKey = target.includes(':') ? target.split(':')[0] : 'cf';
     // Skip cooling-down providers during automatic routing so replies stay fast.
     if (target !== explicitTarget && isCoolingDown(providerKey)) continue;
+    budget.consume(1);
     try {
       const { stream } = await runTarget(target, env, messages, images, useSearch, ctrl.signal);
       clearCooldown(providerKey);
-      return new Response(wrapStreamWithTools(stream, toolPills), { headers: sseHeaders() });
+      const routeMeta = { ...route, target, budget: budget.snapshot() };
+      return new Response(wrapStreamWithMeta(stream, { tools: toolPills, route: routeMeta }), { headers: sseHeaders() });
     } catch (e) {
       lastErr = e;
       const msg = String(e?.message || '');
@@ -1017,12 +1052,15 @@ export async function onRequest(context) {
     }
   }
 
-  // Last-resort Workers AI REST fallback
-  try {
-    const { stream } = await viaWorkersAIRest(env, messages, images, ctrl.signal);
-    return new Response(wrapStreamWithTools(stream, toolPills), { headers: sseHeaders() });
-  } catch (e) {
-    lastErr = e || lastErr;
+  // Last-resort Workers AI REST fallback (only if within sub-request budget)
+  if (budget.consume(1)) {
+    try {
+      const { stream } = await viaWorkersAIRest(env, messages, images, ctrl.signal);
+      const routeMeta = { ...route, target: 'cf:rest', budget: budget.snapshot() };
+      return new Response(wrapStreamWithMeta(stream, { tools: toolPills, route: routeMeta }), { headers: sseHeaders() });
+    } catch (e) {
+      lastErr = e || lastErr;
+    }
   }
 
   return json(
