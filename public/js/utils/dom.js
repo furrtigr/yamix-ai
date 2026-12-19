@@ -204,7 +204,9 @@ export function setAnimatedVisibility(element, visible, options = {}) {
 }
 
 let toastTimer = null;
-export function showToast(msg, duration = 2200) {
+export function showToast(msg, duration = 2200, opts = null) {
+  // v2.3.1: global confirmation toasts are disabled except explicit chat deletion.
+  if (!opts?.allow) return;
   const box = $('#toast');
   if (!box) return;
   clearTimeout(toastTimer);

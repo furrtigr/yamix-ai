@@ -459,7 +459,14 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">2\.3\.0</);
+  assert.match(html, /id="appVersion">2\.3\.1</);
+
+  const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
+  assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
+  const appSrc2 = fs.readFileSync('public/js/app.js', 'utf8');
+  assert.match(appSrc2, /showToast\(s\.toastDeleted,\s*2200,\s*\{\s*allow:\s*true\s*\}\)/);
+  const sbSrc = fs.readFileSync('public/js/ui/sidebar.js', 'utf8');
+  assert.match(sbSrc, /showToast\(s\.toastDeleted,\s*2200,\s*\{\s*allow:\s*true\s*\}\)/);
 
   const pickerSrc = fs.readFileSync('public/js/ui/model-picker.js', 'utf8');
   assert.match(pickerSrc, /attachSheetSwipeDismiss/);

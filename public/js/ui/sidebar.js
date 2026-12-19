@@ -234,7 +234,7 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
           okLabel: s.menuDelete,
           onConfirm: async () => {
             await store.deleteChat(chat.id);
-            showToast(s.toastDeleted);
+            showToast(s.toastDeleted, 2200, { allow: true });
           },
         });
       } },

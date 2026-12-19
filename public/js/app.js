@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v2.3.0';
+window.__YAMIX_UI__ = 'yamix-ui-v2.3.1';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -248,7 +248,7 @@ els.chatMenu?.addEventListener('click', (e) => {
       okLabel: s.menuDelete,
       onConfirm: async () => {
         await store.deleteChat(chat.id);
-        showToast(s.toastDeleted);
+        showToast(s.toastDeleted, 2200, { allow: true });
       },
     });
   }
@@ -653,13 +653,7 @@ const TEXT_ACTION_PROMPTS = {
   longer: (isEn) => (isEn ? 'Expand your previous message with more useful detail and examples.' : 'Сделай свой предыдущий ответ подробнее, добавь полезные детали и примеры.'),
 };
 
-const modelPicker = createModelPicker({
-  store,
-  onSelect: (m) => {
-    const isEn = store.getPrefs().lang === 'en';
-    showToast(isEn ? `Model: ${m.name}` : `Модель: ${m.name}`);
-  },
-});
+const modelPicker = createModelPicker({ store });
 
 const textActionsSheet = createTextActionsSheet({
   store,
