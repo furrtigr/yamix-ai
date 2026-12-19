@@ -358,3 +358,27 @@ test('v1.2.0 puts pencil+Soon on assistant replies, keeps only copy on user tap,
     .filter((v) => v !== 'none');
   assert.deepEqual(nonNoneShadows, []);
 });
+
+test('v1.3.0 adds Whisper /api/transcribe, text-actions bottom sheet, smart titles, and swipe-dismiss handles', async () => {
+  assert.ok(fs.existsSync('functions/api/transcribe.js'));
+  const stt = await import('../functions/api/transcribe.js');
+  const health = await stt.onRequestGet();
+  const hJson = await health.json();
+  assert.equal(hJson.ok, true);
+  assert.ok(Array.isArray(hJson.models) && hJson.models.includes('@cf/openai/whisper-large-v3-turbo'));
+
+  const html = fs.readFileSync('public/index.html', 'utf8');
+  assert.match(html, /id="textActionsSheet"/);
+  assert.match(html, /id="textActionsList"/);
+
+  const storeSrc = fs.readFileSync('public/js/store.js', 'utf8');
+  assert.match(storeSrc, /export function buildSmartTitle/);
+
+  const settingsSrc = fs.readFileSync('public/js/ui/settings.js', 'utf8');
+  assert.match(settingsSrc, /attachSheetSwipeDismiss/);
+
+  const threadSrc = fs.readFileSync('public/js/ui/thread.js', 'utf8');
+  assert.doesNotMatch(threadSrc, /savingsPercent/);
+  assert.match(threadSrc, /makeCopySwapHandler/);
+  assert.match(threadSrc, /highlightMessageByQuery/);
+});

@@ -2,15 +2,36 @@
 
 import { $, el, svg, formatBytes, formatTime, copyToClipboard, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { renderMarkdown } from '../utils/markdown.js';
-import { savingsPercent } from '../utils/media.js';
 import { speakText, stopSpeaking, getSpeakingId } from '../voice.js';
 import { getStrings } from '../utils/i18n.js';
+
+function makeCopySwapHandler(btn, getText, toastText) {
+  let resetTimer = null;
+  const copySvg = () => svg('0 0 24 24', [{ tag: 'rect', x: 9, y: 9, width: 11, height: 11, rx: 2 }, { d: 'M5 15V6a2 2 0 0 1 2-2h9' }], 14);
+  const checkSvg = () => svg('0 0 24 24', [{ d: 'M20 6 9 17l-5-5' }], 14);
+  return async (e) => {
+    e?.stopPropagation?.();
+    haptic(5);
+    const ok = await copyToClipboard(getText());
+    if (!ok) return;
+    btn.textContent = '';
+    btn.appendChild(checkSvg());
+    btn.classList.add('is-copied');
+    if (toastText) showToast(toastText);
+    if (resetTimer) clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => {
+      btn.textContent = '';
+      btn.appendChild(copySvg());
+      btn.classList.remove('is-copied');
+    }, 1500);
+  };
+}
 
 function currentLogoSrc() {
   return '/assets/yamix-logo.webp';
 }
 
-export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onRetry }) {
+export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessage, onRetry }) {
   const scrollWrap = $('#chatView');
   const hero = $('#hero');
   const thread = $('#thread');
@@ -182,29 +203,26 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
     const wrap = el('article', { class: 'msg msg-user-wrap', dataset: { id: msg.id } });
 
     const s = getStrings(store.getPrefs().lang);
-    const actions = el(
-      'div',
-      { class: 'msg-actions msg-actions-user' },
-      msg.text
-        ? el(
-            'button',
-            {
-              type: 'button',
-              class: 'msg-action-btn',
-              'aria-label': s.actionCopy,
-              title: s.actionCopy,
-              onclick: async (e) => {
-                e.stopPropagation();
-                haptic(5);
-                revealUserActions(wrap);
-                const ok = await copyToClipboard(msg.text);
-                if (ok) showToast(s.toastCopied);
-              },
-            },
-            svg('0 0 24 24', [{ tag: 'rect', x: 9, y: 9, width: 11, height: 11, rx: 2 }, { d: 'M5 15V6a2 2 0 0 1 2-2h9' }], 14)
-          )
-        : null
-    );
+    const userCopyBtn = msg.text
+      ? el(
+          'button',
+          {
+            type: 'button',
+            class: 'msg-action-btn',
+            'aria-label': s.actionCopy,
+            title: s.actionCopy,
+          },
+          svg('0 0 24 24', [{ tag: 'rect', x: 9, y: 9, width: 11, height: 11, rx: 2 }, { d: 'M5 15V6a2 2 0 0 1 2-2h9' }], 14)
+        )
+      : null;
+    if (userCopyBtn) {
+      const swap = makeCopySwapHandler(userCopyBtn, () => msg.text, s.toastCopied);
+      userCopyBtn.addEventListener('click', (e) => {
+        revealUserActions(wrap);
+        swap(e);
+      });
+    }
+    const actions = el('div', { class: 'msg-actions msg-actions-user' }, userCopyBtn);
 
     if (bubble) {
       bubble.addEventListener('click', () => {
@@ -407,14 +425,9 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
           'button',
           {
             type: 'button',
-            class: 'msg-action-btn',
+            class: 'msg-action-btn msg-copy-btn',
             'aria-label': s.actionCopy,
             title: s.actionCopy,
-            onclick: async () => {
-              haptic(5);
-              const ok = await copyToClipboard(msg.text || '');
-              if (ok) showToast(s.toastMdCopied);
-            },
           },
           svg('0 0 24 24', [{ tag: 'rect', x: 9, y: 9, width: 11, height: 11, rx: 2 }, { d: 'M5 15V6a2 2 0 0 1 2-2h9' }], 14)
         ),
@@ -424,15 +437,23 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
           {
             type: 'button',
             class: 'msg-action-btn msg-soon-btn',
-            'aria-disabled': 'true',
+            'aria-haspopup': 'dialog',
+            'aria-label': s.textActionsTitle,
             title: s.soonEditTitle,
-            onclick: () => haptic(3),
+            onclick: () => {
+              haptic(5);
+              onOpenTextActions?.(msg);
+            },
           },
           svg('0 0 24 24', [{ d: 'M12 20h9' }, { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }], 14),
           el('span', { class: 'soon-pill', text: 'Soon' })
         )
       )
     );
+    const asstCopyBtn = article.querySelector('.msg-copy-btn');
+    if (asstCopyBtn) {
+      asstCopyBtn.addEventListener('click', makeCopySwapHandler(asstCopyBtn, () => msg.text || '', s.toastMdCopied));
+    }
 
     return article;
   }
@@ -484,9 +505,24 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
     syncScrollBtn();
   }
 
+  function highlightMessageByQuery(query) {
+    const q = String(query || '').trim().toLowerCase();
+    if (!q || !thread) return;
+    const match = Array.from(thread.querySelectorAll('.msg')).find((node) =>
+      (node.textContent || '').toLowerCase().includes(q)
+    );
+    if (!match) return;
+    match.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    match.classList.remove('is-search-flash');
+    void match.offsetWidth;
+    match.classList.add('is-search-flash');
+    setTimeout(() => match.classList.remove('is-search-flash'), 1700);
+  }
+
   return {
     renderChat,
     scrollToBottom,
     updateLogos,
+    highlightMessageByQuery,
   };
 }

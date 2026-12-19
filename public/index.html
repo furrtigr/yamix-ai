@@ -35,6 +35,7 @@
   <link rel="modulepreload" href="/js/ui/settings.js" />
   <link rel="modulepreload" href="/js/ui/avatar-cropper.js" />
   <link rel="modulepreload" href="/js/ui/lightbox.js" />
+  <link rel="modulepreload" href="/js/ui/text-actions.js" />
 </head>
 <body>
   <div class="app" id="app" data-view="chat">
@@ -325,7 +326,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.2.0</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.3.0</small></div>
       <div class="sidebar-head-actions">
         <button type="button" class="sidebar-search-toggle" id="sidebarGlobalSearchBtn" aria-label="Поиск по сообщениям" aria-expanded="false" title="Поиск по сообщениям">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
@@ -760,6 +761,21 @@
       </button>
     </div>
   </div>
+
+  <!-- Text Actions Bottom Sheet (pencil button on assistant replies) -->
+  <div class="sheet-backdrop" id="textActionsBackdrop" hidden></div>
+  <section class="sheet text-actions-sheet" id="textActionsSheet" role="dialog" aria-modal="true" aria-labelledby="textActionsTitle" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="text-actions-head">
+      <svg class="text-actions-sparkle" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z" />
+        <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" />
+      </svg>
+      <strong class="text-actions-title" id="textActionsTitle" data-i18n="textActionsTitle">Что сделать с текстом?</strong>
+      <span class="soon-pill">Soon</span>
+    </div>
+    <div class="text-actions-list" id="textActionsList" role="menu"></div>
+  </section>
 
   <!-- Subtle toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

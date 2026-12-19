@@ -2,6 +2,7 @@
 // Builds native DOM nodes only (NEVER uses innerHTML on markdown text).
 
 import { el, svg, copyToClipboard, sanitizeUrl, haptic, showToast } from './dom.js';
+import { getStrings } from './i18n.js';
 
 function appendInline(parent, text) {
   // Tokenize inline code, bold, italic, strike, links in one clean pass
@@ -54,33 +55,47 @@ function appendInline(parent, text) {
 }
 
 function buildCodeBlock(lang, code) {
+  const s = getStrings(document.documentElement.lang);
   const cleanLang = (lang || 'text').trim().toLowerCase().replace(/[^a-z0-9_+#.-]/g, '').slice(0, 20) || 'text';
-  const copyLabel = el('span', { text: 'Копировать' });
+  const copyLabel = el('span', { text: s.codeCopy });
+  const copyIcon = svg('0 0 24 24', [
+    { tag: 'rect', x: 9, y: 9, width: 11, height: 11, rx: 2 },
+    { d: 'M5 15V6a2 2 0 0 1 2-2h9' },
+  ], 14);
+  const checkIcon = svg('0 0 24 24', [
+    { d: 'M20 6 9 17l-5-5' },
+  ], 14);
+  let activeIcon = copyIcon;
   const copyBtn = el(
     'button',
     {
       type: 'button',
       class: 'code-copy-btn',
-      'aria-label': 'Копировать код',
+      'aria-label': s.codeCopy,
       onclick: async () => {
         haptic(6);
         const ok = await copyToClipboard(code);
         if (ok) {
-          copyLabel.textContent = 'Скопировано';
+          copyLabel.textContent = s.codeCopied;
           copyBtn.classList.add('is-copied');
+          if (activeIcon !== checkIcon) {
+            copyBtn.replaceChild(checkIcon, activeIcon);
+            activeIcon = checkIcon;
+          }
           setTimeout(() => {
-            copyLabel.textContent = 'Копировать';
+            copyLabel.textContent = s.codeCopy;
             copyBtn.classList.remove('is-copied');
-          }, 1600);
+            if (activeIcon !== copyIcon) {
+              copyBtn.replaceChild(copyIcon, activeIcon);
+              activeIcon = copyIcon;
+            }
+          }, 1500);
         } else {
-          showToast('Не удалось скопировать');
+          showToast(s.codeCopyFailed);
         }
       },
     },
-    svg('0 0 24 24', [
-      { tag: 'rect', x: 9, y: 9, width: 11, height: 11, rx: 2 },
-      { d: 'M5 15V6a2 2 0 0 1 2-2h9' },
-    ], 14),
+    copyIcon,
     copyLabel
   );
 
@@ -91,7 +106,7 @@ function buildCodeBlock(lang, code) {
     el(
       'div',
       { class: 'md-code-head' },
-      el('span', { class: 'md-code-lang', text: `${cleanLang}${lineCount > 1 ? ` · ${lineCount} стр.` : ''}` }),
+      el('span', { class: 'md-code-lang', text: `${cleanLang}${lineCount > 1 ? ` · ${lineCount} ${s.codeLinesUnit}` : ''}` }),
       copyBtn
     ),
     el('pre', { class: 'md-pre' }, el('code', { text: code }))

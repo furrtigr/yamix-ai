@@ -2,6 +2,7 @@
 
 import { $, el, svg, formatBytes, downloadTextFile, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { savingsPercent } from '../utils/media.js';
+import { attachSheetSwipeDismiss } from './text-actions.js';
 import {
   DEV_TAG,
   extractSingleEmoji,
@@ -760,14 +761,21 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     }
     clearArmed = false;
     clearTimeout(clearTimer);
-    clearBtn.textContent = 'Очистить чаты';
+    clearBtn.textContent = getStrings(store.getPrefs().lang).clearChatsBtn;
     clearBtn.classList.remove('is-armed');
     haptic(12);
     await store.clearAllChats();
     syncUI();
-    showToast('Локальная история очищена');
+    showToast(getStrings(store.getPrefs().lang).chatsCleared);
     onAfterClear?.();
   });
+
+  // Swipe down by top handle bar or header to dismiss settings sheet smoothly.
+  attachSheetSwipeDismiss(
+    modal,
+    [modal?.querySelector('.sheet-handle'), modal?.querySelector('.settings-head')],
+    () => setOpen(false)
+  );
 
   buildEmojiGrid();
   buildToneMenu();

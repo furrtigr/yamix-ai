@@ -1,6 +1,7 @@
 // Yamix AI — Shared confirm / prompt dialog (one DOM node, reused everywhere)
 
 import { haptic, setAnimatedVisibility } from './dom.js';
+import { getStrings } from './i18n.js';
 
 let box, titleEl, textEl, field, label, input, error, okBtn, cancelBtn, closeBtn;
 let pending = null;
@@ -102,13 +103,17 @@ function show({ title, text, okLabel, danger, prompt, value = '', labelText = ''
 }
 
 // Destructive confirmation (e.g. permanent delete)
-export function askConfirm({ title, text, okLabel = 'Удалить', onConfirm }) {
-  if (show({ title, text, okLabel, danger: true })) pending = { kind: 'confirm', onConfirm };
+export function askConfirm({ title, text, okLabel, onConfirm }) {
+  const s = getStrings(document.documentElement.lang);
+  if (show({ title, text, okLabel: okLabel || s.dialogDefaultDelete, danger: true })) {
+    pending = { kind: 'confirm', onConfirm };
+  }
 }
 
 // Text input (e.g. rename)
-export function askPrompt({ title, text, value = '', labelText = 'Название', okLabel = 'Сохранить', onSubmit }) {
-  if (show({ title, text, okLabel, danger: false, prompt: true, value, labelText })) {
+export function askPrompt({ title, text, value = '', labelText, okLabel, onSubmit }) {
+  const s = getStrings(document.documentElement.lang);
+  if (show({ title, text, okLabel: okLabel || s.dialogDefaultOk, danger: false, prompt: true, value, labelText: labelText || s.dialogDefaultLabel })) {
     pending = { kind: 'prompt', onSubmit };
   }
 }

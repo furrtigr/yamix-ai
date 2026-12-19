@@ -2,6 +2,7 @@
 
 import { $, el, svg, formatBytes, copyToClipboard, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { savingsPercent } from '../utils/media.js';
+import { getStrings } from '../utils/i18n.js';
 
 function triggerDownload(url, name) {
   const a = document.createElement('a');
@@ -100,8 +101,12 @@ export function createLightbox() {
     actionBtn.hidden = true;
     bodyEl.textContent = '';
 
+    const s = getStrings(document.documentElement.lang);
     const url = resolveUrl(item);
-    titleEl.textContent = item.name || 'Файл';
+    titleEl.textContent = item.name || s.lbFile;
+    closeBtn?.setAttribute('aria-label', s.lbCloseAria);
+    prevBtn?.setAttribute('aria-label', s.lbPrevAria);
+    nextBtn?.setAttribute('aria-label', s.lbNextAria);
 
     if (item.kind === 'image' && url) {
       const parts = [];
@@ -119,11 +124,11 @@ export function createLightbox() {
       const img = el('img', {
         class: 'lightbox-img',
         src: url,
-        alt: item.name || 'Изображение',
+        alt: item.name || s.lbImage,
       });
       bodyEl.appendChild(img);
 
-      actionBtn.textContent = 'Скачать';
+      actionBtn.textContent = s.actionDownload;
       actionBtn.hidden = false;
       activeDownload = () => triggerDownload(url, item.name || 'yamix-image');
     } else if (item.kind === 'audio' && url) {
@@ -135,18 +140,18 @@ export function createLightbox() {
           { d: 'M11 5 6 9H3v6h3l5 4z' },
           { d: 'M15.5 8.5a5 5 0 0 1 0 7' },
         ], 36),
-        el('strong', { text: item.name || 'Аудио' }),
+        el('strong', { text: item.name || s.lbAudio }),
         el('audio', { controls: true, preload: 'metadata', src: url, class: 'lightbox-audio' })
       );
       bodyEl.appendChild(wrap);
-      actionBtn.textContent = 'Скачать';
+      actionBtn.textContent = s.actionDownload;
       actionBtn.hidden = false;
       activeDownload = () => triggerDownload(url, item.name || 'yamix-audio');
     } else if (isPdfItem(item) && url) {
       metaEl.textContent = ['PDF', formatBytes(item.size || 0)].filter(Boolean).join(' · ');
       const frame = el('iframe', { class: 'lightbox-pdf', src: url, title: item.name || 'PDF' });
       bodyEl.appendChild(frame);
-      actionBtn.textContent = 'Скачать';
+      actionBtn.textContent = s.actionDownload;
       actionBtn.hidden = false;
       activeDownload = () => triggerDownload(url, item.name || 'document.pdf');
     } else if (item.textSnippet !== null && item.textSnippet !== undefined) {
@@ -154,7 +159,7 @@ export function createLightbox() {
       const lines = text.split('\n');
       metaEl.textContent = [
         formatBytes(item.size || 0),
-        item.truncated ? 'Первые 24 КБ' : `${lines.length} стр.`,
+        item.truncated ? s.lightboxFirst24 : `${lines.length} ${s.codeLinesUnit}`,
       ].filter(Boolean).join(' · ');
 
       const codeBox = el('div', { class: 'lightbox-code-lines' });
@@ -170,19 +175,19 @@ export function createLightbox() {
       });
       bodyEl.appendChild(el('pre', { class: 'lightbox-pre is-numbered' }, codeBox));
 
-      copyBtn.textContent = 'Копировать';
+      copyBtn.textContent = s.lbCopy;
       copyBtn.hidden = false;
       activeCopy = async () => {
         const ok = await copyToClipboard(text);
-        showToast(ok ? 'Содержимое скопировано' : 'Не удалось скопировать');
+        showToast(ok ? s.lbCopied : s.codeCopyFailed);
       };
       if (url) {
-        actionBtn.textContent = 'Скачать';
+        actionBtn.textContent = s.actionDownload;
         actionBtn.hidden = false;
         activeDownload = () => triggerDownload(url, item.name || 'yamix-file.txt');
       }
     } else {
-      metaEl.textContent = [item.mimeType || 'Файл', formatBytes(item.size || 0)].filter(Boolean).join(' · ');
+      metaEl.textContent = [item.mimeType || s.lbFile, formatBytes(item.size || 0)].filter(Boolean).join(' · ');
       const card = el(
         'div',
         { class: 'lightbox-file-card' },
@@ -190,13 +195,13 @@ export function createLightbox() {
           { d: 'M14 3.5H7.5A2.5 2.5 0 0 0 5 6v12a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18V8.5z' },
           { d: 'M14 3.5V8.5H19' },
         ], 40),
-        el('strong', { text: item.name || 'Файл' }),
+        el('strong', { text: item.name || s.lbFile }),
         el('span', { text: `${item.mimeType || 'application/octet-stream'} · ${formatBytes(item.size || 0)}` }),
-        !url ? el('small', { text: 'Предпросмотр недоступен — файл не сохранён локально.' }) : null
+        !url ? el('small', { text: s.lightboxNoPreview }) : null
       );
       bodyEl.appendChild(card);
       if (url) {
-        actionBtn.textContent = 'Скачать';
+        actionBtn.textContent = s.actionDownload;
         actionBtn.hidden = false;
         activeDownload = () => triggerDownload(url, item.name || 'yamix-file');
       }

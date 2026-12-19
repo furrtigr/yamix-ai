@@ -14,6 +14,37 @@ const DRAFTS_KEY = 'yamix_drafts_v1';
 const DRAFT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // drafts live 30 days
 const DRAFT_MAX_CHARS = 8000; // mirrors the gateway per-message cap
 
+const TITLE_FILLERS = new Set([
+  'привет', 'здравствуй', 'здравствуйте', 'слушай', 'скажи', 'подскажи', 'помоги',
+  'пожалуйста', 'можешь', 'расскажи', 'напиши', 'сделай', 'объясни', 'дай', 'нужно',
+  'хочу', 'мне', 'я', 'как', 'что', 'hi', 'hello', 'hey', 'please', 'can', 'could',
+  'you', 'tell', 'me', 'help', 'write', 'make', 'explain',
+]);
+
+export function buildSmartTitle(raw) {
+  let clean = String(raw || '')
+    .replace(/```[\s\S]*?```/g, ' code ')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/[`*_~#>]+/g, ' ')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!clean) return 'New chat';
+
+  // Take first sentence/clause when concise
+  const firstClause = clean.split(/(?<=[.!?])\s+|\n/)[0] || clean;
+  const words = firstClause.replace(/[«»"'.,!?;:()[\]{}]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  let start = 0;
+  while (start < words.length - 2 && TITLE_FILLERS.has(words[start].toLowerCase())) {
+    start++;
+  }
+  const picked = words.slice(start, start + 5);
+  let title = (picked.length ? picked : words.slice(0, 5)).join(' ').trim();
+  if (!title) return clampText(clean, 36);
+  title = title.charAt(0).toUpperCase() + title.slice(1);
+  return clampText(title, 38);
+}
+
 const DEFAULT_PREFS = {
   theme: 'graphite',
   lang: 'ru',
@@ -343,11 +374,11 @@ export function createStore() {
     if (!chat) return null;
     chat.messages.push(message);
     chat.updatedAt = Date.now();
-    // Auto-title from first user message
+    // Auto-title from first user message (smart short 3-5 word summary, zero API cost)
     const userMsgs = chat.messages.filter((m) => m.role === 'user');
     if (userMsgs.length === 1 && message.role === 'user') {
-      const source = message.text || message.attachments?.[0]?.name || 'Новый чат';
-      chat.title = clampText(source, 46);
+      const source = message.text || message.attachments?.[0]?.name || 'New chat';
+      chat.title = buildSmartTitle(source);
     }
     await saveChat(chat);
     emit('messages');

@@ -1,6 +1,7 @@
 // Yamix AI — Safe, Zero-Dep In-Chat Word Search (DOM TextNode highlighter, zero innerHTML)
 
 import { $, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
+import { getStrings } from '../utils/i18n.js';
 
 const SKIP_SELECTOR = '.msg-actions, .code-copy-btn, .msg-time, .msg-head-badge, script, style, button';
 
@@ -136,10 +137,11 @@ export function createChatSearch({ getHasMessages, onEnsureChatView }) {
     triggerBtn?.setAttribute('aria-expanded', String(open));
     if (open) {
       onEnsureChatView?.();
+      const s = getStrings(document.documentElement.lang);
       if (!getHasMessages?.()) {
-        input.placeholder = 'В этом чате пока нет сообщений…';
+        input.placeholder = s.searchEmptyPlaceholder;
       } else {
-        input.placeholder = 'Найти слово в чате…';
+        input.placeholder = s.searchPlaceholder;
       }
       requestAnimationFrame(() => {
         if (open && token === openToken) input.focus();
@@ -155,7 +157,7 @@ export function createChatSearch({ getHasMessages, onEnsureChatView }) {
   triggerBtn?.addEventListener('click', () => {
     haptic(6);
     if (!getHasMessages?.() && !open) {
-      showToast('Чат пока пуст — введите сообщение, чтобы начать поиск.');
+      showToast(getStrings(document.documentElement.lang).searchEmptyToast);
     }
     setOpen(!open);
   });

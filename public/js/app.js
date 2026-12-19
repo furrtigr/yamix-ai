@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.2.0)
+// Yamix AI — Thin Orchestrator (UI v1.3.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.2.0';
+window.__YAMIX_UI__ = 'yamix-ui-v1.3.0';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -8,6 +8,7 @@ import { createStore } from './store.js';
 import { askConfirm, askPrompt } from './utils/dialog.js';
 import { createVoiceController, stopSpeaking } from './voice.js';
 import { createLightbox } from './ui/lightbox.js';
+import { createTextActionsSheet } from './ui/text-actions.js';
 import { createComposer } from './ui/composer.js';
 import { createThread } from './ui/thread.js';
 import { createChatSearch } from './ui/search.js';
@@ -333,29 +334,28 @@ function wait(ms, signal) {
   });
 }
 
-// Human, Russian-first failure text: never leak raw "Failed to fetch" / HTTP codes.
 function describeFailure(err) {
-  if (err?.code === 'unsupported_image') {
-    return 'Поддерживаются только JPEG, PNG или WebP изображения в пределах лимита размера.';
-  }
-  if (err?.code === 'too_large') {
-    return 'Вложение слишком большое. Уменьшите его размер и повторите запрос.';
-  }
+  const s = getStrings(store.getPrefs().lang);
+  if (err?.code === 'unsupported_image') return s.errImageType;
+  if (err?.code === 'too_large') return s.errTooLarge;
   const raw = String(err?.message || err || '').slice(0, 200).trim();
-  if (/[А-Яа-яЁё]/.test(raw)) return raw; // gateway errors are already human
-  if (/failed to fetch|networkerror|load failed|fetch failed/i.test(raw)) {
-    return 'Нет связи с сервером. Проверьте соединение и повторите запрос.';
-  }
-  if (/^HTTP 429$/.test(raw)) {
-    return 'Слишком много запросов. Подождите немного и повторите запрос.';
-  }
-  if (/^HTTP 5\d\d$/.test(raw)) {
-    return 'Сервис временно недоступен. Повторите запрос через минуту.';
-  }
-  if (/^HTTP 4\d\d$/.test(raw)) {
-    return 'Запрос отклонён провайдером. Повторите его позже.';
-  }
-  return 'Не удалось получить ответ. Повторите запрос.';
+  if (/[А-Яа-яЁё]/.test(raw) && store.getPrefs().lang === 'ru') return raw;
+  if (/failed to fetch|networkerror|load failed|fetch failed/i.test(raw)) return s.errNetwork;
+  if (/^HTTP 429$/.test(raw)) return s.errRateLimit;
+  if (/^HTTP 5\d\d$/.test(raw)) return s.errUnavailable;
+  if (/^HTTP 4\d\d$/.test(raw)) return s.errRejected;
+  return s.errGeneric;
+}
+
+async function transcribeAudioBlob(blob, mimeType) {
+  const form = new FormData();
+  const ext = (mimeType || '').includes('mp4') ? 'm4a' : (mimeType || '').includes('ogg') ? 'ogg' : 'webm';
+  form.append('audio', blob, `voice.${ext}`);
+  form.append('language', store.getPrefs().lang === 'en' ? 'en' : 'ru');
+  const res = await fetch('/api/transcribe', { method: 'POST', body: form });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  return String(data?.text || '').trim();
 }
 
 // Shared generation path for a fresh send and for "Повторить" after a failure.
@@ -471,7 +471,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
       assistantMsg.durationMs = Date.now() - startedAt;
       assistantMsg.provider = finalMeta?.provider || '';
     } else if (answer.trim()) {
-      assistantMsg.text = `${answer.trim()}\n\n_Соединение прервано. Отправьте запрос ещё раз, чтобы продолжить._`;
+      assistantMsg.text = `${answer.trim()}\n\n${getStrings(store.getPrefs().lang).streamInterrupted}`;
       assistantMsg.tokens = estimateTokens(assistantMsg.text);
       assistantMsg.meta.error = true;
     } else {
@@ -487,7 +487,7 @@ async function generateForUser(chat, userMsg, storedAttachments) {
       assistantMsg.meta.error = true;
       await store.updateMessage(chat.id, assistantMsg.id, assistantMsg);
     } else if (assistantMsg.text.trim()) {
-      assistantMsg.text = `${assistantMsg.text}\n\n_Генерация остановлена._`;
+      assistantMsg.text = `${assistantMsg.text}\n\n${getStrings(store.getPrefs().lang).streamStopped}`;
       await store.updateMessage(chat.id, assistantMsg.id, assistantMsg);
     } else {
       await store.deleteMessageFrom(chat.id, assistantMsg.id);
@@ -507,7 +507,8 @@ async function generateForUser(chat, userMsg, storedAttachments) {
 // Save the user's message locally, then run the shared generation path.
 async function handleSend({ text, attachments }) {
   haptic(10);
-  const chat = await store.ensureActiveChat(text || attachments[0]?.name || 'Новый чат');
+  const s = getStrings(store.getPrefs().lang);
+  const chat = await store.ensureActiveChat(text || attachments[0]?.name || s.newChatTitle);
   composer.setDraftContext(chat.id); // a real chat now owns the draft context
   let mediaTokens = 0;
   const storedAttachments = [];
@@ -523,7 +524,7 @@ async function handleSend({ text, attachments }) {
   }
 
   if (storedAttachments.some((a) => a.kind === 'audio')) {
-    showToast('Аудиозапись сохранена; распознавание аудио пока недоступно');
+    showToast(getStrings(store.getPrefs().lang).audioSavedToast);
   }
 
   const userMsg = {
@@ -598,13 +599,12 @@ const settings = createSettings({
   },
 });
 
+const textActionsSheet = createTextActionsSheet({ store });
+
 const thread = createThread({
   store,
   lightbox,
-  onEditUser: (text) => {
-    composer.setValue(text, true);
-    showToast('Текст возвращён в поле ввода');
-  },
+  onOpenTextActions: (msg) => textActionsSheet.openFor(msg),
   onRetry: retryFailed,
   onDeleteMessage: async (msgId) => {
     const cid = store.getActiveChatId();
@@ -627,7 +627,10 @@ const sidebar = createSidebar({
     await thread.renderChat(store.getChat(chatId));
     syncHeaderAndHero();
     if (query) {
-      requestAnimationFrame(() => chatSearch.openWithQuery(query));
+      requestAnimationFrame(() => {
+        thread.highlightMessageByQuery(query);
+        chatSearch.openWithQuery(query);
+      });
     }
   },
   onNewChat: () => startNewChat(),
@@ -673,8 +676,24 @@ const voice = createVoiceController({
       composer.focus();
     }
   },
-  onAudioClip({ blob, mimeType, durationSec, autoSend }) {
-    composer.addAudioClip(blob, mimeType, durationSec, autoSend);
+  async onAudioClip({ blob, mimeType, durationSec, autoSend }) {
+    const s = getStrings(store.getPrefs().lang);
+    showToast(s.voiceTranscribing);
+    try {
+      const transcript = await transcribeAudioBlob(blob, mimeType);
+      if (transcript) {
+        const current = composer.getValue().trim();
+        const combined = current ? `${current} ${transcript}` : transcript;
+        composer.setValue(combined, true);
+        showToast(s.voiceTranscribed);
+        if (autoSend) composer.sendNow();
+        return;
+      }
+      showToast(s.voiceNoSpeech);
+    } catch {
+      showToast(s.voiceTranscribeFailed);
+      composer.addAudioClip(blob, mimeType, durationSec, autoSend);
+    }
   },
   onHint: (text) => composer.setHint(text),
   onToast: (t) => showToast(t),
@@ -701,13 +720,14 @@ const voice = createVoiceController({
       });
     }
 
+    const vs = getStrings(store.getPrefs().lang);
     const stateLabel = paused
-      ? 'Пауза'
+      ? vs.voicePaused
       : isFallback
-      ? 'Аудиоклип'
+      ? vs.voiceAudioClip
       : isSpeaking
-      ? 'Говорите…'
-      : message || 'Слушаю…';
+      ? vs.voiceSpeaking
+      : message || vs.voiceListening;
 
     if (els.voiceStatusText) els.voiceStatusText.textContent = stateLabel;
     if (els.voiceStatusDot) {
@@ -715,7 +735,7 @@ const voice = createVoiceController({
       els.voiceStatusDot.classList.toggle('is-paused', active && paused);
     }
     els.voicePauseBtn.classList.toggle('is-paused', paused);
-    els.voicePauseBtn.setAttribute('aria-label', paused ? 'Продолжить' : 'Пауза');
+    els.voicePauseBtn.setAttribute('aria-label', paused ? vs.voiceResume : vs.voicePaused);
   },
 });
 
@@ -767,10 +787,10 @@ document.addEventListener('focusout', () => setTimeout(scheduleViewportUpdate, 8
 // Network state: no top-bar indicator anymore. Offline work is silent by design
 // (local chats + SW cache); only a meaningful transition pops a subtle toast.
 window.addEventListener('offline', () => {
-  showToast('Нет сети — чаты сохраняются локально');
+  showToast(getStrings(store.getPrefs().lang).offlineSavedToast);
 });
 window.addEventListener('online', () => {
-  showToast('Соединение восстановлено');
+  showToast(store.getPrefs().lang === 'en' ? 'Connection restored' : 'Соединение восстановлено');
 });
 
 document.addEventListener('visibilitychange', handleGreetingVisibility);
@@ -785,6 +805,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (lightbox.isOpen()) lightbox.close();
+    else if (textActionsSheet.isOpen()) textActionsSheet.close();
     else if (voice.isActive()) voice.stop({ action: 'cancel' });
     else if (settings.isCropperOpen()) settings.closeCropper();
     else if (settings.isOpen()) settings.setOpen(false);

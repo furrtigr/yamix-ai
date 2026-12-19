@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.2.0)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.3.0)
  * Graphite — единственная тема.
  */
 
@@ -5081,4 +5081,98 @@ button:active:not(:disabled) {
   .customize-name-label { min-width: 86px; font-size: 14.5px; }
   .msg-media-chip { max-width: 76vw; }
   .history-title { font-size: 14.5px; }
+}
+
+/* UI v1.3.0: Text Actions bottom sheet, Copy->Check feedback, search flash, sticky code head */
+.text-actions-sheet {
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  background: #171614;
+}
+.text-actions-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 18px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  touch-action: none;
+}
+.text-actions-sparkle {
+  color: rgba(138, 162, 255, 0.92);
+  flex-shrink: 0;
+}
+.text-actions-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  letter-spacing: -0.01em;
+}
+.text-actions-list {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 18px 0;
+}
+.text-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 13px 2px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 450;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 120ms ease, color 120ms ease;
+}
+.text-action-row:last-child { border-bottom: 0; }
+.text-action-row svg {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.text-action-row:active { opacity: 0.65; }
+.text-action-label { flex: 1; min-width: 0; }
+
+/* Copy icon check state */
+.msg-action-btn.is-copied,
+.code-copy-btn.is-copied {
+  color: #b7e4c7;
+}
+
+/* Search jump highlight */
+.msg.is-search-flash {
+  animation: yamix-search-flash 1.6s cubic-bezier(.22, 1, .36, 1) both;
+  border-radius: 14px;
+}
+@keyframes yamix-search-flash {
+  0% { background-color: rgba(255, 255, 255, 0.14); }
+  100% { background-color: transparent; }
+}
+
+/* Sticky code block header + horizontal scroll tables */
+.md-code-block { overflow: clip; }
+.md-code-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.md-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Handle touch target for effortless swipe-to-dismiss */
+.sheet-handle {
+  touch-action: none;
+  cursor: grab;
+}
+.settings-head {
+  touch-action: none;
 }

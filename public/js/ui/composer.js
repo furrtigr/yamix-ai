@@ -3,6 +3,7 @@
 import { $, el, svg, uid, formatBytes, estimateTokens, haptic, setAnimatedVisibility, showToast } from '../utils/dom.js';
 import { processImageFile, readTextSnippet, savingsPercent } from '../utils/media.js';
 import { formatDuration } from '../voice.js';
+import { getStrings } from '../utils/i18n.js';
 
 export function createComposer({
   store,
@@ -93,7 +94,8 @@ export function createComposer({
         else if (a.textSnippet) mediaTok += Math.min(2500, estimateTokens(a.textSnippet));
         else mediaTok += 80;
       }
-      chips.push(el('span', { class: 'meta-pill meta-pill-muted', text: `Оценка ввода · ~${tok + mediaTok} ток.` }));
+      const s = getStrings(store.getPrefs().lang);
+      chips.push(el('span', { class: 'meta-pill meta-pill-muted', text: `${s.composerTokensEst} · ~${tok + mediaTok} ${s.composerTokensUnit}` }));
     }
 
     if (!chips.length) {
