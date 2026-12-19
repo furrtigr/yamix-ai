@@ -1429,9 +1429,9 @@ function buildJsSandboxDoc(rawCode) {
     body{margin:0;padding:16px;background:#0e0e0f;color:#e5e7eb;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
     .line{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.06)}
     .warn{color:#f59e0b}.err{color:#f87171}.muted{color:#9ca3af}
-  </style></head><body><div id="out"><div class="muted">Running in isolated sandbox…</div></div><script>
+  </style></head><body><main><div class="muted">Running in isolated sandbox…</div></main><script>
     (function(){
-      var out=document.getElementById('out');out.textContent='';
+      var out=document.body.firstElementChild;out.textContent='';
       function fmt(v){try{if(typeof v==='string')return v;return JSON.stringify(v,null,2)}catch(e){return String(v)}}
       function push(cls,args){var d=document.createElement('div');d.className='line '+cls;d.textContent=Array.prototype.slice.call(args).map(fmt).join(' ');out.appendChild(d)}
       console.log=function(){push('',arguments)};
