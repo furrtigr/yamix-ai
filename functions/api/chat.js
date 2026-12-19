@@ -55,7 +55,7 @@ function cleanProfileText(value, maxLen) {
 function buildSystemPrompt(personality) {
   if (!personality || typeof personality !== 'object') return SYSTEM_PROMPT;
   const extras = [];
-  const name = cleanProfileText(personality.name, 40);
+  const name = cleanProfileText(personality.name, 20);
   if (name) extras.push(`Имя собеседника: «${name}». Обращайся по этому имени, когда это уместно.`);
 
   const about = cleanProfileText(personality.about, 500);

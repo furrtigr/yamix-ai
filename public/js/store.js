@@ -37,7 +37,7 @@ function loadPrefs() {
       ...DEFAULT_PREFS,
       ...parsed,
       lang: normalizeLang(parsed?.lang),
-      displayName: typeof parsed?.displayName === 'string' ? parsed.displayName.slice(0, 40) : '',
+      displayName: typeof parsed?.displayName === 'string' ? parsed.displayName.slice(0, 20) : '',
       about: typeof parsed?.about === 'string' ? parsed.about.slice(0, 500) : '',
       personality: normalizePersonality(parsed?.personality),
     };

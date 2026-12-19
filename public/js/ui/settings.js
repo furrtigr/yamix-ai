@@ -696,7 +696,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   scrollToggle?.addEventListener('change', (e) => store.updatePrefs({ autoScroll: e.target.checked }));
 
   displayNameInput?.addEventListener('input', () => {
-    store.updatePrefs({ displayName: displayNameInput.value.replace(/^\s+/, '').slice(0, 40) });
+    store.updatePrefs({ displayName: displayNameInput.value.replace(/^\s+/, '').slice(0, 20) });
   });
 
   userAboutInput?.addEventListener('input', () => {

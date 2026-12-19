@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.1.4)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.1.5)
  * Graphite — единственная тема.
  */
 
@@ -134,11 +134,16 @@ button {
 }
 
 button:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
 summary:focus-visible {
   outline: 1.5px solid var(--border-focus);
   outline-offset: 2px;
+}
+
+input:focus-visible,
+input:focus,
+textarea:focus-visible,
+textarea:focus {
+  outline: none;
 }
 
 .composer-input:focus-visible,
@@ -1387,7 +1392,7 @@ mark.chat-hit.is-current {
 }
 
 .composer.is-dragover {
-  border-color: var(--accent);
+  border-color: var(--border-focus);
 }
 
 /* Recording state: compact dictation bar above the live input, controls hidden */
@@ -2880,7 +2885,7 @@ mark.chat-hit.is-current {
   color: var(--text);
   font-size: 16px;
 }
-.confirm-input:focus { outline: none; border-color: var(--accent); box-shadow: none; }
+.confirm-input:focus { outline: none; border-color: var(--border-strong); box-shadow: none; }
 .confirm-input.is-invalid { border-color: var(--danger); }
 .confirm-error {
   display: block;
@@ -3058,12 +3063,14 @@ mark.chat-hit.is-current {
 }
 
 button:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
 summary:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 68%, transparent);
-  outline-offset: 3px;
+  outline: 1.5px solid rgba(255, 255, 255, 0.28);
+  outline-offset: 2px;
   transition: outline-offset 160ms var(--motion-snap), outline-color 160ms var(--motion-snap);
+}
+input:focus-visible,
+textarea:focus-visible {
+  outline: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -3116,7 +3123,7 @@ button:active:not(:disabled) {
     transform 260ms var(--motion-spring);
 }
 .composer:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--border-strong));
+  border-color: var(--border-strong);
   box-shadow: none;
 }
 .composer[data-expanded="true"] {
@@ -3534,7 +3541,8 @@ button:active:not(:disabled) {
   transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
 }
 .confirm-input:focus {
-  border-color: var(--accent);
+  outline: none;
+  border-color: var(--border-strong);
   box-shadow: none;
 }
 .confirm-error {
@@ -4600,7 +4608,11 @@ button:active:not(:disabled) {
   font-weight: 500;
   color: #f5f4f1;
 }
-.customize-name-input::placeholder,
+.customize-name-input::placeholder {
+  color: rgba(245, 244, 241, 0.24);
+  font-size: 13.5px;
+  font-weight: 400;
+}
 .customize-about-input::placeholder {
   color: rgba(245, 244, 241, 0.34);
   font-weight: 400;
