@@ -451,7 +451,7 @@ test('v2.1.0 wires 3-tab Model Picker (Text, Code, Image), /api/image, UnoRouter
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">2\.1\.0</);
+  assert.match(html, /id="appVersion">2\.2\.0</);
 
   const pickerSrc = fs.readFileSync('public/js/ui/model-picker.js', 'utf8');
   assert.match(pickerSrc, /attachSheetSwipeDismiss/);

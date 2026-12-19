@@ -12,6 +12,18 @@ function createBrandBadge(brand) {
     wrap.textContent = 'M';
     return wrap;
   }
+  if (brand === 'anthropic') {
+    wrap.appendChild(
+      svg('0 0 24 24', [
+        { d: 'M12 4v16M5.1 8l13.8 8M18.9 8 5.1 16' },
+      ], 18)
+    );
+    return wrap;
+  }
+  if (brand === 'glm') {
+    wrap.appendChild(el('span', { class: 'brand-glyph', text: 'G' }));
+    return wrap;
+  }
   if (brand === 'google') {
     const ns = 'http://www.w3.org/2000/svg';
     const icon = document.createElementNS(ns, 'svg');

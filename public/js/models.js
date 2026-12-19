@@ -10,13 +10,16 @@ export const MODEL_TABS = [
 export const MODEL_CATALOG = {
   text: [
     { id: 'auto', name: 'Max', brand: 'max', router: true, caps: [] },
+    { id: 'unorouter:claude-haiku-5-5:free', name: 'claude-haiku-5-5', brand: 'anthropic', caps: [] },
     { id: 'gemini:gemini-2.5-flash', name: 'gemini-2.5-flash', brand: 'google', caps: ['vision', 'web'] },
+    { id: 'unorouter:gpt-5.6-luna:free', name: 'gpt-5.6-luna', brand: 'openai', caps: [] },
     { id: 'unorouter:gpt-4.1:free', name: 'gpt-4.1', brand: 'openai', caps: [] },
     { id: 'gemini:gemini-3-flash-preview', name: 'gemini-3-flash-preview', brand: 'google', caps: ['vision', 'web'] },
     { id: 'poll:moonshotai/kimi-k3.1-pro', name: 'kimi-k3.1-pro', brand: 'kimi', caps: ['vision', 'web'] },
     { id: 'poll:x-ai/grok-4.7', name: 'grok-4.7', brand: 'xai', caps: ['web'] },
     { id: 'unorouter:grok-4.20-non-reasoning:free', name: 'grok-4.20', brand: 'xai', caps: [] },
     { id: 'poll:deepseek/deepseek-v4.1-flash-1017', name: 'deepseek-v4.1-flash', brand: 'deepseek', caps: [] },
+    { id: 'unorouter:glm-5.3-flash:free', name: 'glm-5.3-flash', brand: 'glm', caps: [] },
     { id: 'cohere:command-a-plus-05-2026', name: 'command-a-plus', brand: 'cohere', caps: [] },
     { id: 'groq:openai/gpt-oss-120b', name: 'gpt-oss-120b', brand: 'openai', caps: [] },
     { id: 'poll:openai/gpt-5.4-mini', name: 'gpt-5.4-mini', brand: 'openai', caps: ['vision'] },
@@ -29,6 +32,8 @@ export const MODEL_CATALOG = {
   code: [
     { id: 'auto-code', name: 'Max', brand: 'max', router: true, caps: [] },
     { id: 'poll:openai/gpt-5.3-codex', name: 'gpt-5.3-codex', brand: 'openai', caps: [] },
+    { id: 'unorouter:claude-haiku-5-5:free', name: 'claude-haiku-5-5', brand: 'anthropic', caps: [] },
+    { id: 'unorouter:qwen2.5-coder-32b:free', name: 'qwen2.5-coder-32b', brand: 'qwen', caps: [] },
     { id: 'unorouter:gpt-4.1:free', name: 'gpt-4.1', brand: 'openai', caps: [] },
     { id: 'poll:deepseek/deepseek-v4.1-flash-1017', name: 'deepseek-v4.1-flash', brand: 'deepseek', caps: [] },
     { id: 'poll:moonshotai/kimi-k3.1-pro', name: 'kimi-k3.1-pro', brand: 'kimi', caps: ['vision'] },

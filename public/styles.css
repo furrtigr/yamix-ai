@@ -5351,6 +5351,13 @@ button:active:not(:disabled) {
   letter-spacing: -0.04em;
   color: #f4f3ef;
 }
+.model-brand-icon.is-anthropic {
+  color: #d97757;
+}
+.model-brand-icon.is-glm {
+  color: #60a5fa;
+  font-weight: 800;
+}
 .model-brand-icon.is-kimi .brand-dot {
   position: absolute;
   top: 3px;
