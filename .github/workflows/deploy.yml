@@ -99,7 +99,7 @@ jobs:
           const uiMarker = appSrc.match(/window\.__YAMIX_UI__ = '([^']+)'/)?.[1];
           const guardSrc = fs.readFileSync("public/js/boot-guard.js", "utf8");
           const guardVersion = guardSrc.match(/EXPECTED = '([^']+)'/)?.[1];
-          const sidebarVersion = html.match(/class="sidebar-brand"[^>]*>[\s\S]*?<small>([^<]+)<\/small>/)?.[1];
+          const sidebarVersion = html.match(/class="sidebar-brand"[^>]*>[\s\S]*?<small\b[^>]*>([^<]+)<\/small>/)?.[1];
           const displayVersion = swCacheName?.replace(/^yamix-ui-v/, "");
           if (!swCacheName || !uiMarker || !guardVersion || swCacheName !== uiMarker || swCacheName !== guardVersion || sidebarVersion !== displayVersion) {
             console.error(`Version mismatch: sw.js=${swCacheName} app.js=${uiMarker} boot-guard=${guardVersion} sidebar=${sidebarVersion}`);
