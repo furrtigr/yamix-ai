@@ -13,7 +13,7 @@ function errorText(value, fallback) {
   return fallback;
 }
 
-export async function streamChat({ messages, images = [], personality = null, model = 'auto', webSearch = false, signal, onDelta }) {
+export async function streamChat({ messages, images = [], personality = null, model = 'auto', webSearch = false, signal, onDelta, onReasoning }) {
   const body = { messages, images, model };
   if (webSearch) body.webSearch = true;
   if (personality && typeof personality === 'object') body.personality = personality;
@@ -36,8 +36,41 @@ export async function streamChat({ messages, images = [], personality = null, mo
   const decoder = new TextDecoder();
   let buffer = '';
   let full = '';
+  let fullThinking = '';
+  let inThinkTag = false;
   let meta = {};
   let sawDone = false;
+
+  const emitAnswer = (chunk) => {
+    if (!chunk) return;
+    full += chunk;
+    onDelta?.(chunk, full);
+  };
+  const emitReasoning = (chunk) => {
+    if (!chunk) return;
+    fullThinking += chunk;
+    onReasoning?.(chunk, fullThinking);
+  };
+
+  // Split inline <think>...</think> blocks out of visible text streams automatically.
+  const routeDeltaWithThinkTags = (chunk) => {
+    let rest = chunk;
+    while (rest) {
+      if (!inThinkTag) {
+        const openIdx = rest.indexOf('<think>');
+        if (openIdx === -1) { emitAnswer(rest); return; }
+        if (openIdx > 0) emitAnswer(rest.slice(0, openIdx));
+        inThinkTag = true;
+        rest = rest.slice(openIdx + 7);
+      } else {
+        const closeIdx = rest.indexOf('</think>');
+        if (closeIdx === -1) { emitReasoning(rest); return; }
+        if (closeIdx > 0) emitReasoning(rest.slice(0, closeIdx));
+        inThinkTag = false;
+        rest = rest.slice(closeIdx + 8);
+      }
+    }
+  };
 
   const handlePayload = (payload) => {
     if (!payload) return;
@@ -50,9 +83,11 @@ export async function streamChat({ messages, images = [], personality = null, mo
     if (obj.error) {
       throw streamError(errorText(obj.error, 'Ответ прерван на сервере'), obj.status || 502, obj.code || 'stream_error');
     }
+    if (typeof obj.reasoning === 'string' && obj.reasoning) {
+      emitReasoning(obj.reasoning);
+    }
     if (typeof obj.delta === 'string' && obj.delta) {
-      full += obj.delta;
-      onDelta?.(obj.delta, full);
+      routeDeltaWithThinkTags(obj.delta);
     }
     if (obj.done) {
       meta = obj;
@@ -87,7 +122,7 @@ export async function streamChat({ messages, images = [], personality = null, mo
   if (!sawDone) {
     throw streamError('Поток завершился до подтверждения ответа');
   }
-  return { ...meta, text: full };
+  return { ...meta, text: full, thinking: fullThinking };
 }
 
 export async function generateImage({ prompt, model = 'auto-image', width = 1024, height = 1024, signal }) {

@@ -1,6 +1,6 @@
 // Yamix AI — Thin Orchestrator (UI v2.0.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.79';
+window.__YAMIX_UI__ = 'yamix-ui-v1.80';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -390,13 +390,20 @@ async function generateForUser(chat, userMsg, storedAttachments) {
 
   const selectedModel = store.getPrefs().selectedModel || 'auto';
   const modelMeta = findModelById(selectedModel);
+  const isReasoningModel = /reason|think|\br1\b|\bo1\b|\bo3\b|gpt-oss|deepseek-v4|kimi-k3|qwen3\.8|qwen4/i.test(selectedModel);
+  if (isReasoningModel) {
+    assistantMsg.isThinking = true;
+    assistantMsg.thinking = '';
+    assistantMsg.thinkingMs = 0;
+  }
   const controller = new AbortController();
   generationController = controller;
   composer.setGenerating(true);
-  // Quiet typing dots while we wait for the first token (01.5 — ожидание).
+  // Show shimmering brain "Thinking..." for reasoning models, quiet dots otherwise.
   await thread.renderChat(store.getChat(chat.id));
   thread.scrollToBottom(true);
   const startedAt = Date.now();
+  let thinkingStartedAt = isReasoningModel ? startedAt : 0;
   let lastPaint = 0;
   let firstTokenAt = 0;
   let finalMeta = null;
@@ -486,15 +493,43 @@ async function generateForUser(chat, userMsg, storedAttachments) {
             about: (store.getPrefs().about || '').trim(),
           },
           signal: controller.signal,
+          onReasoning: (_rDelta, fullReasoning) => {
+            if (!thinkingStartedAt) thinkingStartedAt = Date.now();
+            assistantMsg.isThinking = true;
+            assistantMsg.thinking = fullReasoning;
+            const now = Date.now();
+            if (now - lastPaint >= 90) {
+              lastPaint = now;
+              assistantMsg.thinkingMs = now - thinkingStartedAt;
+              store.updateMessage(chat.id, assistantMsg.id, {
+                isThinking: true,
+                thinking: fullReasoning,
+                thinkingMs: assistantMsg.thinkingMs,
+              });
+              if (store.getActiveChatId() === chat.id) thread.renderChat(store.getChat(chat.id));
+            }
+          },
           onDelta: (_delta, full) => {
-            if (!firstTokenAt && _delta) firstTokenAt = Date.now();
+            if (!firstTokenAt && _delta) {
+              firstTokenAt = Date.now();
+              if (assistantMsg.isThinking) {
+                assistantMsg.isThinking = false;
+                if (thinkingStartedAt) assistantMsg.thinkingMs = firstTokenAt - thinkingStartedAt;
+              }
+            }
             answer = full;
             const now = Date.now();
             if (now - lastPaint >= 90) {
               lastPaint = now;
               assistantMsg.text = answer;
               assistantMsg.durationMs = now - startedAt;
-              store.updateMessage(chat.id, assistantMsg.id, { text: answer, durationMs: assistantMsg.durationMs });
+              store.updateMessage(chat.id, assistantMsg.id, {
+                text: answer,
+                durationMs: assistantMsg.durationMs,
+                isThinking: false,
+                thinking: assistantMsg.thinking || '',
+                thinkingMs: assistantMsg.thinkingMs || 0,
+              });
               if (store.getActiveChatId() === chat.id) thread.renderChat(store.getChat(chat.id));
             }
           },
@@ -512,6 +547,13 @@ async function generateForUser(chat, userMsg, storedAttachments) {
       }
     }
 
+    assistantMsg.isThinking = false;
+    if (finalMeta?.thinking && !assistantMsg.thinking) {
+      assistantMsg.thinking = finalMeta.thinking;
+    }
+    if (assistantMsg.thinking && !assistantMsg.thinkingMs && thinkingStartedAt) {
+      assistantMsg.thinkingMs = Math.max(1000, Date.now() - thinkingStartedAt);
+    }
     if (succeeded && answer.trim()) {
       assistantMsg.text = answer.trim();
       assistantMsg.tokens = estimateTokens(assistantMsg.text);

@@ -728,48 +728,125 @@ mark.chat-hit.is-current {
   color: var(--text-secondary);
 }
 
-/* Collapsible details for imported rich messages */
+/* v1.80 — Reasoning / Thinking UI (matches screenshots: shimmering brain, vertical rule,
+   mono body, auto-collapsed "Thought for X second(s)", brain <-> chevron toggle) */
 .trace-box {
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--chip-bg-soft);
-  overflow: hidden;
+  border: 0;
+  background: transparent;
+  margin: 2px 0 8px;
 }
 
 .trace-summary {
   list-style: none;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 12px;
-  font-size: 12.5px;
-  color: var(--text-secondary);
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #a9a9a6;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .trace-summary::-webkit-details-marker {
   display: none;
 }
 
-.trace-chevron {
-  margin-left: auto;
-  font-size: 11px;
-  transition: transform var(--dur-fast) var(--ease);
+.trace-box.is-empty .trace-summary {
+  cursor: default;
 }
 
-.trace-box[open] .trace-chevron {
-  transform: rotate(180deg);
+.trace-icon-brain,
+.trace-icon-chevron {
+  flex-shrink: 0;
+  color: #d8d6cf;
+}
+
+/* Closed -> show brain icon; Open -> swap brain icon to downward chevron */
+.trace-box:not([open]) .trace-icon-chevron {
+  display: none;
+}
+.trace-box[open]:not(.is-thinking) .trace-icon-brain {
+  display: none;
+}
+.trace-box.is-thinking .trace-icon-chevron {
+  display: none;
+}
+
+.trace-label {
+  color: #c8c6be;
+}
+
+/* White shimmer sweeping left-to-right across "Thinking..." */
+.trace-shimmer {
+  background: linear-gradient(90deg, #6e6d68 0%, #6e6d68 32%, #ffffff 50%, #6e6d68 68%, #6e6d68 100%);
+  background-size: 220% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: yamix-thinking-shimmer 1.8s linear infinite;
+}
+
+@keyframes yamix-thinking-shimmer {
+  0% { background-position: 120% 0; }
+  100% { background-position: -120% 0; }
 }
 
 .trace-body {
-  padding: 0 12px 11px;
-  border-top: 1px solid var(--border);
-  padding-top: 9px;
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--text-muted);
+  margin: 10px 0 4px 7px;
+  padding: 2px 0 2px 14px;
+  border-left: 1.5px solid rgba(255, 255, 255, 0.22);
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 13px;
+  line-height: 1.65;
+  color: #d5d3cc;
   white-space: pre-wrap;
+  word-break: break-word;
+  animation: yamix-expand-in 180ms var(--ease) both;
+}
+
+.trace-title {
+  font-weight: 700;
+  color: #eceae4;
+  margin-bottom: 8px;
+}
+
+.trace-text {
+  font-weight: 400;
+  color: #cfcdc6;
+}
+
+/* White pulsing dot shown directly under live thinking stream (Screenshot 2) */
+.trace-pulse-dot {
+  width: 9px;
+  height: 9px;
+  margin: 8px 0 4px 3px;
+  border-radius: 999px;
+  background: #f4f4f1;
+  animation: yamix-trace-pulse 1.15s ease-in-out infinite;
+}
+
+@keyframes yamix-trace-pulse {
+  0%, 100% { opacity: 0.95; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.76); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trace-shimmer,
+  .trace-pulse-dot,
+  .trace-body {
+    animation: none !important;
+  }
+  .trace-shimmer {
+    color: #e4e2dc;
+    -webkit-text-fill-color: #e4e2dc;
+    background: none;
+  }
 }
 
 .tools-row {

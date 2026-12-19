@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">1\.79</);
+  assert.match(html, /id="appVersion">1\.80</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -542,7 +542,7 @@ test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, l
   });
   assert.equal(healthRes.status, 200);
   const health = await healthRes.json();
-  assert.equal(health.version, "1.79");
+  assert.equal(health.version, "1.80");
   assert.equal(health.providers.ovhKeyless, true);
   assert.equal(health.providers.blockrunKeyless, true);
 
@@ -690,7 +690,7 @@ test("v1.75 adds provider cooldowns + live status, sandboxed HTML/SVG preview, c
     env: {},
   });
   const body = await res.json();
-  assert.equal(body.version, "1.79");
+  assert.equal(body.version, "1.80");
   assert.equal(body.providers.vaaya, undefined);
   assert.equal(body.status.vaaya, undefined);
   assert.equal(body.status.ovh, "ok");
@@ -775,4 +775,28 @@ test("v1.79 removes assistant header logo while keeping model name, and adds foo
 
   const css = fs.readFileSync("public/styles.css", "utf8");
   assert.ok(css.includes(".msg-foot-time {"));
+});
+
+test("v1.80 streams reasoning tokens & <think> tags with shimmering brain Thinking..., auto-collapse Thought for X, and brain/chevron toggle", async () => {
+  const chatSrc = fs.readFileSync("functions/api/chat.js", "utf8");
+  assert.ok(chatSrc.includes("function extractReasoning("));
+  assert.ok(chatSrc.includes("reasoning_content"));
+  assert.ok(chatSrc.includes("p.thought"));
+
+  const apiSrc = fs.readFileSync("public/js/chat-api.js", "utf8");
+  assert.ok(apiSrc.includes("routeDeltaWithThinkTags"));
+  assert.ok(apiSrc.includes("onReasoning"));
+
+  const th = fs.readFileSync("public/js/ui/thread.js", "utf8");
+  assert.ok(th.includes("Thinking..."));
+  assert.ok(th.includes("Thought for "));
+  assert.ok(th.includes("trace-icon-brain"));
+  assert.ok(th.includes("trace-icon-chevron"));
+  assert.ok(th.includes("trace-shimmer"));
+  assert.ok(th.includes("trace-pulse-dot"));
+
+  const css = fs.readFileSync("public/styles.css", "utf8");
+  assert.ok(css.includes("@keyframes yamix-thinking-shimmer"));
+  assert.ok(css.includes(".trace-box[open]:not(.is-thinking) .trace-icon-brain"));
+  assert.ok(css.includes(".trace-box:not([open]) .trace-icon-chevron"));
 });

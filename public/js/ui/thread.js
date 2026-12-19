@@ -270,20 +270,84 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
     return wrap;
   }
 
-  function renderThinkingBlock(thinkingText, defaultOpen = false) {
-    if (!thinkingText) return null;
-    const stepCount = thinkingText.split('\n').filter((l) => l.trim()).length;
+  function formatThoughtLabel(ms) {
+    const secs = Math.max(1, Math.round(Number(ms || 0) / 1000));
+    if (secs >= 60) {
+      const mins = Math.round(secs / 60);
+      return `Thought for ${mins} ${mins === 1 ? 'minute' : 'minutes'}`;
+    }
+    return `Thought for ${secs} ${secs === 1 ? 'second' : 'seconds'}`;
+  }
+
+  function brainIconSvg() {
+    return svg(
+      '0 0 24 24',
+      [
+        { d: 'M9.5 4a2.5 2.5 0 0 0-2.45 2.02A2.5 2.5 0 0 0 5 8.5c0 .58.2 1.12.53 1.54A2.5 2.5 0 0 0 5 11.5c0 .62.22 1.18.6 1.62A2.5 2.5 0 0 0 5 14.75a2.5 2.5 0 0 0 2.05 2.46A2.5 2.5 0 0 0 9.5 19.5c1.1 0 2-.71 2.34-1.7L12 17.5V5.7A2.5 2.5 0 0 0 9.5 4Z' },
+        { d: 'M14.5 4a2.5 2.5 0 0 1 2.45 2.02A2.5 2.5 0 0 1 19 8.5c0 .58-.2 1.12-.53 1.54.33.42.53.92.53 1.46 0 .62-.22 1.18-.6 1.62.38.44.6 1 .6 1.63a2.5 2.5 0 0 1-2.05 2.46A2.5 2.5 0 0 1 14.5 19.5c-1.1 0-2-.71-2.34-1.7L12 17.5V5.7A2.5 2.5 0 0 1 14.5 4Z' },
+        { d: 'M12 11.5c1.1 0 1.8-.4 2.2-1' },
+        { d: 'M12 13.5c-1.1 0-1.8-.4-2.2-1' },
+      ],
+      16,
+      'trace-icon-brain'
+    );
+  }
+
+  function chevronIconSvg() {
+    return svg(
+      '0 0 24 24',
+      [{ d: 'm6 9 6 6 6-6' }],
+      16,
+      'trace-icon-chevron'
+    );
+  }
+
+  function buildThinkingBody(thinkingText) {
+    const body = el('div', { class: 'trace-body' });
+    const raw = String(thinkingText || '').trim();
+    if (!raw) return body;
+    const blocks = raw.split(/\n{2,}/);
+    const firstLine = blocks[0].trim();
+    if (blocks.length > 1 && firstLine.length <= 96 && !firstLine.includes('. ')) {
+      body.appendChild(el('div', { class: 'trace-title', text: firstLine }));
+      body.appendChild(el('div', { class: 'trace-text', text: blocks.slice(1).join('\n\n') }));
+    } else {
+      body.appendChild(el('div', { class: 'trace-text', text: raw }));
+    }
+    return body;
+  }
+
+  function renderThinkingBlock(thinkingText, { active = false, thinkingMs = 0 } = {}) {
+    const hasText = Boolean(String(thinkingText || '').trim());
+    if (!active && !hasText) return null;
+
+    // Active thinking with no streamed reasoning text yet: pure shimmering header.
+    if (active && !hasText) {
+      return el(
+        'div',
+        { class: 'trace-box is-thinking is-empty', role: 'status', 'aria-live': 'polite' },
+        el(
+          'div',
+          { class: 'trace-summary' },
+          brainIconSvg(),
+          el('span', { class: 'trace-label trace-shimmer', text: 'Thinking...' })
+        )
+      );
+    }
+
+    // Completed (auto-collapsed) OR active with live reasoning text (expanded).
+    const labelText = active ? 'Thinking...' : formatThoughtLabel(thinkingMs);
     const details = el(
       'details',
-      { class: 'trace-box', open: defaultOpen || false },
+      { class: `trace-box${active ? ' is-thinking' : ''}`, open: active },
       el(
         'summary',
         { class: 'trace-summary' },
-        svg('0 0 24 24', [{ d: 'M12 3a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.7V17h6v-.5c0-.7.3-1.3.8-1.7A6.5 6.5 0 0 0 12 3Z' }], 14),
-        el('span', { text: `Размышления · ${stepCount} ${stepCount === 1 ? 'шаг' : stepCount < 5 ? 'шага' : 'шагов'}` }),
-        el('span', { class: 'trace-chevron', 'aria-hidden': 'true', text: '▾' })
+        brainIconSvg(),
+        chevronIconSvg(),
+        el('span', { class: `trace-label${active ? ' trace-shimmer' : ''}`, text: labelText })
       ),
-      el('div', { class: 'trace-body', text: thinkingText })
+      buildThinkingBody(thinkingText)
     );
     return details;
   }
@@ -378,16 +442,19 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
 
     const textEmpty = !String(msg.text || '').trim();
     const isError = Boolean(msg.meta?.error) && !textEmpty;
+    const showThinkingActive = Boolean(msg.isThinking) && textEmpty;
 
-    // Waiting for the first token: quiet typing dots instead of an empty bubble.
+    // Waiting for the first token: white pulsing dot when thinking, quiet 3 dots otherwise.
     const body = textEmpty
-      ? el(
-          'div',
-          { class: 'msg-pending', role: 'status', 'aria-label': 'Yamix печатает ответ' },
-          el('span'),
-          el('span'),
-          el('span')
-        )
+      ? showThinkingActive
+        ? el('div', { class: 'trace-pulse-dot', role: 'status', 'aria-label': 'Thinking' })
+        : el(
+            'div',
+            { class: 'msg-pending', role: 'status', 'aria-label': 'Yamix печатает ответ' },
+            el('span'),
+            el('span'),
+            el('span')
+          )
       : (() => {
           const box = el('div', { class: 'msg-md' });
           box.appendChild(renderMarkdown(msg.text || ''));
@@ -473,7 +540,7 @@ export function createThread({ store, lightbox, onOpenTextActions, onDeleteMessa
         el('span', { class: 'msg-head-name', text: msg.modelLabel || 'Yamix' }),
         headTail
       ),
-      textEmpty ? null : renderThinkingBlock(msg.thinking),
+      renderThinkingBlock(msg.thinking, { active: showThinkingActive, thinkingMs: msg.thinkingMs }),
       textEmpty ? null : renderToolsRow(msg.tools),
       genMedia,
       body,

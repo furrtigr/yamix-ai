@@ -274,9 +274,31 @@ function extractDelta(chunk) {
   if (chunk.type === 'content-delta' && chunk.delta?.message?.content?.text) {
     return chunk.delta.message.content.text;
   }
-  // Gemini streamGenerateContent
-  const gText = chunk.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (typeof gText === 'string') return gText;
+  // Gemini streamGenerateContent (exclude `thought: true` parts from visible answer)
+  const parts = chunk.candidates?.[0]?.content?.parts;
+  if (Array.isArray(parts)) {
+    const out = parts.filter((p) => p && !p.thought && typeof p.text === 'string').map((p) => p.text).join('');
+    if (out) return out;
+  }
+  return '';
+}
+
+function extractReasoning(chunk) {
+  if (!chunk || typeof chunk !== 'object') return '';
+  const c0 = chunk.choices?.[0];
+  if (typeof c0?.delta?.reasoning_content === 'string' && c0.delta.reasoning_content) return c0.delta.reasoning_content;
+  if (typeof c0?.delta?.reasoning === 'string' && c0.delta.reasoning) return c0.delta.reasoning;
+  if (typeof c0?.message?.reasoning_content === 'string' && c0.message.reasoning_content) return c0.message.reasoning_content;
+  // Cohere v2 thinking stream
+  if (chunk.type === 'content-delta' && typeof chunk.delta?.message?.content?.thinking === 'string') {
+    return chunk.delta.message.content.thinking;
+  }
+  // Gemini thinking parts (`part.thought === true`)
+  const parts = chunk.candidates?.[0]?.content?.parts;
+  if (Array.isArray(parts)) {
+    const t = parts.filter((p) => p?.thought && typeof p.text === 'string').map((p) => p.text).join('');
+    if (t) return t;
+  }
   return '';
 }
 
@@ -307,6 +329,11 @@ function streamFromUpstream(upstreamBody, provider, model, extraMeta = {}) {
                 controller.enqueue(enc.encode(sseEvent({ done: true, error: String(msg).slice(0, 200), provider, model })));
                 return;
               }
+              const reasoning = extractReasoning(obj);
+              if (reasoning) {
+                emitted = true;
+                controller.enqueue(enc.encode(sseEvent({ reasoning, provider, model })));
+              }
               const delta = extractDelta(obj);
               if (delta) {
                 emitted = true;
@@ -327,6 +354,11 @@ function streamFromUpstream(upstreamBody, provider, model, extraMeta = {}) {
                 const msg = typeof obj.error === 'string' ? obj.error : obj.error?.message || 'Upstream stream error';
                 controller.enqueue(enc.encode(sseEvent({ error: String(msg).slice(0, 200), provider, model })));
                 return;
+              }
+              const reasoning = extractReasoning(obj);
+              if (reasoning) {
+                emitted = true;
+                controller.enqueue(enc.encode(sseEvent({ reasoning, provider, model })));
               }
               const delta = extractDelta(obj);
               if (delta) {
@@ -837,7 +869,7 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '1.79',
+      version: '1.80',
       rateLimit: { chatPerMin: RATE_LIMIT_MAX, windowSec: 60 },
       providers: {
         gemini: splitKeys(env.GEMINI_API_KEYS).length,
