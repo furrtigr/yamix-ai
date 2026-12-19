@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.1.0)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.1.1)
  * Graphite — единственная тема.
  */
 
@@ -45,7 +45,7 @@ html[data-theme="graphite"] {
   --danger: #f87171;
   --danger-soft: rgba(248, 113, 113, 0.14);
 
-  --shadow-menu: 0 20px 52px rgba(0, 0, 0, 0.56), 0 4px 14px rgba(0, 0, 0, 0.32);
+  --shadow-menu: none;
   --shadow-composer: none;
   --backdrop-dim: rgba(0, 0, 0, 0.6);
 }
@@ -412,21 +412,22 @@ mark.chat-hit.is-current {
   color: var(--text);
 }
 
-/* Floating scroll-to-bottom pill */
+/* Floating scroll-to-bottom pill — centered directly above the composer */
 .scroll-bottom-btn {
   position: absolute;
-  right: 16px;
-  bottom: 12px;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 10px);
+  margin: 0 auto;
   width: 36px;
   height: 36px;
   border-radius: var(--r-pill);
   background: var(--surface-elevated);
   border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-composer);
   color: var(--text);
   display: grid;
   place-items: center;
-  z-index: 8;
+  z-index: 25;
   animation: fade-in 180ms var(--ease) both;
 }
 
@@ -460,17 +461,20 @@ mark.chat-hit.is-current {
 .msg-user-wrap {
   align-self: flex-end;
   align-items: flex-end;
-  max-width: 86%;
+  max-width: min(86%, 460px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .msg-user-bubble {
   background: var(--surface-elevated);
   border: 1px solid var(--border);
-  border-radius: var(--r-lg) var(--r-lg) var(--r-xs) var(--r-lg);
-  padding: var(--space-3) var(--space-4);
+  border-radius: 14px;
+  padding: 11px 14px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .msg-user-text {
@@ -484,7 +488,44 @@ mark.chat-hit.is-current {
 .msg-media {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 6px;
+}
+.msg-media-above {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  max-width: 100%;
+}
+.msg-media-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(260px, 78vw);
+  height: 32px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1;
+  text-align: left;
+  cursor: pointer;
+}
+.msg-media-chip:active { background: var(--surface-active); }
+.msg-media-chip-thumb {
+  width: 24px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 3px;
+  object-fit: cover;
+  display: block;
+}
+.msg-media-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .msg-media-item {
@@ -1298,7 +1339,7 @@ mark.chat-hit.is-current {
   background: var(--surface);
   border: 1px solid var(--composer-border);
   border-radius: var(--r-xl);
-  box-shadow: var(--shadow-composer);
+  box-shadow: none;
   padding: var(--space-2) var(--space-3) 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1805,13 +1846,13 @@ mark.chat-hit.is-current {
 
 .voice-dot.is-speaking {
   background: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-soft);
+  box-shadow: none;
   animation: pulse-dot 1.15s ease-in-out infinite;
 }
 
 .voice-dot.is-paused {
   background: var(--warn);
-  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.16);
+  box-shadow: none;
 }
 
 .voice-status-text {
@@ -1920,7 +1961,7 @@ mark.chat-hit.is-current {
   background: var(--surface-glass);
   border: 1px solid var(--popover-border);
   border-radius: var(--r-xl);
-  box-shadow: var(--shadow-menu);
+  box-shadow: none;
   padding: 8px;
   transform-origin: bottom left;
   animation: menu-in 280ms var(--ease-spring) both;
@@ -2249,7 +2290,7 @@ mark.chat-hit.is-current {
   border-top: 1px solid var(--border-strong);
   border-top-left-radius: var(--r-xl);
   border-top-right-radius: var(--r-xl);
-  box-shadow: var(--shadow-menu);
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   padding-bottom: calc(var(--safe-bottom) + 16px);
@@ -2550,7 +2591,7 @@ mark.chat-hit.is-current {
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-menu);
+  box-shadow: none;
   font-size: 13px;
   color: var(--text);
   text-align: center;
@@ -2785,7 +2826,7 @@ mark.chat-hit.is-current {
   border-radius: var(--r-xl);
   background: var(--surface);
   border: 1px solid rgba(255, 255, 255, 0.06);
-  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.5);
+  box-shadow: none;
 }
 .confirm-head {
   display: flex;
@@ -2839,7 +2880,7 @@ mark.chat-hit.is-current {
   color: var(--text);
   font-size: 16px;
 }
-.confirm-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.confirm-input:focus { outline: none; border-color: var(--accent); box-shadow: none; }
 .confirm-input.is-invalid { border-color: var(--danger); }
 .confirm-error {
   display: block;
@@ -2928,7 +2969,7 @@ mark.chat-hit.is-current {
   border-radius: 13px;
   background: var(--bg-outer);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.52);
+  box-shadow: none;
 }
 .chat-menu[hidden] { display: none; }
 .chat-menu-item {
@@ -3015,7 +3056,7 @@ summary:focus-visible {
   .sidebar-new:hover,
   .sidebar-foot-btn:hover {
     transform: translateY(-1px);
-    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.12);
+    box-shadow: none;
   }
   .msg-media-item:hover img,
   .chip-img:hover img {
@@ -3030,7 +3071,7 @@ button:active:not(:disabled) {
 /* Brand greeting arrives in a gentle, readable sequence. */
 .hero-logo {
   animation: yamix-logo-arrive 660ms var(--motion-spring) both;
-  filter: drop-shadow(0 10px 28px rgba(74, 222, 128, 0.055));
+  
 }
 .hero-greeting {
   animation: yamix-copy-arrive 560ms var(--motion-spring) 70ms both;
@@ -3053,7 +3094,7 @@ button:active:not(:disabled) {
 }
 .composer:focus-within {
   border-color: color-mix(in srgb, var(--accent) 30%, var(--border-strong));
-  box-shadow: 0 0 0 3px var(--accent-soft), 0 12px 34px rgba(0, 0, 0, 0.11);
+  box-shadow: none;
 }
 .composer[data-expanded="true"] {
   animation: composer-settle 300ms var(--motion-spring) both;
@@ -3119,7 +3160,7 @@ button:active:not(:disabled) {
 }
 .sidebar.is-open {
   transform: translate3d(0, 0, 0);
-  box-shadow: 14px 0 42px rgba(0, 0, 0, 0.28);
+  box-shadow: none;
 }
 
 /* Calm message entrance and tactile media preview. */
@@ -3149,7 +3190,7 @@ button:active:not(:disabled) {
 
 @keyframes yamix-logo-arrive {
   from { opacity: 0; transform: translateY(9px) scale(0.94); filter: blur(3px); }
-  to { opacity: 0.96; transform: translateY(0) scale(1); filter: blur(0) drop-shadow(0 10px 28px rgba(74, 222, 128, 0.055)); }
+  to { opacity: 0.96; transform: translateY(0) scale(1); filter: blur(0); }
 }
 @keyframes yamix-copy-arrive {
   from { opacity: 0; transform: translateY(8px); }
@@ -3348,7 +3389,7 @@ button:active:not(:disabled) {
   border: 1px solid var(--border-strong);
   border-radius: var(--r-md);
   background: var(--bg-outer);
-  box-shadow: 0 16px 42px rgba(0,0,0,.48);
+  box-shadow: none;
   transform-origin: top right;
   animation: yamix-menu-arrive 220ms var(--motion-spring) both;
 }
@@ -3444,7 +3485,7 @@ button:active:not(:disabled) {
   border-radius: 50%;
   background: var(--text);
   color: var(--ink-inverse);
-  box-shadow: 0 8px 24px rgba(0,0,0,.22);
+  box-shadow: none;
   transition: transform 220ms var(--motion-spring), box-shadow 220ms ease;
 }
 .sidebar-compose-btn:active { transform: scale(.91) rotate(-5deg); }
@@ -3471,7 +3512,7 @@ button:active:not(:disabled) {
 }
 .confirm-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  box-shadow: none;
 }
 .confirm-error {
   margin-top: 6px;
@@ -3509,7 +3550,7 @@ button:active:not(:disabled) {
 }
 .composer:focus-within {
   border-color: var(--border-strong);
-  box-shadow: 0 0 0 1px rgba(255,255,255,.075), 0 12px 34px rgba(0,0,0,.12);
+  box-shadow: none;
 }
 /* No persistent CSS animation on the expanded state: JS applies a one-shot
    enter/return animation only when the keyboard state actually changes. */
@@ -3525,8 +3566,8 @@ button:active:not(:disabled) {
   animation: composer-controls-return 260ms var(--motion-spring) both;
 }
 @keyframes composer-expand-soft {
-  from { transform: translateY(5px) scale(.988); box-shadow: 0 0 0 0 rgba(255,255,255,0); }
-  to { transform: translateY(0) scale(1); box-shadow: 0 0 0 1px rgba(255,255,255,.07), 0 12px 34px rgba(0,0,0,.12); }
+  from { transform: translateY(5px) scale(.988); box-shadow: none; }
+  to { transform: translateY(0) scale(1); box-shadow: none; }
 }
 @keyframes composer-collapse-soft {
   from { transform: translateY(-3px) scale(1.008); }
@@ -4007,7 +4048,7 @@ button:active:not(:disabled) {
 .sidebar-compose-btn {
   background: var(--text);
   color: var(--ink-inverse);
-  box-shadow: 0 8px 24px rgba(0,0,0,.22);
+  box-shadow: none;
 }
 @media (max-width: 350px) {
   .sidebar-action-btn { width: 48px; height: 48px; flex-basis: 48px; }
@@ -4453,7 +4494,7 @@ button:active:not(:disabled) {
   border-radius: 18px;
   background: #232220;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.72);
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -4584,7 +4625,7 @@ button:active:not(:disabled) {
   border-radius: 20px;
   background: #1c1b19;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
+  box-shadow: none;
 }
 .avatar-crop-head {
   display: flex;
@@ -4638,7 +4679,7 @@ button:active:not(:disabled) {
   transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 1.5px solid rgba(255, 255, 255, 0.72);
-  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.56);
+  outline: 999px solid rgba(0, 0, 0, 0.56);
   pointer-events: none;
 }
 .avatar-crop-zoom-row {
@@ -4744,7 +4785,7 @@ button:active:not(:disabled) {
   height: 30px;
   border-radius: 50%;
   background: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+  box-shadow: none;
   transform: translate3d(var(--thumb-x), -50%, 0);
   transition: transform 220ms cubic-bezier(.22, 1, .36, 1);
   pointer-events: none;

@@ -290,3 +290,20 @@ test('v1.1.0 UI cleanup removes message delete/time and sidebar message counters
   const sidebarSrc = fs.readFileSync('public/js/ui/sidebar.js', 'utf8');
   assert.doesNotMatch(sidebarSrc, /class:\s*'history-count'/);
 });
+
+test('v1.1.1 removes all shadows, places attachments above prompt, and centers scroll-bottom button', () => {
+  const cssSrc = fs.readFileSync('public/styles.css', 'utf8');
+  const nonNoneShadows = [...cssSrc.matchAll(/box-shadow:\s*([^;}]+)/g)]
+    .map((m) => m[1].trim())
+    .filter((v) => v !== 'none');
+  assert.deepEqual(nonNoneShadows, []);
+  assert.doesNotMatch(cssSrc, /drop-shadow|text-shadow/);
+
+  const html = fs.readFileSync('public/index.html', 'utf8');
+  const anchorIdx = html.indexOf('class="composer-anchor"');
+  const scrollIdx = html.indexOf('id="scrollBottomBtn"');
+  assert.ok(anchorIdx > 0 && scrollIdx > anchorIdx);
+
+  const threadSrc = fs.readFileSync('public/js/ui/thread.js', 'utf8');
+  assert.match(threadSrc, /msg-user-wrap',\s*dataset:\s*\{\s*id:\s*msg\.id\s*\}\s*\},\s*media,\s*bubble,\s*actions/);
+});

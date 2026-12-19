@@ -143,7 +143,17 @@
         </div>
 
         <div class="thread" id="thread" hidden aria-live="polite"></div>
+      </section>
 
+
+    </main>
+
+    <!-- Composer & bottom dock -->
+    <footer class="dock" id="dock">
+      <div class="popover-backdrop" id="popoverBackdrop" hidden></div>
+
+      <!-- Composer anchor guarantees popovers sit flush above composer -->
+      <div class="composer-anchor">
         <button
           type="button"
           class="scroll-bottom-btn"
@@ -156,17 +166,6 @@
             <path d="m6.5 13.5 5.5 5.5 5.5-5.5" />
           </svg>
         </button>
-      </section>
-
-
-    </main>
-
-    <!-- Composer & bottom dock -->
-    <footer class="dock" id="dock">
-      <div class="popover-backdrop" id="popoverBackdrop" hidden></div>
-
-      <!-- Composer anchor guarantees popovers sit flush above composer -->
-      <div class="composer-anchor">
         <!-- Attach popover menu -->
         <div class="attach-menu" id="attachMenu" role="menu" aria-label="Прикрепить" hidden>
           <button type="button" class="menu-item" role="menuitem" data-action="camera">
@@ -321,7 +320,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.1.0</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.1.1</small></div>
       <button type="button" class="icon-btn" id="closeDrawerBtn" aria-label="Закрыть меню">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
           <path d="M6 6l12 12M18 6 6 18" />

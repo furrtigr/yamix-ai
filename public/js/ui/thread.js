@@ -64,25 +64,32 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
     if (att.kind === 'image') {
       const url = att.blobId ? await store.getBlobUrl(att.blobId) : att.url;
       if (!url) {
-        return el('span', { class: 'msg-file-tag', text: `🖼 ${att.name} · ${formatBytes(att.size)}` });
+        return el('span', { class: 'msg-file-tag', text: att.name || 'image' });
       }
-      const img = el('img', {
+      const thumb = el('img', {
+        class: 'msg-media-chip-thumb',
         src: url,
-        alt: att.name,
+        alt: att.name || '',
         loading: 'lazy',
-        onclick: () => lightbox.openImage({
-          url,
-          name: att.name,
-          size: att.size,
-          originalSize: att.originalSize,
-          width: att.width,
-          height: att.height,
-        }),
       });
-      const pct = savingsPercent(att.originalSize, att.size);
-      const wrap = el('div', { class: 'msg-media-item' }, img);
-      if (pct >= 10) wrap.appendChild(el('span', { class: 'msg-media-badge', text: `−${pct}%` }));
-      return wrap;
+      return el(
+        'button',
+        {
+          type: 'button',
+          class: 'msg-media-chip',
+          title: att.name || 'Изображение',
+          onclick: () => lightbox.openImage({
+            url,
+            name: att.name,
+            size: att.size,
+            originalSize: att.originalSize,
+            width: att.width,
+            height: att.height,
+          }),
+        },
+        thumb,
+        el('span', { class: 'msg-media-chip-name', text: att.name || 'image' })
+      );
     }
 
     if (att.kind === 'audio') {
@@ -116,23 +123,23 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
         { d: 'M14 3.5H7.5A2.5 2.5 0 0 0 5 6v12a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18V8.5z' },
         { d: 'M14 3.5V8.5H19' },
       ], 14),
-      el('span', { text: `${att.name} · ${formatBytes(att.size)}` })
+      el('span', { text: att.name || formatBytes(att.size) })
     );
     return tag;
   }
 
   async function renderUserMessage(msg) {
-    const bubble = el('div', { class: 'msg-user-bubble' });
+    let media = null;
     if (msg.attachments?.length) {
-      const media = el('div', { class: 'msg-media' });
+      media = el('div', { class: 'msg-media msg-media-above' });
       for (const att of msg.attachments) {
         media.appendChild(await buildAttachmentView(att));
       }
-      bubble.appendChild(media);
     }
-    if (msg.text) {
-      bubble.appendChild(el('div', { class: 'msg-user-text', text: msg.text }));
-    }
+
+    const bubble = msg.text
+      ? el('div', { class: 'msg-user-bubble' }, el('div', { class: 'msg-user-text', text: msg.text }))
+      : null;
 
     const actions = el(
       'div',
@@ -172,7 +179,7 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
         : null
     );
 
-    return el('article', { class: 'msg msg-user-wrap', dataset: { id: msg.id } }, bubble, actions);
+    return el('article', { class: 'msg msg-user-wrap', dataset: { id: msg.id } }, media, bubble, actions);
   }
 
   function renderThinkingBlock(thinkingText, defaultOpen = false) {
