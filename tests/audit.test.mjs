@@ -341,3 +341,20 @@ test('v1.1.6 reveals user message actions on tap and auto-hides after 4s', () =>
   const cssSrc = fs.readFileSync('public/styles.css', 'utf8');
   assert.match(cssSrc, /\.msg-user-wrap\.is-revealed\s+\.msg-actions-user/);
 });
+
+test('v1.2.0 puts pencil+Soon on assistant replies, keeps only copy on user tap, hides sidebar search by default, and adds clear About button', () => {
+  const html = fs.readFileSync('public/index.html', 'utf8');
+  assert.match(html, /id="sidebarSearchWrap" hidden/);
+  assert.match(html, /id="userAboutClearBtn"/);
+
+  const threadSrc = fs.readFileSync('public/js/ui/thread.js', 'utf8');
+  assert.match(threadSrc, /msg-soon-btn/);
+  assert.match(threadSrc, /userScrolledUp/);
+  assert.doesNotMatch(threadSrc, /onEditUser\?\./);
+
+  const cssSrc = fs.readFileSync('public/styles.css', 'utf8');
+  const nonNoneShadows = [...cssSrc.matchAll(/box-shadow:\s*([^;}]+)/g)]
+    .map((m) => m[1].trim())
+    .filter((v) => v !== 'none');
+  assert.deepEqual(nonNoneShadows, []);
+});

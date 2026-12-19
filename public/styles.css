@@ -1,4 +1,4 @@
-/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.1.6)
+/* Yamix AI — Minimalist Mobile-First Multimodal UI (UI v1.2.0)
  * Graphite — единственная тема.
  */
 
@@ -5033,4 +5033,52 @@ button:active:not(:disabled) {
   color: var(--text-secondary);
   min-width: 48px;
   text-align: center;
+}
+
+/* UI v1.2.0 polish */
+.sidebar-search-wrap[hidden] { display: none !important; }
+.sidebar-search-wrap {
+  animation: yamix-panel-in 180ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.settings-panel:not([hidden]) {
+  animation: yamix-panel-in 200ms cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes yamix-panel-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.customize-about-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Pencil + Soon action on assistant replies */
+.msg-soon-btn {
+  width: auto;
+  padding: 0 7px;
+  gap: 5px;
+  opacity: 0.68;
+}
+.msg-soon-btn:active { opacity: 0.85; }
+.msg-soon-btn .soon-pill {
+  font-size: 9.5px;
+  padding: 1px 5px;
+  line-height: 1.3;
+}
+
+/* Smooth top fade under header so scrolled text never clips harshly */
+.chat-view {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 100%);
+}
+
+/* Narrow phone typography & overflow safety (360-390px) */
+@media (max-width: 390px) {
+  .settings-body { padding: 14px 14px 8px; }
+  .customize-name-label { min-width: 86px; font-size: 14.5px; }
+  .msg-media-chip { max-width: 76vw; }
+  .history-title { font-size: 14.5px; }
 }

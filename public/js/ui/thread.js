@@ -4,6 +4,7 @@ import { $, el, svg, formatBytes, formatTime, copyToClipboard, haptic, setAnimat
 import { renderMarkdown } from '../utils/markdown.js';
 import { savingsPercent } from '../utils/media.js';
 import { speakText, stopSpeaking, getSpeakingId } from '../voice.js';
+import { getStrings } from '../utils/i18n.js';
 
 function currentLogoSrc() {
   return '/assets/yamix-logo.webp';
@@ -18,6 +19,7 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
   let activeSpeakBtn = null;
   let revealedUserWrap = null;
   let revealTimer = null;
+  let userScrolledUp = false;
 
   function hideRevealedUserActions() {
     clearTimeout(revealTimer);
@@ -48,6 +50,7 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
       return;
     }
     const dist = scrollWrap.scrollHeight - scrollWrap.scrollTop - scrollWrap.clientHeight;
+    userScrolledUp = dist >= 120;
     setAnimatedVisibility(scrollBtn, dist >= 160, {
       duration: 200,
       animationName: 'yamix-float-exit',
@@ -55,10 +58,11 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
   }
 
   function scrollToBottom(smooth = true) {
-    if (!store.getPrefs().autoScroll && smooth) {
+    if (smooth && (!store.getPrefs().autoScroll || userScrolledUp)) {
       syncScrollBtn();
       return;
     }
+    userScrolledUp = false;
     scrollWrap.scrollTo({
       top: scrollWrap.scrollHeight,
       behavior: smooth ? 'smooth' : 'auto',
@@ -66,10 +70,23 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
   }
 
   function forceScrollBottom() {
+    userScrolledUp = false;
     scrollWrap.scrollTo({ top: scrollWrap.scrollHeight, behavior: 'smooth' });
   }
 
   scrollWrap?.addEventListener('scroll', syncScrollBtn, { passive: true });
+  // Mobile comfort: dismiss keyboard smoothly when scrolling the message feed.
+  let feedTouchY = 0;
+  scrollWrap?.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) feedTouchY = e.touches[0].clientY;
+  }, { passive: true });
+  scrollWrap?.addEventListener('touchmove', (e) => {
+    if (e.touches.length !== 1) return;
+    const dy = Math.abs(e.touches[0].clientY - feedTouchY);
+    if (dy > 18 && document.activeElement?.id === 'promptInput') {
+      document.activeElement.blur();
+    }
+  }, { passive: true });
   scrollBtn?.addEventListener('click', () => {
     haptic(6);
     forceScrollBottom();
@@ -164,6 +181,7 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
 
     const wrap = el('article', { class: 'msg msg-user-wrap', dataset: { id: msg.id } });
 
+    const s = getStrings(store.getPrefs().lang);
     const actions = el(
       'div',
       { class: 'msg-actions msg-actions-user' },
@@ -173,35 +191,17 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
             {
               type: 'button',
               class: 'msg-action-btn',
-              'aria-label': 'Скопировать',
-              title: 'Копировать',
+              'aria-label': s.actionCopy,
+              title: s.actionCopy,
               onclick: async (e) => {
                 e.stopPropagation();
                 haptic(5);
                 revealUserActions(wrap);
                 const ok = await copyToClipboard(msg.text);
-                if (ok) showToast('Скопировано');
+                if (ok) showToast(s.toastCopied);
               },
             },
             svg('0 0 24 24', [{ tag: 'rect', x: 9, y: 9, width: 11, height: 11, rx: 2 }, { d: 'M5 15V6a2 2 0 0 1 2-2h9' }], 14)
-          )
-        : null,
-      msg.text
-        ? el(
-            'button',
-            {
-              type: 'button',
-              class: 'msg-action-btn',
-              'aria-label': 'Изменить и вернуть в поле ввода',
-              title: 'Изменить',
-              onclick: (e) => {
-                e.stopPropagation();
-                haptic(5);
-                hideRevealedUserActions();
-                onEditUser?.(msg.text);
-              },
-            },
-            svg('0 0 24 24', [{ d: 'M12 20h9' }, { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }], 14)
           )
         : null
     );
@@ -303,13 +303,14 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
   }
 
   function renderAssistantRich(msg) {
+    const s = getStrings(store.getPrefs().lang);
     const speakBtn = el(
       'button',
       {
         type: 'button',
         class: `msg-action-btn${getSpeakingId() === msg.id ? ' is-active' : ''}`,
-        'aria-label': 'Озвучить ответ',
-        title: 'Озвучить',
+        'aria-label': s.actionSpeak,
+        title: s.actionSpeak,
         onclick: () => {
           haptic(5);
           if (activeSpeakBtn && activeSpeakBtn !== speakBtn) {
@@ -407,17 +408,29 @@ export function createThread({ store, lightbox, onEditUser, onDeleteMessage, onR
           {
             type: 'button',
             class: 'msg-action-btn',
-            'aria-label': 'Копировать Markdown',
-            title: 'Копировать',
+            'aria-label': s.actionCopy,
+            title: s.actionCopy,
             onclick: async () => {
               haptic(5);
               const ok = await copyToClipboard(msg.text || '');
-              if (ok) showToast('Markdown скопирован');
+              if (ok) showToast(s.toastMdCopied);
             },
           },
           svg('0 0 24 24', [{ tag: 'rect', x: 9, y: 9, width: 11, height: 11, rx: 2 }, { d: 'M5 15V6a2 2 0 0 1 2-2h9' }], 14)
         ),
-        speakBtn
+        speakBtn,
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'msg-action-btn msg-soon-btn',
+            'aria-disabled': 'true',
+            title: s.soonEditTitle,
+            onclick: () => haptic(3),
+          },
+          svg('0 0 24 24', [{ d: 'M12 20h9' }, { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }], 14),
+          el('span', { class: 'soon-pill', text: 'Soon' })
+        )
       )
     );
 

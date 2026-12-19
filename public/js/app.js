@@ -1,6 +1,6 @@
-// Yamix AI — Thin Orchestrator (UI v1.1.6)
+// Yamix AI — Thin Orchestrator (UI v1.2.0)
 // UI build marker: MUST equal the CACHE_NAME in /sw.js. Verified by CI.
-window.__YAMIX_UI__ = 'yamix-ui-v1.1.6';
+window.__YAMIX_UI__ = 'yamix-ui-v1.2.0';
 
 import { $, uid, estimateTokens, formatBytes, haptic, setAnimatedVisibility, showToast } from './utils/dom.js';
 import { getStrings, normalizeLang } from './utils/i18n.js';
@@ -225,25 +225,27 @@ els.chatMenu?.addEventListener('click', (e) => {
   if (!chat) return;
 
   if (action === 'rename') {
+    const s = getStrings(store.getPrefs().lang);
     askPrompt({
-      title: 'Переименовать чат',
-      text: 'Название должно содержать от 1 до 100 символов.',
-      labelText: 'Название чата',
+      title: s.dialogRenameTitle,
+      text: s.dialogRenameText,
+      labelText: s.dialogRenameLabel,
       value: chat.title || '',
-      okLabel: 'Переименовать',
+      okLabel: s.menuRename,
       onSubmit: async (name) => {
         await store.renameChat(chat.id, name);
-        showToast('Название сохранено');
+        showToast(s.toastRenamed);
       },
     });
   } else if (action === 'delete') {
+    const s = getStrings(store.getPrefs().lang);
     askConfirm({
-      title: 'Удалить чат навсегда?',
-      text: `«${chat.title || 'Без названия'}» и все его вложения будут удалены без возможности восстановления.`,
-      okLabel: 'Удалить',
+      title: s.dialogDeleteTitle,
+      text: `«${chat.title || s.dialogUntitled}» ${s.dialogDeleteConfirmSuffix}`,
+      okLabel: s.menuDelete,
       onConfirm: async () => {
         await store.deleteChat(chat.id);
-        showToast('Чат удалён');
+        showToast(s.toastDeleted);
       },
     });
   }

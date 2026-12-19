@@ -10,6 +10,7 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
   const menuBtn = $('#menuBtn');
   const closeBtn = $('#closeDrawerBtn');
   const globalSearchBtn = $('#sidebarGlobalSearchBtn');
+  const searchWrap = $('#sidebarSearchWrap');
   const newChatBtn = $('#newChatBtn');
   const settingsBtn = $('#sidebarSettingsBtn');
   const searchInput = $('#sidebarSearch');
@@ -20,7 +21,27 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
 
   let open = false;
   if (sidebar) sidebar.inert = true;
+  let searchOpen = false;
   let searchQuery = '';
+
+  function setSearchOpen(next) {
+    searchOpen = Boolean(next);
+    if (searchWrap) searchWrap.hidden = !searchOpen;
+    if (globalSearchBtn) {
+      globalSearchBtn.classList.toggle('is-active', searchOpen);
+      globalSearchBtn.setAttribute('aria-expanded', String(searchOpen));
+    }
+    if (searchOpen) {
+      requestAnimationFrame(() => {
+        searchInput?.focus();
+        searchInput?.select?.();
+      });
+    } else if (searchQuery) {
+      searchQuery = '';
+      if (searchInput) searchInput.value = '';
+      renderHistory();
+    }
+  }
   let renamingChatId = null;
   let openMenuChatId = null;
   let showAll = false;
@@ -168,20 +189,21 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
       'button',
       { type: 'button', class: 'history-context-item', role: 'menuitem', onclick: async () => {
         if (!(await closeMenu())) return;
+        const s = getStrings(store.getPrefs().lang);
         askPrompt({
-          title: 'Переименовать чат',
-          text: 'Название должно содержать от 1 до 100 символов.',
-          labelText: 'Название чата',
+          title: s.dialogRenameTitle,
+          text: s.dialogRenameText,
+          labelText: s.dialogRenameLabel,
           value: chat.title || '',
-          okLabel: 'Переименовать',
+          okLabel: s.menuRename,
           onSubmit: async (name) => {
             await store.renameChat(chat.id, name);
-            showToast('Название сохранено');
+            showToast(s.toastRenamed);
           },
         });
       } },
       svg('0 0 24 24', [{ d: 'M12 20h9' }, { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }], 18),
-      el('span', { text: 'Переименовать' })
+      el('span', { text: getStrings(store.getPrefs().lang).menuRename })
     );
     const pinBtn = el(
       'button',
@@ -191,20 +213,21 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
         await store.togglePinChat(chat.id);
       } },
       svg('0 0 24 24', [{ d: 'M12 17v5' }, { d: 'M9 3h6l-1 6 3 4H7l3-4Z' }], 18),
-      el('span', { text: chat.pinned ? 'Открепить' : 'Закрепить' })
+      el('span', { text: chat.pinned ? getStrings(store.getPrefs().lang).menuUnpin : getStrings(store.getPrefs().lang).menuPin })
     );
     const deleteBtn = el(
       'button',
       { type: 'button', class: 'history-context-item is-danger', role: 'menuitem', onclick: async () => {
         if (!(await closeMenu())) return;
         haptic(7);
+        const s = getStrings(store.getPrefs().lang);
         askConfirm({
-          title: 'Удалить чат навсегда?',
-          text: `«${chat.title || 'Без названия'}» и все его вложения будут удалены без возможности восстановления.`,
-          okLabel: 'Удалить',
+          title: s.dialogDeleteTitle,
+          text: `«${chat.title || s.dialogUntitled}» ${s.dialogDeleteConfirmSuffix}`,
+          okLabel: s.menuDelete,
           onConfirm: async () => {
             await store.deleteChat(chat.id);
-            showToast('Чат удалён');
+            showToast(s.toastDeleted);
           },
         });
       } },
@@ -212,7 +235,7 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
         { d: 'M4 7h16' }, { d: 'M10 11v6M14 11v6' },
         { d: 'M6 7l1 12h10l1-12' }, { d: 'M9 7V4h6v3' },
       ], 18),
-      el('span', { text: 'Удалить' })
+      el('span', { text: getStrings(store.getPrefs().lang).menuDelete })
     );
     menu.append(renameBtn, pinBtn, deleteBtn);
 
@@ -297,8 +320,8 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
     const s = getStrings(store.getPrefs().lang);
 
     if (globalSearchBtn) {
-      globalSearchBtn.classList.toggle('is-active', Boolean(query));
-      globalSearchBtn.setAttribute('aria-expanded', String(Boolean(query)));
+      globalSearchBtn.classList.toggle('is-active', searchOpen || Boolean(query));
+      globalSearchBtn.setAttribute('aria-expanded', String(searchOpen));
     }
 
     if (query) {
@@ -384,7 +407,7 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
     const visibleChats = showAll ? chats : chats.slice(0, 6);
     const groups = new Map();
     for (const chat of visibleChats) {
-      const label = chat.pinned && !chat.archived ? 'Закреплённые' : formatRelativeDay(chat.updatedAt || chat.createdAt || Date.now());
+      const label = chat.pinned && !chat.archived ? s.sidebarPinned : formatRelativeDay(chat.updatedAt || chat.createdAt || Date.now());
       if (!groups.has(label)) groups.set(label, []);
       groups.get(label).push(chat);
     }
@@ -398,9 +421,10 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
   function renderStorage() {
     if (!storageLabel) return;
     const stats = store.getStats();
+    const s = getStrings(store.getPrefs().lang);
     storageLabel.textContent = stats.chats
-      ? `${stats.chats} чат. · ${formatBytes(stats.storageBytes)}`
-      : 'Локально · 0 Б';
+      ? `${stats.chats} · ${formatBytes(stats.storageBytes)}`
+      : `${s.sidebarLocal} · 0 Б`;
   }
 
   function render() {
@@ -412,14 +436,7 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
   closeBtn?.addEventListener('click', () => setOpen(false));
   globalSearchBtn?.addEventListener('click', () => {
     haptic(5);
-    if (!searchInput) return;
-    if (document.activeElement === searchInput && searchQuery.trim()) {
-      searchQuery = '';
-      searchInput.value = '';
-      renderHistory();
-    }
-    searchInput.focus();
-    searchInput.select?.();
+    setSearchOpen(!searchOpen);
   });
   backdrop?.addEventListener('click', () => setOpen(false));
   newChatBtn?.addEventListener('click', () => {
@@ -472,6 +489,7 @@ export function createSidebar({ store, onSelectChat, onNewChat, onSettings }) {
 
   return {
     setOpen,
+    setSearchOpen,
     isOpen: () => open,
     render,
   };

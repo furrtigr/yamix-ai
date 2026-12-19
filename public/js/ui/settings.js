@@ -155,6 +155,7 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   const displayNameInput = $('#displayNameInput');
   const userAboutInput = $('#userAboutInput');
   const userAboutCount = $('#userAboutCount');
+  const userAboutClearBtn = $('#userAboutClearBtn');
   const statsBox = $('#settingsStats');
 
   const exportBtn = $('#exportBtn');
@@ -483,6 +484,9 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
     if (userAboutCount) {
       userAboutCount.textContent = `${aboutVal.length} / 500`;
     }
+    if (userAboutClearBtn) {
+      userAboutClearBtn.hidden = !aboutVal.length;
+    }
 
     renderAvatar();
     renderTag();
@@ -702,7 +706,16 @@ export function createSettings({ store, onAfterClear, onAfterImport, onClose }) 
   userAboutInput?.addEventListener('input', () => {
     const val = userAboutInput.value.slice(0, 500);
     if (userAboutCount) userAboutCount.textContent = `${val.length} / 500`;
+    if (userAboutClearBtn) userAboutClearBtn.hidden = !val.length;
     store.updatePrefs({ about: val });
+  });
+
+  userAboutClearBtn?.addEventListener('click', () => {
+    haptic(4);
+    if (userAboutInput) userAboutInput.value = '';
+    if (userAboutCount) userAboutCount.textContent = '0 / 500';
+    if (userAboutClearBtn) userAboutClearBtn.hidden = true;
+    store.updatePrefs({ about: '' });
   });
 
   exportBtn?.addEventListener('click', () => {

@@ -76,7 +76,7 @@
               <path d="M12 20h9" />
               <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
             </svg>
-            <span>Переименовать</span>
+            <span data-i18n="menuRename">Переименовать</span>
           </button>
           <button type="button" class="chat-menu-item is-danger" role="menuitem" data-chat-action="delete">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -85,7 +85,7 @@
               <path d="M6 7l1 12h10l1-12" />
               <path d="M9 7V4h6v3" />
             </svg>
-            <span>Удалить чат</span>
+            <span data-i18n="menuDeleteChat">Удалить чат</span>
           </button>
         </div>
       </div>
@@ -325,7 +325,7 @@
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Меню навигации" aria-hidden="true">
     <div class="sidebar-head">
-      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.1.6</small></div>
+      <div class="sidebar-brand"><span>Yamix AI</span><small id="appVersion">1.2.0</small></div>
       <div class="sidebar-head-actions">
         <button type="button" class="sidebar-search-toggle" id="sidebarGlobalSearchBtn" aria-label="Поиск по сообщениям" aria-expanded="false" title="Поиск по сообщениям">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
@@ -341,7 +341,7 @@
       </div>
     </div>
 
-    <div class="sidebar-search-wrap">
+    <div class="sidebar-search-wrap" id="sidebarSearchWrap" hidden>
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
         <circle cx="11" cy="11" r="6.5" />
         <path d="m20 20-4.2-4.2" />
@@ -617,7 +617,10 @@
         <div class="sheet-group customize-about-group">
           <div class="sheet-label-row">
             <p class="sheet-label" data-i18n="labelAbout">О себе</p>
-            <span class="sheet-meta" id="userAboutCount">0 / 500</span>
+            <div class="customize-about-meta">
+              <button type="button" class="customize-reset-btn" id="userAboutClearBtn" hidden data-i18n="clearAboutBtn">Очистить</button>
+              <span class="sheet-meta" id="userAboutCount">0 / 500</span>
+            </div>
           </div>
           <div class="settings-card customize-about-card">
             <textarea
@@ -720,11 +723,11 @@
       <div class="confirm-field" id="appDialogField" hidden>
         <span class="confirm-label" id="appDialogLabel">Название</span>
         <input type="text" class="confirm-input" id="appDialogInput" maxlength="100" autocomplete="off" autocapitalize="sentences" />
-        <span class="confirm-error" id="appDialogError" hidden>Введите название чата.</span>
+        <span class="confirm-error" id="appDialogError" hidden data-i18n="dialogRenameError">Введите название чата.</span>
       </div>
       <div class="confirm-actions">
-        <button type="button" class="confirm-btn is-primary" id="appDialogOkBtn">Сохранить</button>
-        <button type="button" class="confirm-btn" id="appDialogCancelBtn">Отмена</button>
+        <button type="button" class="confirm-btn is-primary" id="appDialogOkBtn" data-i18n="saveBtn">Сохранить</button>
+        <button type="button" class="confirm-btn" id="appDialogCancelBtn" data-i18n="cancelBtn">Отмена</button>
       </div>
     </div>
   </div>
