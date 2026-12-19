@@ -202,6 +202,30 @@ function createBrandBadge(brand) {
     return wrap;
   }
 
+  // OVHcloud — twin slanted cloud-blue wings
+  if (brand === 'ovh') {
+    wrap.appendChild(
+      rawSvg(
+        '0 0 24 24',
+        '<path d="M3.2 18.5 7.4 5.5h3.9l-2.7 8.4L12 5.5h3.8l-5.7 13H3.2Zm10.7 0L18.1 5.5H21l-4.2 13h-2.9Z" fill="#0050D7"/>',
+        19
+      )
+    );
+    return wrap;
+  }
+
+  // BlockRun — geometric teal block chevron
+  if (brand === 'blockrun') {
+    wrap.appendChild(
+      rawSvg(
+        '0 0 24 24',
+        '<rect x="3" y="3" width="18" height="18" rx="4.5" fill="#112A2A" stroke="#2DD4BF" stroke-width="1.2"/><path d="M8 8.5h5.2a2.5 2.5 0 0 1 0 5H8v-5Zm0 5h6a2.3 2.3 0 0 1 0 4.5H8v-4.5Z" fill="#2DD4BF"/>',
+        19
+      )
+    );
+    return wrap;
+  }
+
   // Kilo AI — crisp amber-gold bolt diamond
   wrap.appendChild(
     rawSvg(

@@ -459,7 +459,7 @@ test('v2.3.0 keeps single composer model trigger, global pinned Max router, real
   assert.match(html, /id="modelSheet"/);
   assert.equal([...html.matchAll(/data-model-tab=/g)].length, 3);
   assert.doesNotMatch(html, /<span class="soon-pill">Soon<\/span>/);
-  assert.match(html, /id="appVersion">2\.5\.0</);
+  assert.match(html, /id="appVersion">2\.6\.0</);
 
   const domSrc = fs.readFileSync('public/js/utils/dom.js', 'utf8');
   assert.match(domSrc, /if\s*\(!opts\?\.allow\)\s*return;/);
@@ -502,7 +502,7 @@ test("v2.4.1 adds edge rate limiting on /api/chat and /api/image, live usage tra
 
   // Verify usage tracker math
   const u = await import("../public/js/usage-tracker.js");
-  assert.equal(u.PROVIDER_LIMITS.length, 9);
+  assert.equal(u.PROVIDER_LIMITS.length, 11);
   assert.equal(u.formatCountdown(u.getMsUntilReset("minute", new Date("2026-12-19T14:20:30Z"))), "00:30");
 
   // Verify cleaned repo layout
@@ -532,4 +532,42 @@ test("v2.5.0 adds volumetric speedometer quota gauge, removes operation limits t
   assert.match(html, /id="quotaGaugeBtn"/);
   assert.match(html, /id="totalQuotaGauge"/);
   assert.match(html, /id="modelSheet"/);
+});
+
+test("v2.6.0 adds keyless OVHcloud and BlockRun providers to gateway, catalog, logos, and usage tracker", async () => {
+  const { onRequest } = await import("../functions/api/chat.js");
+  const healthRes = await onRequest({
+    request: new Request("https://yamix-ai.pages.dev/api/chat", { method: "GET" }),
+    env: {},
+  });
+  assert.equal(healthRes.status, 200);
+  const health = await healthRes.json();
+  assert.equal(health.version, "2.6.0");
+  assert.equal(health.providers.ovhKeyless, true);
+  assert.equal(health.providers.blockrunKeyless, true);
+
+  const chatSrc = fs.readFileSync("functions/api/chat.js", "utf8");
+  assert.match(chatSrc, /async function viaOpenAiKeyless\(/);
+  assert.match(chatSrc, /ovh:DeepSeek-V4\.1-Flash-1017/);
+  assert.match(chatSrc, /blockrun:poolside\/laguna-xs-2\.1/);
+
+  const { MODEL_CATALOG } = await import("../public/js/models.js");
+  assert.ok(MODEL_CATALOG.text.some((m) => m.id === "ovh:DeepSeek-V4.1-Flash-1017"));
+  assert.ok(MODEL_CATALOG.text.some((m) => m.id === "ovh:Qwen3.5-397B-A17B"));
+  assert.ok(MODEL_CATALOG.text.some((m) => m.id === "ovh:gpt-oss-120b"));
+  assert.ok(MODEL_CATALOG.text.some((m) => m.id === "blockrun:poolside/laguna-xs-2.1"));
+  assert.ok(MODEL_CATALOG.code.some((m) => m.id === "ovh:DeepSeek-V4.1-Flash-1017"));
+  assert.ok(MODEL_CATALOG.code.some((m) => m.id === "blockrun:poolside/laguna-xs-2.1"));
+
+  const pickerSrc = fs.readFileSync("public/js/ui/model-picker.js", "utf8");
+  assert.match(pickerSrc, /brand === 'ovh'/);
+  assert.match(pickerSrc, /brand === 'blockrun'/);
+
+  const { createUsageTracker } = await import("../public/js/usage-tracker.js");
+  const tracker = createUsageTracker();
+  const snap = tracker.getSnapshot();
+  assert.equal(snap.providers.length, 11);
+  assert.equal(snap.totalLimit, 19425);
+  assert.equal(tracker.getModelRemainingPct("ovh:DeepSeek-V4.1-Flash-1017"), 100);
+  assert.equal(tracker.getModelRemainingPct("blockrun:poolside/laguna-xs-2.1"), 100);
 });

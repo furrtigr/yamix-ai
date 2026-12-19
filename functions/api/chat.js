@@ -1,7 +1,7 @@
 // Yamix AI — /api/chat Multi-Provider Edge Gateway (Pages Function)
 // Features:
 //   - Secret key pools with random-start rotation (stored strictly in CF Pages encrypted env)
-//   - Live verified providers: Gemini, Groq, Pollinations, Cohere, OpenRouter, Kilo, UnoRouter, CheapLLM, Workers AI
+//   - Live verified providers: Gemini, Groq, Pollinations, Cohere, OpenRouter, Kilo, UnoRouter, CheapLLM, OVHcloud (keyless), BlockRun (keyless), Workers AI
 //   - Auto model router ("auto" / "auto-code") + automatic web-search grounding on Gemini
 //   - User personality/settings injected into system prompt for every provider
 //   - Strict zero-import compatibility + SSE normalization
@@ -109,6 +109,8 @@ const AUTO_TEXT_CHAIN = [
   'cheapllm:qwen4-35b-a3b',
   'openrouter:nvidia/nemotron-3-ultra-550b-a55b:free',
   'kilo:kilo-auto/free',
+  'ovh:DeepSeek-V4.1-Flash-1017',
+  'blockrun:poolside/laguna-xs-2.1',
   'cf:default',
 ];
 
@@ -122,6 +124,8 @@ const AUTO_CODE_CHAIN = [
   'cohere:command-a-reasoning-08-2025',
   'cheapllm:qwen4-35b-a3b',
   'groq:qwen/qwen3.8-27b',
+  'ovh:DeepSeek-V4.1-Flash-1017',
+  'blockrun:poolside/laguna-xs-2.1',
   'cf:default',
 ];
 
@@ -426,6 +430,34 @@ async function viaOpenAiCompat({ endpoint, keys, provider, model, messages, imag
   throw lastErr || new Error(`${provider}-failed`);
 }
 
+async function viaOpenAiKeyless({ endpoint, provider, model, messages, images, signal, extraHeaders = {}, maxTokens = 2048 }) {
+  const payloadMessages = openAiMessagesWithImages(messages, images);
+  const r = await fetch(endpoint, {
+    method: 'POST',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      ...extraHeaders,
+    },
+    body: JSON.stringify({
+      model,
+      messages: payloadMessages,
+      stream: true,
+      max_tokens: maxTokens,
+    }),
+  });
+  if (!r.ok || !r.body) throw new Error(`${provider}-${r.status}`);
+  const ct = (r.headers.get('content-type') || '').toLowerCase();
+  if (ct.includes('application/json')) {
+    const j = await r.json().catch(() => null);
+    if (j?.error) throw new Error(`${provider}-json-error`);
+    const text = j?.choices?.[0]?.message?.content || j?.choices?.[0]?.text || '';
+    if (!text) throw new Error(`${provider}-empty`);
+    return { stream: streamFromText(text, provider, model), provider, model };
+  }
+  return { stream: streamFromUpstream(r.body, provider, model), provider, model };
+}
+
 async function viaGemini(env, model, messages, images, useSearch, signal) {
   const list = rotated(splitKeys(env.GEMINI_API_KEYS));
   if (!list.length) throw new Error('no-keys-gemini');
@@ -649,6 +681,28 @@ async function runTarget(target, env, messages, images, useSearch, signal) {
       signal,
     });
   }
+  if (provider === 'ovh') {
+    return viaOpenAiKeyless({
+      endpoint: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
+      provider: 'ovh',
+      model,
+      messages,
+      images: [],
+      signal,
+      extraHeaders: { 'User-Agent': 'YamixAI/2.6' },
+    });
+  }
+  if (provider === 'blockrun') {
+    return viaOpenAiKeyless({
+      endpoint: 'https://blockrun.ai/api/v1/chat/completions',
+      provider: 'blockrun',
+      model,
+      messages,
+      images: [],
+      signal,
+      extraHeaders: { 'User-Agent': 'YamixAI/2.6' },
+    });
+  }
   return viaWorkersAIBinding(env, messages, images);
 }
 
@@ -732,7 +786,7 @@ export async function onRequest(context) {
     return json({
       ok: true,
       service: 'yamix-ai /api/chat',
-      version: '2.5.0',
+      version: '2.6.0',
       rateLimit: { chatPerMin: RATE_LIMIT_MAX, windowSec: 60 },
       providers: {
         gemini: splitKeys(env.GEMINI_API_KEYS).length,
@@ -743,6 +797,8 @@ export async function onRequest(context) {
         kilo: splitKeys(env.KILO_API_KEYS).length,
         unorouter: splitKeys(env.UNOROUTER_API_KEYS).length,
         cheapllm: splitKeys(env.CHEAPLLM_API_KEYS).length,
+        ovhKeyless: true,
+        blockrunKeyless: true,
         workersAiBinding: Boolean(env.AI?.run),
       },
       models: { text: TEXT_MODEL, vision: VISION_MODEL },

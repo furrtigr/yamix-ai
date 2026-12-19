@@ -83,6 +83,26 @@ export const PROVIDER_LIMITS = [
     defaultKeys: 1,
   },
   {
+    id: 'ovh',
+    name: 'OVHcloud (без ключа)',
+    windowType: 'minute',
+    limitPerKey: 2,
+    sharedAccount: true,
+    rateLabelRu: '2 запр./мин на IP (анонимно)',
+    rateLabelEn: '2 RPM per IP (anonymous)',
+    defaultKeys: 1,
+  },
+  {
+    id: 'blockrun',
+    name: 'BlockRun (без ключа)',
+    windowType: 'hour',
+    limitPerKey: 100,
+    sharedAccount: true,
+    rateLabelRu: '10 запр./мин · 100/час на IP (анонимно)',
+    rateLabelEn: '10 RPM · 100/hr per IP (anonymous)',
+    defaultKeys: 1,
+  },
+  {
     id: 'workers-ai',
     name: 'CF Workers AI',
     windowType: 'day',
@@ -336,7 +356,11 @@ export function createUsageTracker() {
       const serverCount =
         meta.id === 'workers-ai'
           ? (liveKeyCounts?.workersAiBinding === false ? 0 : 1)
-          : (typeof liveKeyCounts?.[meta.id] === 'number' ? liveKeyCounts[meta.id] : meta.defaultKeys);
+          : meta.id === 'ovh'
+            ? (liveKeyCounts?.ovhKeyless === false ? 0 : 1)
+            : meta.id === 'blockrun'
+              ? (liveKeyCounts?.blockrunKeyless === false ? 0 : 1)
+              : (typeof liveKeyCounts?.[meta.id] === 'number' ? liveKeyCounts[meta.id] : meta.defaultKeys);
       const effectiveKeys = meta.sharedAccount ? 1 : Math.max(1, serverCount);
       const limit = meta.limitPerKey * effectiveKeys;
       const resetMs = getMsUntilReset(meta.windowType, now);

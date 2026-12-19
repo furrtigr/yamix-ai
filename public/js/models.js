@@ -36,6 +36,10 @@ export const MODEL_CATALOG = {
     { id: 'openrouter:nvidia/nemotron-3-ultra-550b-a55b:free', name: 'nemotron-3-ultra', brand: 'nvidia', caps: [] },
     { id: 'gemini:gemini-3.5-flash-lite', name: 'gemini-3.5-flash-lite', brand: 'google', caps: ['vision', 'web'] },
     { id: 'kilo:kilo-auto/free', name: 'kilo-auto-free', brand: 'kilo', caps: [] },
+    { id: 'ovh:DeepSeek-V4.1-Flash-1017', name: 'deepseek-v4.1-flash-ovh', brand: 'ovh', caps: [] },
+    { id: 'ovh:Qwen3.5-397B-A17B', name: 'qwen3.5-397b-ovh', brand: 'ovh', caps: [] },
+    { id: 'ovh:gpt-oss-120b', name: 'gpt-oss-120b-ovh', brand: 'ovh', caps: [] },
+    { id: 'blockrun:poolside/laguna-xs-2.1', name: 'laguna-xs-2.1', brand: 'blockrun', caps: [] },
   ],
   code: [
     { id: 'poll:openai/gpt-5.3-codex', name: 'gpt-5.3-codex', brand: 'openai', caps: [] },
@@ -51,6 +55,8 @@ export const MODEL_CATALOG = {
     { id: 'groq:qwen/qwen3.8-27b', name: 'qwen3.8-27b', brand: 'qwen', caps: [] },
     { id: 'openrouter:prime-intellect/intellect-4:free', name: 'intellect-4', brand: 'prime', caps: [] },
     { id: 'openrouter:nvidia/nemotron-3.5-lightning:free', name: 'nemotron-3.5-lightning', brand: 'nvidia', caps: [] },
+    { id: 'ovh:DeepSeek-V4.1-Flash-1017', name: 'deepseek-v4.1-flash-ovh', brand: 'ovh', caps: [] },
+    { id: 'blockrun:poolside/laguna-xs-2.1', name: 'laguna-xs-2.1', brand: 'blockrun', caps: [] },
   ],
   image: [
     { id: 'img:black-forest-labs/flux.1.1-pro', name: 'flux.1.1-pro', brand: 'flux', caps: ['image'] },
